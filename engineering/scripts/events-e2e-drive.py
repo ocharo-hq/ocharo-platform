@@ -241,9 +241,9 @@ def cmd_scfd_ingest(path: str, config: dict) -> None:
     # The subscription is the selector `ocharo setup --selector` made: the check the Events source makes first.
     status, _, body = client.request("GET", url(config, "scfd", f"api/subscriptions/{subscription}"), headers=bearer(events_client_token(client, config)))
     shown = data_of(status, body, "read the selector subscription")
-    if shown.get("kind") != "selector" or shown.get("name") != "ocharo-events" or shown.get("state") != "active":
+    if shown.get("type") != "selector" or shown.get("name") != "ocharo-events" or shown.get("status") != "active":
         raise Failure(f"subscription {subscription} is not Ocharo's active selector: {json.dumps(shown)[:400]}")
-    print(f"scfd: subscription {shown['name']} kind={shown['kind']} v{shown['selectorVersion']} state={shown['state']}")
+    print(f"scfd: subscription {shown['name']} type={shown['type']} v{shown['selectorVersion']} status={shown['status']}")
 
     status, _, body = client.request("GET", url(config, "scfd", f"api/sources?containerId={container}"), headers=operator)
     sources = data_of(status, body, "list the container's sources")
@@ -279,10 +279,10 @@ def cmd_scfd_ingest(path: str, config: dict) -> None:
         raise Failure("the selector delivered nothing for the fixture post: it is probably pending or refused "
                       f"(the tags {[tag['tag'] for tag in spec['envelope']['tags']]} must reach the selector's clauses)")
     first = events[0]
-    verdict = (first.get("match") or {}).get("verdict")
+    verdict = (first.get("match") or {}).get("verdictType")
     if first.get("type") != "post.new" or verdict != "match":
         raise Failure(f"expected post.new with a matching verdict, got {first.get('type')} / {verdict}: {json.dumps(first.get('match'))[:300]}")
-    print(f"scfd: selector delivered {first['type']} verdict={verdict} clauses={(first['match'] or {}).get('clauses')}")
+    print(f"scfd: selector delivered {first['type']} verdictType={verdict} clauses={(first['match'] or {}).get('clauses')}")
 
 
 def person_token(client: Client, config: dict, resource: str, scopes: list[str]) -> str:
@@ -392,7 +392,7 @@ def cmd_ocharo_read(path: str, config: dict) -> None:
     stage = (tracking or {}).get("stage") or workflow.get("defaultStage")
     review = found["event"].get("review")
 
-    expected_start = next(date["value"] for date in spec["envelope"]["dates"] if date["role"] == "start")
+    expected_start = next(date["value"] for date in spec["envelope"]["dates"] if date["roleType"] == "start")
     checks = [
         ("title", title, lambda got: got == spec["envelope"]["title"], spec["envelope"]["title"]),
         ("start date", starts[:10], lambda got: got == expected_start[:10], expected_start[:10]),
