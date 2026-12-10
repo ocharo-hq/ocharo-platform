@@ -42,7 +42,7 @@ The current build provides:
 - Content preparation, original image uploads, revisioned drafts, review and manual ZIP packages.
 - Editable catalogue/card templates and business overview layouts backed by workspace records.
 
-The foundation uses a .NET 10 API serving Vue 3, PostgreSQL persistence and an independent worker.
+The foundation uses a .NET 11 API serving Vue 3, PostgreSQL persistence and an independent worker.
 Published WoW2 SDK packages provide shared capabilities. Preserved Brand/Catalogue companion apps
 remain separate source inputs; they do not replace the authenticated canonical Commerce module.
 
@@ -54,7 +54,7 @@ production deployment, approved business content or an outbound campaign.
 
 ## Prerequisites and local operation
 
-Use .NET 10, the Node version declared by each frontend's `.nvmrc`, pnpm and PostgreSQL according to
+Use .NET 11, the Node version declared by each frontend's `.nvmrc`, pnpm and PostgreSQL according to
 [deployment](engineering/deployment/deployment.md). The workspace review guide describes isolated
 Docker storage and trusted local HTTPS without replacing the earlier Desk runtime.
 

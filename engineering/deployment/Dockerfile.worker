@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build context: engineering/codebase/. No frontend is built for the worker.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.300 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src/brand-workspace.backend-services
@@ -14,7 +14,7 @@ RUN dotnet publish BrandWorkspace.Worker/BrandWorkspace.Worker.csproj \
     -p:BuildSpa=false -p:UseAppHost=false -p:RestoreLockedMode=true
 
 # The shared backend SDK may require the ASP.NET Core framework without hosting HTTP.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends libgssapi-krb5-2 libfontconfig1 \

@@ -9,7 +9,7 @@ COPY brand-workspace.frontend-services/ ./
 RUN npm install --global pnpm@10.33.2 && pnpm install --frozen-lockfile
 RUN pnpm build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.300 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src/brand-workspace.backend-services
@@ -22,7 +22,7 @@ RUN dotnet publish BrandWorkspace.Api/BrandWorkspace.Api.csproj \
     --configuration Release --output /app/publish \
     -p:BuildSpa=false -p:UseAppHost=false -p:RestoreLockedMode=true
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends curl libfontconfig1 \

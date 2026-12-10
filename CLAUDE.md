@@ -15,7 +15,7 @@ Brand and Catalogue companion sources are adopted here. The authenticated Commer
 - Retain organization membership, authorization and tenant isolation throughout Ocharo-specific integration.
 - Preserve existing record IDs, immutable revisions, media hashes, approval evidence and source provenance.
 - Keep `BrandWorkspace` namespaces and `engineering/codebase/brand-workspace.{backend,frontend}-services/` until a separate migration requires change.
-- Use .NET 10 and Vue 3, strict TypeScript, Vite, Tailwind v4, and published WoW2 SDK exports.
+- Use .NET 11 and Vue 3, strict TypeScript, Vite, Tailwind v4, and published WoW2 SDK exports.
 - Run frontend commands from the pnpm workspace root; the operator app remains `apps/web/`.
 - Keep reusable infrastructure suitable for WoW2 libraries; keep Ocharo facts in explicit brand/organization configuration.
 - Preserve PostgreSQL state, media, Data Protection keys and ignored review artifacts; Git alone does not back them up.

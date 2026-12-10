@@ -7,13 +7,15 @@
 Catalogue supports desktop (primary), tablet and phone. Review sizes are 1440 × 900,
 820 × 1180 and 390 × 844; 320px is the narrow-width boundary.
 
-Events supports desktop (primary) and phone. Review sizes are 1440 × 900 and 390 wide; the
-tablet icon rail and drawer belong to the shared frame and are not reviewed separately. Events
+Events supports desktop (primary) and phone. Review sizes are 1440 × 900 and 390 wide; no tablet
+size is reviewed, because Events declares no tablet. Events
 navigates through the shared frame's sidebar at 1440: Feed and Calendar, then Settings with
 Reminders and, for an organization admin, Telegram delivery. At 390 the same three or four places
 are the bottom bar, with no More menu. "Sources updated" stands at the sidebar's foot and is an
-icon only on the rail; a phone, which has no sidebar, shows that icon beside the Feed title instead
-(the same read, hidden from `md` up).
+icon only on the desktop rail; the phone layout, which has no sidebar, shows that icon beside the
+Feed title instead (the same read, hidden on the desktop layout).
+Events declares no tablet: a 768–1023px tablet is served the phone layout, the largest declared
+class not wider than the device.
 
 ## Catalogue header — selected option B
 
@@ -76,8 +78,8 @@ row keeps its height in either layout. The public reader brand link goes to the 
 opens the app launcher. Route selection and independent interface/content language
 behavior remain active.
 
-Use approved `ocharo-wordmark-ink.png` in light mode and `ocharo-wordmark-reverse.png`
-in dark mode. These are byte-identical copies of the approved logo-family exports.
+Use `ocharo-wordmark-ink.svg` in light mode and `ocharo-wordmark-reverse.svg`
+in dark mode, exported from the wordmark master ([brand guide](../../../product/brand/brand.md)).
 Keep the label on one line. Preserve visible keyboard focus and avoid clipping
 navigation or compressing the wordmark to fit tablet navigation.
 

@@ -1,6 +1,6 @@
 # Ocharo Platform — Backlog
 
-*Last updated: 2026-11-19*
+*Last updated: 2026-11-22*
 
 ## Features
 
@@ -46,10 +46,12 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Sidebar tooltips | design | The sidebar's rail (collapsed) shows icons with no labels, so each menu item needs the fe sdk's own tooltip with its label and any badge or state; build it once in the SDK's `SidebarMenu` so every Ocharo app gets it, and keep phone navigation unaffected (developer, 2026-11-22). |
 | Events filters, one for feed and calendar | design | One filter panel, a card of its own in the page content on tablet and desktop, shared by the feed and the calendar: the same facets (region, kind, stage, city, source) in the same place and style, region as an enabled/disabled toggle row styled like the harvest console's pipeline switches, active filters as removable chips; a Today control that filters to events happening today (developer, 2026-11-22). Layout analysis in the 2026-11-22 chat; built after the developer picks one. |
 | Events layout pass | design | Review every Events page and fix its layout until it looks right at PC, tablet and phone widths, one page at a time with a review file and screenshots per width (developer, 2026-11-22: "fix all issues of layout of events ui and make sure it looks well in all pc / tablet / mobile views"). |
+| Remove events without a source link | data cleanup | Queued. `w2 - scfd ig integration` reported its local study complete on 2026-11-23. Recheck published `ocharo-fashion` records across all origins in the owning Events database for a valid external source URL. Hard-delete the matches and their dependent tracking rows and import mappings in one transaction, then verify the remaining records. Preserve original SCFD posts and entities. The replay showed 17 Desk imports and one manually added record without a source URL. Add backend source URL validation. Trace whether Events persists copies of SCFD events and diagram the event, source and entity tables and their foreign keys. |
 | Tooltip timing convention | design | Find a good open delay and fade-in time for tooltips by trying them on the Events filter pills (the developer asked for a 5 second pause there), then write them down as a W2 convention and make them the fe sdk `Tooltip` defaults (developer, 2026-11-22). |
 | Touch alternative for hover actions | design | Decide one W2 rule for everything that appears on hover (tooltips, hint cards, quick actions), so a phone gets the same content without hover: pick by input capability (`hover: none`), not by screen width; analysis in the 2026-11-22 chat, then built once in the fe sdk and written as a W2 convention (developer, 2026-11-22). |
 | Ocharo light theme | design | The light theme does not look light (developer, 2026-11-22): review it on every Ocharo app, then tune `ocharoLight`, its ambient and its glass in the fe sdk `Authored.ts`; the dark theme (`ocharoDark`) is approved as it is and stays the reference. |
-| Filter pill icons and hints | design | Eleven pill icons (3 regions, 8 kinds) generated from the one-line definitions in [events-filters.md](../../product/features/events-filters.md) and shown in the pills and in their tooltip mini cards (developer, 2026-11-22: "we may generate custom icons for our pills"). |
+| Re-enable Propose an event | feature | Open. The Feed's "Propose an event" is disabled for now (developer, 2026-11-22: "we'll work on it later"): `EventsPage` offers it only when its `offerProposal` prop is on, and it is off by default. The proposal code and its test stay; turning the prop on in `EventsRoute` brings the button back. |
+| Filter pill icons and hints | design | Eleven pill icons (3 regions, 8 kinds) generated from the one-line definitions in [events-filters.md](../../product/features/events-filters.md) and shown in the region pills, in the rows of the Kind dropdown and in their hint cards (developer, 2026-11-22: "we may generate custom icons for our pills"). |
 | Provider delivery | feature | Connect one authorized provider with durable send receipts. |
 | Publishing recovery | engineering | Verify restart, lease expiry and crash-after-send reconciliation. |
 | Metrics observations | feature | Distinguish unknown, stale, unsupported and measured zero. |
