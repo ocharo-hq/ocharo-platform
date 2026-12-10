@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
-import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
+import type { TrackedEventModel, TrackingModel } from '@wow-two-beta/fe-events/contracts';
 import {
   buildFacets,
   buildSummary,
@@ -19,7 +19,8 @@ import {
  * Replay mode (`pnpm dev:replay`): the dev server answers the whole `/api` surface the app calls from a snapshot of the
  * dev API's real responses, so the layout can be worked on with real events, no backend and no sign-in. Reads only: the
  * list, facets and summary are computed over the snapshot (`ReplayQuery.ts`), the session is synthetic, every write
- * answers 403.
+ * answers 403 except two that are kept in memory: the one that saves the person's filters (`savedFilters`) and the
+ * tracking writes the feed's Favorites star sends (`trackingWrites`).
  */
 
 /** What the snapshot folder holds, read once when the server starts. */
@@ -39,6 +40,29 @@ const lostStages: readonly string[] = ['skipped', 'rejected'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The five keys of the person's saved events filters (`src/domain/events/SavedFilters.ts`), each a list of text. */
+const savedFilterKeys = ['regions', 'kinds', 'stages', 'cities', 'sources'] as const;
+/** What the saved-filters route answers: the five keys and when they were saved. */
+interface SavedFiltersRecord {
+  readonly filters: Readonly<Record<(typeof savedFilterKeys)[number], readonly string[]>>;
+  readonly updatedAtUtc: string;
+}
+/**
+ * The saved filters of the replay's one synthetic user, by organization (lower-case id): a module-level map, so they live
+ * as long as the dev server runs and are forgotten when it restarts. Nothing is written to disk.
+ */
+const savedFilters = new Map<string, SavedFiltersRecord>();
+/** The most a saved-filters body may be, in bytes, and the most values a key may hold: the replay stays a dev tool. */
+const savedFiltersBodyLimit = 64 * 1024;
+const savedFiltersValueLimit = 50;
+/**
+ * The tracking written since the server started, by event (lower-case id). A
+ * module-level map, so a stage survives a page reload and is forgotten when the dev server restarts; the snapshot on
+ * disk is never changed. Every tracking read answers the snapshot with these laid over it (`trackedItems`).
+ */
+const trackingWrites = new Map<string, TrackingModel>();
+const trackingPriorities: readonly string[] = ['high', 'normal', 'low'];
 const identifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const folderHint = 'See apps/web/dev/dev.md.';
 
@@ -159,6 +183,152 @@ function decodedSegments(pathname: string): string[] | null {
   }
 }
 
+/** The saved-filters route's own address: `organizations/{orgId}/me/events-filters`. */
+const isSavedFiltersRoute = (parts: readonly string[]): boolean =>
+  parts.length === 5 && parts[1] === 'organizations' && parts[3] === 'me' && parts[4] === 'events-filters';
+
+/** The body of a request as JSON, or `undefined` when it is too large, not JSON or empty. */
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const part = typeof chunk === 'string' ? Buffer.from(chunk) : (chunk as Buffer);
+    size += part.length;
+    if (size > savedFiltersBodyLimit) return undefined;
+    chunks.push(part);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The saved choices a PUT body holds: `{ "filters": { … } }` with each of the five keys a list of text (one left out is none); `null` for any other shape. */
+function parseSavedFilters(body: unknown): SavedFiltersRecord['filters'] | null {
+  if (!isRecord(body) || !isRecord(body.filters)) return null;
+  const filters: Record<string, string[]> = {};
+  for (const key of savedFilterKeys) {
+    const listed = body.filters[key];
+    if (listed === undefined || listed === null) {
+      filters[key] = [];
+      continue;
+    }
+    if (!Array.isArray(listed) || !listed.every((value) => typeof value === 'string')) return null;
+    const values = [...new Set(listed.map((value: string) => value.trim()).filter((value) => value !== ''))];
+    if (values.length > savedFiltersValueLimit) return null;
+    filters[key] = values;
+  }
+  return filters as unknown as SavedFiltersRecord['filters'];
+}
+
+/**
+ * Serves the person's saved events filters (`organizations/{orgId}/me/events-filters`) from memory: `GET` answers the
+ * saved set or `{ "data": null }`, `PUT { "filters": { … } }` replaces it and answers it, `DELETE` removes it (204).
+ * Another organization is a 404, as the other routes answer.
+ */
+async function handleSavedFilters(
+  snapshot: ReplaySnapshot,
+  parts: readonly string[],
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): Promise<void> {
+  if (parts[2]?.toLowerCase() !== snapshot.organizationId.toLowerCase())
+    return sendProblem(response, url.pathname, 404, 'Not Found');
+  const organization = snapshot.organizationId.toLowerCase();
+  if (request.method === 'GET') return send(response, 200, { data: savedFilters.get(organization) ?? null });
+  if (request.method === 'PUT') {
+    const filters = parseSavedFilters(await readJsonBody(request));
+    if (!filters)
+      return sendProblem(
+        response,
+        url.pathname,
+        400,
+        'Bad Request',
+        'The body must be {"filters": {…}} with each of regions, kinds, stages, cities and sources a list of text',
+      );
+    const record: SavedFiltersRecord = { filters, updatedAtUtc: new Date().toISOString() };
+    savedFilters.set(organization, record);
+    return send(response, 200, { data: record });
+  }
+  if (request.method === 'DELETE') {
+    savedFilters.delete(organization);
+    response.writeHead(204, { 'Cache-Control': 'no-store' });
+    response.end();
+    return;
+  }
+  return sendProblem(response, url.pathname, 405, 'Method Not Allowed');
+}
+
+/** The snapshot's events with the tracking written since the server started in place of the recorded one. */
+function trackedItems(snapshot: ReplaySnapshot): readonly TrackedEventModel[] {
+  if (trackingWrites.size === 0) return snapshot.items;
+  return snapshot.items.map((item) => {
+    const written = trackingWrites.get(item.event.id.toLowerCase());
+    return written ? { ...item, tracking: written } : item;
+  });
+}
+
+/** The tracking write's own address after `events-api`: `api/events/v1/catalogs/{catalog}/tracking/{eventId}`. */
+const isTrackingWriteRoute = (parts: readonly string[]): boolean =>
+  parts.length === 11 &&
+  parts[1] === 'organizations' &&
+  parts[3] === 'events-api' &&
+  parts[4] === 'api' &&
+  parts[5] === 'events' &&
+  parts[6] === 'v1' &&
+  parts[7] === 'catalogs' &&
+  parts[9] === 'tracking' &&
+  identifier.test(parts[10] ?? '');
+
+/**
+ * Answers the tracking write the feed sends (`PUT …/catalogs/{catalog}/tracking/{eventId}` with a `TrackingSpec`) as the
+ * contract says, and keeps the result in memory: `{ "data": TrackingModel }` with the next revision. The stage must be
+ * one of the workflow's; `expectedRevision` must be the revision the event's tracking has now (`null` for none), else a
+ * 409, as the service answers a stale write. Another organization, catalog or event is a 404; another method stays 403.
+ */
+async function handleTrackingWrite(
+  snapshot: ReplaySnapshot,
+  parts: readonly string[],
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): Promise<void> {
+  const missing = () => sendProblem(response, url.pathname, 404, 'Not Found');
+  if (parts[2]?.toLowerCase() !== snapshot.organizationId.toLowerCase() || parts[8] !== snapshot.catalogSlug)
+    return missing();
+  const eventId = parts[10]!.toLowerCase();
+  const item = trackedItems(snapshot).find((entry) => entry.event.id.toLowerCase() === eventId);
+  if (!item) return missing();
+  const invalid = (detail: string) => sendProblem(response, url.pathname, 400, 'Bad Request', detail);
+  const spec = await readJsonBody(request);
+  if (!isRecord(spec)) return invalid('The body must be a tracking spec');
+  if (typeof spec.stage !== 'string' || !snapshot.catalog.stages.includes(spec.stage))
+    return invalid("The stage must be one of the workflow's stages");
+  if (spec.priority !== undefined && !(typeof spec.priority === 'string' && trackingPriorities.includes(spec.priority)))
+    return invalid('The priority must be high, normal or low');
+  const current = item.tracking ?? null;
+  if ((spec.expectedRevision ?? null) !== (current?.revision ?? null))
+    return sendProblem(response, url.pathname, 409, 'Conflict', 'The tracking changed since it was read');
+  const now = new Date().toISOString();
+  const written = {
+    id: current?.id ?? randomUUID(),
+    eventId: item.event.id,
+    stage: spec.stage,
+    priority: spec.priority ?? current?.priority ?? 'normal',
+    assignee: typeof spec.assignee === 'string' ? spec.assignee : null,
+    notes: typeof spec.notes === 'string' ? spec.notes : '',
+    ...(spec.fields !== undefined ? { fields: spec.fields } : {}),
+    references: Array.isArray(spec.references) ? spec.references : [],
+    revision: (current?.revision ?? 0) + 1,
+    createdAtUtc: current?.createdAtUtc ?? now,
+    updatedAtUtc: now,
+  } as TrackingModel;
+  trackingWrites.set(eventId, written);
+  return send(response, 200, { data: written });
+}
+
 /** Serves the mirrored Events routes (`…/events-api/api/events/v1/…`); `parts` follow `events-api`. */
 function handleEvents(
   snapshot: ReplaySnapshot,
@@ -169,13 +339,14 @@ function handleEvents(
 ): void {
   const missing = () => sendProblem(response, url.pathname, 404, 'Not Found');
   if (parts[0] !== 'api' || parts[1] !== 'events' || parts[2] !== 'v1') return missing();
+  /** The events with the tracking written in this run: every tracking read below answers from these. */
+  const items = trackedItems(snapshot);
   const [area, ...rest] = parts.slice(3);
   if (area === 'workflow' && rest.length === 0)
     return send(response, snapshot.workflow.status, snapshot.workflow.body, 'application/problem+json');
   const [slug, resource, ...tail] = rest;
   if (area !== 'catalogs' || slug !== snapshot.catalogSlug) return missing();
-  const find = (id: string | undefined) =>
-    snapshot.items.find((item) => item.event.id.toLowerCase() === id?.toLowerCase());
+  const find = (id: string | undefined) => items.find((item) => item.event.id.toLowerCase() === id?.toLowerCase());
 
   if (resource === 'tracking') {
     const [next, ...after] = tail;
@@ -184,7 +355,7 @@ function handleEvents(
       if (!query.ok) return sendProblem(response, url.pathname, 400, 'Bad Request', query.detail);
       const sort = query.value.sort ?? 'starts';
       const page = pageTracking(
-        sortTracking(filterTracking(snapshot.items, query.value, snapshot.catalog, today), sort, today),
+        sortTracking(filterTracking(items, query.value, snapshot.catalog, today), sort, today),
         sort,
         query.value.cursor,
         query.value.limit,
@@ -197,13 +368,13 @@ function handleEvents(
     if (next === 'facets' && after.length === 0) {
       const query = parseTrackingQuery(url.searchParams);
       if (!query.ok) return sendProblem(response, url.pathname, 400, 'Bad Request', query.detail);
-      return send(response, 200, { data: buildFacets(snapshot.items, query.value, snapshot.catalog, today) });
+      return send(response, 200, { data: buildFacets(items, query.value, snapshot.catalog, today) });
     }
     if (next === 'summary' && after.length === 0) {
       const query = parseSummaryQuery(url.searchParams, today);
       if (!query.ok) return sendProblem(response, url.pathname, 400, 'Bad Request', query.detail);
       return send(response, 200, {
-        data: buildSummary(snapshot.items, snapshot.catalog, query.value.today, query.value.deadlineKinds),
+        data: buildSummary(items, snapshot.catalog, query.value.today, query.value.deadlineKinds),
       });
     }
     const item = find(next);
@@ -226,10 +397,18 @@ function handleEvents(
   return missing();
 }
 
-/** Answers one `/api` request: reads from the snapshot, every other method refused. */
-function handle(snapshot: ReplaySnapshot, request: IncomingMessage, response: ServerResponse, url: URL): void {
-  if (request.method !== 'GET') return sendProblem(response, url.pathname, 403, 'Replay mode is read-only');
+/** Answers one `/api` request: reads from the snapshot, the saved filters and the tracking writes from memory, every other method refused. */
+async function handle(
+  snapshot: ReplaySnapshot,
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+): Promise<void> {
   const parts = decodedSegments(url.pathname);
+  if (parts && isSavedFiltersRoute(parts)) return handleSavedFilters(snapshot, parts, request, response, url);
+  if (parts && request.method === 'PUT' && isTrackingWriteRoute(parts))
+    return handleTrackingWrite(snapshot, parts, request, response, url);
+  if (request.method !== 'GET') return sendProblem(response, url.pathname, 403, 'Replay mode is read-only');
   if (parts === null) return sendProblem(response, url.pathname, 400, 'Bad Request', 'The address is not valid');
   const today = new Date().toISOString().slice(0, 10);
   const route = parts.slice(1).join('/');
@@ -258,17 +437,15 @@ export function replayApi(options: { readonly dir: string }): Plugin {
     configureServer(server) {
       const snapshot = loadSnapshot(options.dir);
       server.config.logger.info(
-        `  Replay mode: ${snapshot.items.length} events from the snapshot; /api is answered here, read only.`,
+        `  Replay mode: ${snapshot.items.length} events from the snapshot; /api is answered here, read only (saved filters and tracking writes live in memory).`,
       );
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'https://localhost');
         if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) return next();
-        try {
-          handle(snapshot, request, response, url);
-        } catch (error) {
+        handle(snapshot, request, response, url).catch((error: unknown) => {
           server.config.logger.error(`Replay mode: ${error instanceof Error ? error.message : String(error)}`);
           if (!response.headersSent) sendProblem(response, url.pathname, 500, 'Internal Server Error');
-        }
+        });
       });
     },
   };

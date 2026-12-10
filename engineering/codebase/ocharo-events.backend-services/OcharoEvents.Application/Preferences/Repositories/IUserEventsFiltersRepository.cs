@@ -1,0 +1,26 @@
+using OcharoEvents.Application.Preferences.Models;
+
+namespace OcharoEvents.Application.Preferences.Repositories;
+
+/// <summary>Accesses the Events filters a person saved for an organization, one row for each pair.</summary>
+public interface IUserEventsFiltersRepository
+{
+    /// <summary>Gets what the person saved for the organization, or null when nothing is saved.</summary>
+    /// <param name="userId">The person's subject.</param>
+    /// <param name="organizationId">The organization the filters belong to.</param>
+    /// <param name="token">The token that cancels the call.</param>
+    Task<SavedEventsFiltersModel?> GetAsync(string userId, Guid organizationId, CancellationToken token);
+
+    /// <summary>Replaces what the person saved for the organization, or saves it for the first time; the last write wins.</summary>
+    /// <param name="userId">The person's subject.</param>
+    /// <param name="organizationId">The organization the filters belong to.</param>
+    /// <param name="saved">The filters and the instant they were saved.</param>
+    /// <param name="token">The token that cancels the call.</param>
+    Task SaveAsync(string userId, Guid organizationId, SavedEventsFiltersModel saved, CancellationToken token);
+
+    /// <summary>Deletes what the person saved for the organization; nothing saved is not a failure.</summary>
+    /// <param name="userId">The person's subject.</param>
+    /// <param name="organizationId">The organization the filters belong to.</param>
+    /// <param name="token">The token that cancels the call.</param>
+    Task DeleteAsync(string userId, Guid organizationId, CancellationToken token);
+}

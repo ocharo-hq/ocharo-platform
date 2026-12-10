@@ -1,6 +1,7 @@
 import { Temporal } from 'temporal-polyfill';
-import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
+import type { EventModel, TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
 import {
+  eventHarvestedAt,
   eventTitle,
   readEventWhen,
   regionOfCountry,
@@ -22,10 +23,20 @@ import { ocharoClosedStages, ocharoRegions, type EventStatus } from '@/domain/ev
  */
 export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
 
+/** The occurrence, publication or first capture shown on the calendar. */
+export type CalendarDateSort = 'starts' | 'added' | 'harvested';
+
 /** The days one read covers, inclusive, as `YYYY-MM-DD`: an event matches when it has not ended before `from` and starts on or before `to`. */
 export interface CalendarWindow {
   readonly from: string;
   readonly to: string;
+}
+
+/** Selects one date axis for an inclusive Calendar window. */
+export interface CalendarDateFilter {
+  readonly type: CalendarDateSort;
+  readonly start: string;
+  readonly end: string;
 }
 
 /**
@@ -102,6 +113,17 @@ export interface EventsCalendarOptions {
   readonly locale: EventsLocale;
   /** The browser's IANA time zone. */
   readonly zone: string;
+  readonly sort?: CalendarDateSort;
+}
+
+/** The instant used by the tracking feed's publication and harvest sort, in the displayed zone. */
+export function calendarReportTime(
+  event: EventModel,
+  sort: Exclude<CalendarDateSort, 'starts'>,
+  zone: string,
+): Temporal.ZonedDateTime | null {
+  const time = sort === 'added' ? Date.parse(event.publishedAtUtc ?? '') : (eventHarvestedAt(event)?.getTime() ?? NaN);
+  return Number.isFinite(time) ? Temporal.Instant.fromEpochMilliseconds(time).toZonedDateTimeISO(zone) : null;
 }
 
 const plainDate = (parts: EventWhenParts) =>
@@ -174,7 +196,12 @@ export function ocharoCalendarEntry(
 ): EventsCalendarEntry | null {
   const stage = item.tracking?.stage ?? untrackedStage;
   if ((ocharoClosedStages as readonly string[]).includes(stage)) return null;
-  const placed = place(item.event, options.zone);
+  const sort = options.sort ?? 'starts';
+  const reported = sort === 'starts' ? null : calendarReportTime(item.event, sort, options.zone);
+  const placed =
+    sort === 'starts'
+      ? place(item.event, options.zone)
+      : reported && { start: reported, end: reported, isAllDay: false };
   if (!placed) return null;
   return {
     id: item.event.id,

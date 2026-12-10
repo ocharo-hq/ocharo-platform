@@ -1,5 +1,5 @@
 import { EventsConstants, type LocalizedText, type TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
-import { eventsText, pickText } from '@wow-two-beta/fe-events/kit';
+import { eventsText, isEventWhenValue, pickText } from '@wow-two-beta/fe-events/kit';
 
 import {
   filterQueryKeys,
@@ -9,11 +9,19 @@ import {
   writeQueryText,
   writeQueryValues,
 } from '@/domain/events/EventFilterQuery';
-import { ocharoClosedStages, ocharoKinds, ocharoRegions, ocharoWorkflow } from '@/domain/events/Events';
+import {
+  ocharoClosedStages,
+  ocharoDefaultStage,
+  ocharoKinds,
+  ocharoRegions,
+  ocharoWorkflow,
+} from '@/domain/events/Events';
 import {
   calendarScope,
   ocharoCalendarEntry,
   untrackedStage,
+  type CalendarDateSort,
+  type CalendarWindow,
   type EventsCalendarEntry,
   type EventsCalendarOptions,
 } from '@/domain/events/EventsCalendar';
@@ -24,10 +32,10 @@ import {
  * events the window read. They are what the shared filter card shows and what the address keeps, under the keys the
  * feed keeps its own (`?regions=national&kinds=runway&stages=…&cities=…&sources=…&q=…`, through `EventFilterQuery`), so
  * one address means the same filters on both pages. The facets keep their kit names (`scope`, `kind`, `stage`, `city`,
- * `source`); the feed's `when` and `sort` mean nothing to the calendar and are left alone.
+ * `source`). The date group chooses which date places an event on the calendar.
  *
  * A facet with nothing chosen keeps every event; one with choices keeps an event standing in any of them, so an event
- * that has none of that facet (no country, no city) is kept by no choice. A facet's counts follow the facet bar's rule:
+ * that has none of that facet (no country, no city) is kept by no choice. A facet's counts follow the filter card's rule:
  * each is counted with every other facet's choices and the search applied, but not its own, so a chip shows what
  * choosing it would match. Only the events the window draws (a known day, an open stage) are counted and filtered.
  */
@@ -35,10 +43,11 @@ import {
 /** The facets, in the order the card shows them, named as the kit's card names them. */
 export const calendarFacetKeys = ['scope', 'kind', 'stage', 'city', 'source'] as const;
 export type CalendarFacetKey = (typeof calendarFacetKeys)[number];
+const calendarRegionKeys = ocharoRegions().map((region) => region.key);
 
 /** What is chosen: the values of each facet (none for no choice) and the search text. */
 export interface CalendarFilters {
-  /** The region chosen (`national`, `central-asia` or `international`) as a list of at most one key; empty for every region. */
+  /** The selected region keys. An empty list shows every region. */
   readonly scope: readonly string[];
   /** Keys of the catalog's kinds. */
   readonly kind: readonly string[];
@@ -50,10 +59,9 @@ export interface CalendarFilters {
   readonly source: readonly string[];
   /** Matched anywhere in an event's titles, city and organizer, whatever the case; blank keeps every event. */
   readonly search: string;
+  readonly sort?: CalendarDateSort | undefined;
+  readonly range?: CalendarWindow | undefined;
 }
-
-/** The value of the region facet's "All" pill, the kit's: a value that is no region, so choosing it chooses none. */
-export const allScopesValue = 'all';
 
 /** Nothing chosen: every event drawn. */
 export const noCalendarFilters: CalendarFilters = { scope: [], kind: [], stage: [], city: [], source: [], search: '' };
@@ -68,16 +76,12 @@ export function facetValue(name: string): string {
 }
 
 /**
- * The values of one facet cleaned as its kind needs: once each; a city or source as `facetValue` writes it; the region
- * only the first value listed, and only when it is one of Ocharo's, as the kit reads `regions` (a region listed after
- * one that is none is not read), since the region is one choice.
+ * Normalizes the values of a facet for links and saved preferences.
  */
 function cleanValues(key: CalendarFacetKey, values: readonly string[]): string[] {
   const unique = [...new Set(values.map((value) => value.trim()).filter((value) => value !== ''))];
-  if (key === 'scope') {
-    const [first] = unique;
-    return first !== undefined && ocharoRegions().some((region) => region.key === first) ? [first] : [];
-  }
+  if (key === 'scope') return unique.filter((value) => calendarRegionKeys.includes(value));
+  if (key === 'stage') return unique.filter((value) => value !== ocharoDefaultStage);
   if (key === 'city' || key === 'source') return [...new Set(unique.map(facetValue).filter((value) => value !== ''))];
   return unique;
 }
@@ -88,6 +92,9 @@ function cleanValues(key: CalendarFacetKey, values: readonly string[]): string[]
  */
 export function readCalendarFilters(query: Readonly<Record<string, unknown>>): CalendarFilters {
   const read = (key: CalendarFacetKey) => cleanValues(key, readQueryValues(query[filterQueryKeys[key]]));
+  const sort = readQueryText(query.sort);
+  const from = readQueryText(query.from);
+  const to = readQueryText(query.to);
   return {
     scope: read('scope'),
     kind: read('kind'),
@@ -95,12 +102,14 @@ export function readCalendarFilters(query: Readonly<Record<string, unknown>>): C
     city: read('city'),
     source: read('source'),
     search: readQueryText(query[searchQueryKey]),
+    ...(sort === 'added' || sort === 'harvested' ? { sort } : {}),
+    ...(from <= to && isEventWhenValue(from, 'day') && isEventWhenValue(to, 'day') ? { range: { from, to } } : {}),
   };
 }
 
 /**
  * The query values for the filters, each key undefined when it has nothing, which leaves it out of the address: the
- * region as one value and the other facets as a list, which a router writes as a repeated key.
+ * router writes the facet values as repeated keys.
  */
 export function writeCalendarFilters(
   filters: CalendarFilters,
@@ -109,28 +118,28 @@ export function writeCalendarFilters(
     ...Object.fromEntries(
       calendarFacetKeys.map((key) => {
         const values = cleanValues(key, filters[key]);
-        return [filterQueryKeys[key], key === 'scope' ? values[0] : writeQueryValues(values)] as const;
+        const value = key === 'scope' && values.length === 1 ? values[0] : writeQueryValues(values);
+        return [filterQueryKeys[key], value] as const;
       }),
     ),
     [searchQueryKey]: writeQueryText(filters.search),
+    sort: filters.sort,
+    from: filters.range?.from,
+    to: filters.range?.to,
   };
 }
 
 /**
- * The filters' choices as the facet bar's selection: a key for each facet that has a choice, none for the rest; the
- * region, a single choice, as its key, the others as lists.
+ * The filter card's selection, with one list for each facet that has a choice.
  */
-export function calendarSelection(filters: CalendarFilters): Record<string, string | readonly string[]> {
+export function calendarSelection(filters: CalendarFilters): Record<string, readonly string[]> {
   return Object.fromEntries(
-    calendarFacetKeys
-      .filter((key) => filters[key].length > 0)
-      .map((key) => [key, key === 'scope' ? filters.scope[0]! : filters[key]] as const),
+    calendarFacetKeys.filter((key) => filters[key].length > 0).map((key) => [key, filters[key]] as const),
   );
 }
 
 /**
- * The filters after the facet bar reports a selection: its choices replace the facets', the search stays. The bar's "All"
- * region is a value that is no region, so it chooses none.
+ * Replaces the facet choices while keeping the search.
  */
 export function withCalendarSelection(
   filters: CalendarFilters,
@@ -209,7 +218,9 @@ function drawnRows(
 
 /** Whether the row stands in one of the facet's chosen values; no choice keeps every row. */
 const keepsFacet = (row: Row, key: CalendarFacetKey, chosen: readonly string[]): boolean =>
-  chosen.length === 0 || row.values[key].some((value) => chosen.includes(value));
+  chosen.length === 0 ||
+  (key === 'scope' && calendarRegionKeys.every((region) => chosen.includes(region))) ||
+  row.values[key].some((value) => chosen.includes(value));
 
 /** Whether the row has the search text; a blank search keeps every row. */
 function keepsSearch(row: Row, search: string): boolean {

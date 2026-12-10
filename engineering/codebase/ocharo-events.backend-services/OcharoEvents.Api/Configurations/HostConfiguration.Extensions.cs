@@ -1,10 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
-using OcharoEvents.Api.RuntimeConfig.Settings;
+using OcharoEvents.Infrastructure.RuntimeConfig.Settings;
+using OcharoEvents.Application.Preferences.Repositories;
 using OcharoEvents.Infrastructure.Delivery.Services;
 using OcharoEvents.Infrastructure.Events.Services;
+using OcharoEvents.Infrastructure.Preferences.Parsers;
+using OcharoEvents.Infrastructure.Preferences.Services;
 using OcharoEvents.Persistence;
+using OcharoEvents.Persistence.Preferences.Repositories;
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore;
 using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
@@ -32,8 +36,9 @@ public static partial class HostConfiguration
     private const string FilesApiKeyKey = "Files:ApiKey";
 
     /// <summary>Registers the service's place in the product database (<c>ConnectionStrings:Database</c>, filled per target
-    /// by Wheelhouse): the <c>ocharo_events</c> migration set in schema <c>ocharo_events</c>, which holds only the Data
-    /// Protection key ring, the context the readiness check on the bundle's <c>/health</c> opens.</summary>
+    /// by Wheelhouse): the <c>ocharo_events</c> migration set in schema <c>ocharo_events</c>, which holds the Data
+    /// Protection key ring and each person's saved Events filters, the context the readiness check on the bundle's
+    /// <c>/health</c> opens.</summary>
     /// <remarks>The service stores no event and no organization row, so its set keys into no Identity table and depends on
     /// none.</remarks>
     private static WebApplicationBuilder AddPostgresDatabase(this WebApplicationBuilder builder)
@@ -122,6 +127,18 @@ public static partial class HostConfiguration
             files.ApiKey = key;
         });
         builder.Services.AddScoped<EventImagesService>();
+        return builder;
+    }
+
+    /// <summary>Registers each person's saved Events filters: the repository over <c>ocharo_events.user_events_filters</c>
+    /// (the key ring's route to its table, the shared <see cref="NpgsqlDataSource"/>), the body parser and the service the
+    /// <c>me/events-filters</c> routes call. The service stores no event data, only this preference.</summary>
+    private static WebApplicationBuilder AddEventsFilters(this WebApplicationBuilder builder)
+    {
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IUserEventsFiltersRepository, UserEventsFiltersRepository>();
+        builder.Services.AddSingleton<EventsFiltersParser>();
+        builder.Services.AddScoped<UserEventsFiltersService>();
         return builder;
     }
 

@@ -9,7 +9,7 @@ public static class EventsDatabaseConstants
     /// <summary>The service's migration set, its history, lock and owner marker.</summary>
     public const string MigrationSetName = "ocharo_events";
 
-    /// <summary>The schema the set owns in the shared product database; it holds only the Data Protection key ring.</summary>
+    /// <summary>The schema the set owns in the shared product database; it holds the Data Protection key ring and each person's saved Events filters.</summary>
     public const string Schema = "ocharo_events";
 
     /// <summary>The schema of the BFF session cache, apart from Desk's <c>cache</c>, Brand's <c>brand_cache</c> and

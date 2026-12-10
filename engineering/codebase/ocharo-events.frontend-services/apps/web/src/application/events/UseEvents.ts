@@ -18,7 +18,8 @@ import type { EventsAccess } from './UseEventsAccess';
 /**
  * The Events page's `fe-events` client over this app's mirror of WoW2 Events for the organization (OE07). It only reads
  * the workflow: a screen that asks for it (the event's tracking form) gets the stored one with Ocharo's labels filling
- * what it lacks (`workflowForPage`). The deploy writes the workflow (`engineering/deployment/deployment.md`), a visit never.
+ * what it lacks and the current Favorites label (`workflowForPage`). The deploy writes the stored workflow
+ * (`engineering/deployment/deployment.md`).
  */
 export function createEventsPageClient(organizationId: string): EventsClient {
   const client = createOcharoEventsClient(eventsApiPrefix(organizationId));

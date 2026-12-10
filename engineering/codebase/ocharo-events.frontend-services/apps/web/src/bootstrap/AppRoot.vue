@@ -2,11 +2,13 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import { AuthProvider, AuthStatus } from '@wow-two-beta/fe/auth';
+import { DeviceClass, provideDeviceTargets, TailwindBreakpoints } from '@wow-two-beta/fe/foundation/device';
 import { provideLocale } from '@wow-two-beta/fe/foundation/i18n';
 import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
 import { SplashScreen } from '@wow-two-beta/fe/presentation/feedback';
 import { RouteAnnouncer } from '@wow-two-beta/fe/router';
 
+import { provideEventPageTitle } from '../application/events/UseEventPageTitle';
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import { identityBridge, identityStrategy } from '../integration/common/IdentitySession';
 import { BootStageCount, SplashLogo } from './BootSplash';
@@ -15,13 +17,17 @@ import { DocumentTitleSuffix } from './EventsRouter';
 import { ThemeStorageKey } from './theme';
 
 /**
- * Composes the colour mode, the SDK copy in the interface language, the Ocharo session, app feedback and the operator
- * frame's routes, under the first-load splash that takes over from the static one in `index.html`.
+ * Composes the colour mode, the device class, the SDK copy in the interface language, the Ocharo session, app feedback
+ * and the operator frame's routes, under the first-load splash that takes over from the static one in `index.html`.
  */
 defineOptions({ name: 'AppRoot' });
 const route = useRoute();
 const router = useRouter();
 const { t, uiLocale } = useUiLocale();
+const { name: eventName } = provideEventPageTitle();
+// The design spec's screens: desktop (primary) and phone, no tablet. A 768-1023px tablet is served the phone layout, and
+// the frame follows the class provided here.
+provideDeviceTargets([DeviceClass.Desktop, DeviceClass.Phone], TailwindBreakpoints);
 provideLocale(
   uiLocale,
   computed(() => ({
@@ -76,11 +82,15 @@ provideLocale(
     'MonthView.more': t('+{count} more'),
   })),
 );
-// The router names the document on every navigation; a language change renames the open place.
-watch(uiLocale, () => {
-  const label = route.meta.label;
-  document.title = typeof label === 'string' ? `${t(label)} · ${DocumentTitleSuffix}` : DocumentTitleSuffix;
-});
+// The router names the route first. A loaded event supplies the name for that exact route.
+watch(
+  [uiLocale, eventName, () => route.path],
+  () => {
+    const label = eventName.value ?? (typeof route.meta.label === 'string' ? t(route.meta.label) : null);
+    document.title = label ? `${label} · ${DocumentTitleSuffix}` : DocumentTitleSuffix;
+  },
+  { flush: 'post' },
+);
 
 // Boot stages: the shell is mounting (the static splash's third), the session settled, the first place resolved. The
 // splash lifts once both later stages land and never returns; while sign-in redirects, the place never resolves.

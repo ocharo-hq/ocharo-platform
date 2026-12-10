@@ -19,8 +19,10 @@ export function useEventsAccess() {
 }
 export type EventsAccess = ReturnType<typeof useEventsAccess>;
 
-/** The organization the events belong to and whether the person may propose or track in it. */
+/** The organization the events belong to and whether the person may read, and propose or track, in it. */
 export interface EventsWorkspace {
   readonly organization: { readonly value: { readonly id: string; readonly name: string | null } | null };
+  /** `events:read`: the session may use the saved filters. */
+  readonly canRead: { readonly value: boolean };
   readonly canEdit: { readonly value: boolean };
 }

@@ -41,12 +41,12 @@ describe('Events routes', () => {
     expect(requested().some((url) => url.startsWith(`${mirror}/tracking/summary?`))).toBe(true);
   });
 
-  it('opens one event address inside the same page', async () => {
+  it('opens the event route and shows the detail error when its event is unavailable', async () => {
     const eventId = '22222222-2222-4222-8222-222222222222';
     const { router } = await renderAt(`${eventsPath}/${eventId}`);
 
     expect(router.currentRoute.value.path).toBe(`${eventsPath}/${eventId}`);
-    expect(wrapper!.get('main h1').text()).toBe('Feed');
+    expect(wrapper!.get('main h1').text()).toBe('Event unavailable');
     expect(wrapper!.find('main #not-found-heading').exists()).toBe(false);
   });
 

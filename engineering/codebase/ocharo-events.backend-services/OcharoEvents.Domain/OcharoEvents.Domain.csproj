@@ -1,5 +1,1 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <!-- Plain domain types with no SDK dependency; none today: WoW2 Events owns the event and tracking models (OE07). -->
-
-</Project>
+<Project Sdk="Microsoft.NET.Sdk" />

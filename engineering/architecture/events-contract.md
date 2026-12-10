@@ -1,6 +1,6 @@
 # Events contract — the Events page on WoW2 Events
 
-*Last updated: 2026-11-20*
+*Last updated: 2026-11-22*
 
 ## Increment
 
@@ -53,6 +53,26 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
   then the date tile).
 - A member's proposal publishes at once: Ocharo's catalog is private to the organization (Events OE03), so the feed
   lists it with no review step. An event's facts change only through Events' review.
+
+## Saved filters
+
+Beside the mirror, the app keeps one preference of its own (developer, 2026-11-22: "these filters must be saved in db per user
+so that all devices can show the same filter"): the Events filters a person chose, in `ocharo_events.user_events_filters`,
+one row per person (`sub`) and organization. The service stores no event data. The page reads them once when it opens with no
+filters in its address and writes them after each change. Base: `/api/organizations/{organizationId}/me/events-filters`;
+the organization rule is the mirror's (the session's organization equals the route's and holds `events:read`, else 404; no
+session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `me/events-filters` | — | 200 `{ "data": { "filters": { "regions", "kinds", "stages", "cities", "sources" }, "updatedAtUtc" } }`, or 200 `{ "data": null }` when nothing is saved (never 404) |
+| PUT | `me/events-filters` | `{ "filters": { … } }` | replaces the saved set (the last write wins); 200 as `GET` |
+| DELETE | `me/events-filters` | — | 204, also when nothing is saved |
+
+- Each of the five keys is a list of strings; a missing key is an empty list, and an all-empty `filters` is stored as given.
+  A list holds at most 50 values, each trimmed, 1 to 64 characters, with no control character; duplicates are dropped in order.
+- An unknown or repeated key, a wrong type, a body over 8 KB or invalid JSON answers 400 as a problem naming the field, and
+  stores nothing. A person reads and writes only their own row; `events:read` is the only permission needed.
 
 ## Ocharo's configuration of the kit
 

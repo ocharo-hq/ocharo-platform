@@ -19,5 +19,5 @@ export function useServedOrganization() {
       organizationId.value === String(route.params.organizationId).toLowerCase() &&
       canRead.value,
   );
-  return { organization, organizationId, served, canEdit, canAdmin, person };
+  return { organization, organizationId, served, canRead, canEdit, canAdmin, person };
 }

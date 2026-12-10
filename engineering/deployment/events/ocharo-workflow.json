@@ -12,9 +12,9 @@
     {
       "key": "shortlisted",
       "label": {
-        "en": "Shortlisted",
-        "uz": "Saralangan",
-        "ru": "В шорт-листе"
+        "en": "Favorites",
+        "uz": "Sevimlilar",
+        "ru": "Избранное"
       },
       "class": "open"
     },

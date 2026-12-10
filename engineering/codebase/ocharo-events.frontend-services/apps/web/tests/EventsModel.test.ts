@@ -66,9 +66,9 @@ describe("Ocharo's workflow in WoW2 Events", () => {
     expect(spec.stages.map((stage) => stage.key)).toEqual([...eventStatuses]);
     expect(spec.defaultStage).toBe('candidate');
     expect(spec.stages.find((stage) => stage.key === 'shortlisted')?.label).toEqual({
-      en: 'Shortlisted',
-      uz: expect.any(String),
-      ru: expect.any(String),
+      en: 'Favorites',
+      uz: 'Sevimlilar',
+      ru: 'Избранное',
     });
     for (const stage of spec.stages) {
       expect(stage.label?.uz).not.toBe(stage.label?.en);
@@ -118,12 +118,12 @@ describe("Ocharo's workflow in WoW2 Events", () => {
     expect(workflowForPage(events)).toEqual({ ...ocharoWorkflowSpec(), revision: 0 });
   });
 
-  it("keeps what Events stored and fills only the labels and titles it lacks from Ocharo's spec", () => {
+  it('shadows the old Favorites label and fills missing labels and titles while preserving other stored values', () => {
     const spec = ocharoWorkflowSpec();
     const stored: WorkflowModel = {
       stages: [
-        { key: 'candidate', label: { en: 'Candidate' }, class: 'open' },
-        { key: 'shortlisted', label: { en: 'Short list', ru: 'Список' }, class: 'active' },
+        { key: 'candidate', label: { en: 'To review' }, class: 'open' },
+        { key: 'shortlisted', label: { en: 'Shortlisted', ru: 'В шорт-листе' }, class: 'active' },
         { key: 'extra', label: { en: 'Extra' }, class: 'open' },
       ],
       defaultStage: 'extra',
@@ -147,8 +147,8 @@ describe("Ocharo's workflow in WoW2 Events", () => {
       ['shortlisted', 'active'],
       ['extra', 'open'],
     ]);
-    expect(shown.stages[0]!.label).toEqual(spec.stages[0]!.label);
-    expect(shown.stages[1]!.label).toEqual({ ...spec.stages[1]!.label, en: 'Short list', ru: 'Список' });
+    expect(shown.stages[0]!.label).toEqual({ ...spec.stages[0]!.label, en: 'To review' });
+    expect(shown.stages[1]!.label).toEqual(spec.stages[1]!.label);
     expect(shown.stages[2]!.label).toEqual({ en: 'Extra' });
     const properties = (shown.fields as { properties: Record<string, Record<string, unknown>> }).properties;
     expect(properties.cost).toEqual({ type: 'string', title: { en: 'Price' }, maxLength: 50 });

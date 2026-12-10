@@ -1,0 +1,9 @@
+using WoW.Two.Sdk.Beta.Be.Events.Tracking;
+using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
+using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+
+namespace OcharoEvents.Application.Events.Commands;
+
+/// <summary>Carries delete tracking for the current organization.</summary>
+public sealed record DeleteTrackingCommand(string Catalog, Guid EventId, int? ExpectedRevision)
+    : ICommand<AppResult<TrackingModel>>;

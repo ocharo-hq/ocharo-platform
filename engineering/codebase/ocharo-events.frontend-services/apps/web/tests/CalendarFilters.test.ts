@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
 
 import {
-  allScopesValue,
   calendarFacetCounts,
   calendarFacetKeys,
   calendarSelection,
@@ -136,10 +135,6 @@ describe('calendar filter values', () => {
     expect(facetValue('AFISHA')).toBe('afisha');
     expect(facetValue('  ')).toBe('');
   });
-
-  it('names the "All" region pill by a value that is no region', () => {
-    expect(allScopesValue).toBe('all');
-  });
 });
 
 describe('filtering the calendar events', () => {
@@ -259,7 +254,7 @@ describe('counting the calendar facets', () => {
 
     expect(stage.options.map((option) => [option.value, option.label, option.count])).toEqual([
       ['candidate', 'Candidate', 3],
-      ['shortlisted', 'Shortlisted', 1],
+      ['shortlisted', 'Favorites', 1],
       ['applying', 'Applying', 1],
       ['applied', 'Applied', 0],
       ['confirmed', 'Confirmed', 1],
@@ -371,16 +366,19 @@ describe('the filters in an address', () => {
 
   it('reads the region as the kit does: the first value, and only when it is one of Ocharo’s regions', () => {
     expect(readCalendarFilters({ regions: 'national' }).scope).toEqual(['national']);
-    expect(readCalendarFilters({ regions: ['international', 'national'] }).scope).toEqual(['international']);
-    expect(readCalendarFilters({ regions: ['bogus', 'national'] }).scope).toEqual([]);
+    expect(readCalendarFilters({ regions: ['international', 'national'] }).scope).toEqual([
+      'international',
+      'national',
+    ]);
+    expect(readCalendarFilters({ regions: ['bogus', 'national'] }).scope).toEqual(['national']);
     expect(readCalendarFilters({ regions: 'local' }).scope).toEqual([]);
     expect(readCalendarFilters({ regions: 'all' }).scope).toEqual([]);
   });
 
-  it('knows nothing of the old keys, nor of the feed’s date preset and sort', () => {
+  it('ignores the old keys and the feed’s date preset while carrying the date sort', () => {
     expect(
       readCalendarFilters({ scope: 'national', kind: 'runway', city: 'paris', when: 'past', sort: 'added' }),
-    ).toEqual(noCalendarFilters);
+    ).toEqual({ ...noCalendarFilters, sort: 'added' });
   });
 
   it('reads no filters from a query that holds none', () => {
@@ -423,16 +421,16 @@ describe('the filters in an address', () => {
   });
 });
 
-describe('the filters as the facet bar’s selection', () => {
-  it('gives a key for each facet with a choice and none for the rest, the region as one value and the others as lists', () => {
+describe('the filters as the filter card’s selection', () => {
+  it('gives a key for each facet with a choice as a list and none for the rest', () => {
     expect(calendarSelection({ ...noCalendarFilters, kind: ['runway'], scope: ['national'], search: 'silk' })).toEqual({
-      scope: 'national',
+      scope: ['national'],
       kind: ['runway'],
     });
     expect(calendarSelection(noCalendarFilters)).toEqual({});
   });
 
-  it('takes the bar’s choices in place of the facets’, keeping the search', () => {
+  it('takes the card’s choices in place of the facets’, keeping the search', () => {
     const before: CalendarFilters = { ...noCalendarFilters, stage: ['applying'], search: 'silk' };
 
     expect(withCalendarSelection(before, { scope: 'international', kind: 'runway', city: ['Tashkent'] })).toEqual({
@@ -445,10 +443,10 @@ describe('the filters as the facet bar’s selection', () => {
     });
   });
 
-  it('chooses no region for the "All" pill, which the bar reports as a value that is no region', () => {
+  it('accepts legacy All as an empty region selection', () => {
     const before: CalendarFilters = { ...noCalendarFilters, scope: ['national'] };
 
-    expect(withCalendarSelection(before, { scope: allScopesValue }).scope).toEqual([]);
+    expect(withCalendarSelection(before, { scope: 'all' }).scope).toEqual([]);
     expect(withCalendarSelection(before, {}).scope).toEqual([]);
   });
 

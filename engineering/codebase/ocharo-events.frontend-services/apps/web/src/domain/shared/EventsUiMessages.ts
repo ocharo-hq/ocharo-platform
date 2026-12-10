@@ -4,11 +4,20 @@ import type { UiMessageTable } from './UiMessages';
 export const eventsUiMessages: UiMessageTable = {
   Events: { uz: 'Tadbirlar', ru: 'Мероприятия' },
   'All events': { uz: 'Barcha tadbirlar', ru: 'Все мероприятия' },
+  'Additional filters': { uz: 'Qo‘shimcha filtrlar', ru: 'Дополнительные фильтры' },
+  'Custom date range': { uz: 'Sana oralig‘ini tanlang', ru: 'Выбрать период' },
+  'Date added': { uz: 'Qo‘shilgan sana', ru: 'Дата добавления' },
+  'Event date': { uz: 'Tadbir sanasi', ru: 'Дата мероприятия' },
+  'Sort events': { uz: 'Tadbirlarni saralash', ru: 'Сортировка мероприятий' },
+  'Add to favorites': { uz: 'Sevimlilarga qo‘shish', ru: 'Добавить в избранное' },
+  'Remove from favorites': { uz: 'Sevimlilardan olib tashlash', ru: 'Убрать из избранного' },
+  'In favorites': { uz: 'Sevimlilarda', ru: 'В избранном' },
 
   "Ocharo's cost": { uz: 'Ocharo xarajati', ru: 'Расходы Ocharo' },
 
   // The kit's Ocharo fields and the past events to close (OE12)
   'Source link': { uz: 'Manba havolasi', ru: 'Ссылка на источник' },
+  Sources: { uz: 'Manbalar', ru: 'Источники' },
   'Past, not closed': { uz: 'O‘tgan, lekin yopilmagan', ru: 'Прошли, но не закрыты' },
   '{count} past to close': { uz: 'Yopiladigan o‘tganlar: {count}', ru: 'Прошедших к закрытию: {count}' },
   'These events have ended while Ocharo was still pursuing them. Record whether Ocharo attended or skipped each.': {
@@ -50,6 +59,7 @@ export const eventsUiMessages: UiMessageTable = {
   },
 
   // Event details
+  'Share event': { uz: 'Tadbirni ulashish', ru: 'Поделиться мероприятием' },
   'How to take part': { uz: 'Qanday qatnashish mumkin', ru: 'Как принять участие' },
 
   // Scopes, kinds and stages, handed to the fe-events kit
@@ -64,7 +74,7 @@ export const eventsUiMessages: UiMessageTable = {
   Festival: { uz: 'Festival', ru: 'Фестиваль' },
   Conference: { uz: 'Konferensiya', ru: 'Конференция' },
   Candidate: { uz: 'Nomzod', ru: 'Кандидат' },
-  Shortlisted: { uz: 'Saralangan', ru: 'В шорт-листе' },
+  Favorites: { uz: 'Sevimlilar', ru: 'Избранное' },
   Applying: { uz: 'Ariza tayyorlanmoqda', ru: 'Готовим заявку' },
   Applied: { uz: 'Ariza topshirilgan', ru: 'Заявка подана' },
   Attended: { uz: 'Qatnashilgan', ru: 'Участвовали' },

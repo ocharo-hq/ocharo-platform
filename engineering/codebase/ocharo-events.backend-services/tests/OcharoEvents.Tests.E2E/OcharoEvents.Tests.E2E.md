@@ -1,6 +1,6 @@
 # OcharoEvents.Tests.E2E
 
-*Last updated: 2026-11-20*
+*Last updated: 2026-11-22*
 
 Whole HTTP flows through the real host: `EventsApiRouteTests` (the Events page's mirror of WoW2 Events, OE07: one
 Events call per list with the kit's filters and cursor, summary kinds, tracking writes and history, proposals, the
@@ -12,6 +12,7 @@ catalog or organization, 400 for a malformed filter, all before Events; Events' 
 wiring; 503 in a local run without Events), `AccessTests` (401 without a session, 404 for another organization's path or
 a member without `events:read` (the freshness and facets reads included), 403 on writes without `events:track`, CSRF, uncached session routes),
 `EventImageRouteTests` (the event image route: 302 to the signed Files URL of the copy the event named, with `private, max-age=60`; the file id from the event, never the browser; 404 for an index out of range and an image with no `fileRef`; 302 to the image's https source link when Files is unconfigured, refuses, is unreachable or times out, and 404 when that link is not https; 401 without a session; 404 for another organization, a member without `events:read` and another catalog; Events' refusal passed on),
+`EventsFiltersRouteTests` (a person's saved Events filters, `…/me/events-filters`: nothing saved reads `{"data":null}`, a save is read back as answered, a missing key and an empty set, a second person sees none and their own save and delete leave the first's row, a second save replaces the whole set, delete of something and of nothing is 204, 401 without a session, 404 for another organization or a member without `events:read`, a viewer saves their own, 400 problems for an unknown key, a wrong type, 51 values, 65 characters, a control character, invalid JSON and a body over 8 KB sized or chunked with the saved set kept, a missing CSRF token, `no-store` on every answer, and the row in `ocharo_events.user_events_filters` read by a restarted host),
 `TelegramDeliveryRouteTests`, `RuntimeConfigTests` (`OCHARO_EVENTS_URL`), `SystemStatusTests`, `SessionStoreTests`
 (sessions and key ring survive a restart) and `StartupTests` (a deployed host refuses to boot without `Events:BaseUrl` or
 its database).

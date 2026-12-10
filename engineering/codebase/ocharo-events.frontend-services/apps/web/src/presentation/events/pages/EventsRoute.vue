@@ -13,9 +13,9 @@ import NotFoundPage from './NotFoundPage.vue';
  */
 defineOptions({ name: 'EventsRoute' });
 const route = useRoute();
-const { served, organization, canEdit } = useServedOrganization();
+const { served, organization, canRead, canEdit } = useServedOrganization();
 const access = useEventsAccess();
-const workspace: EventsWorkspace = { organization, canEdit };
+const workspace: EventsWorkspace = { organization, canRead, canEdit };
 // The page keeps its own view across the feed and one event, so only the first address seeds it.
 const initialLocation = readEventsAddress(route.path) ?? undefined;
 </script>

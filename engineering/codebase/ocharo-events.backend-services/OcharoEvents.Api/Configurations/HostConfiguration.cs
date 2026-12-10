@@ -1,4 +1,8 @@
+using OcharoEvents.Infrastructure.Events.Services;
 using WoW.Two.Sdk.Beta.Be.Data;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
+using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
 using WoW.Two.Sdk.Beta.Be.Meta;
 
 namespace OcharoEvents.Api.Configurations;
@@ -26,7 +30,13 @@ public static partial class HostConfiguration
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
         });
 
-        return builder.AddPostgresDatabase().AddAccess().AddEvents().AddEventImages().AddRuntimeConfig().AddHttpSurface();
+        var handlers = typeof(EventsApiService).Assembly;
+        builder.Services
+            .AddMediator(handlers)
+            .AddFluentValidatorsFromAssemblies(handlers)
+            .AddMediatorValidatingInterceptor();
+
+        return builder.AddPostgresDatabase().AddAccess().AddEvents().AddEventImages().AddEventsFilters().AddRuntimeConfig().AddHttpSurface();
     }
 
     /// <summary>Runs startup tasks, then configures middleware and endpoints.</summary>

@@ -13,7 +13,12 @@ import {
   writeCalendarFilters,
 } from '@/domain/events/CalendarFilters';
 import { sharedFilterQueryKeys } from '@/domain/events/EventFilterQuery';
-import { calendarWindow, type CalendarView, type CalendarWindow } from '@/domain/events/EventsCalendar';
+import {
+  calendarReportTime,
+  calendarWindow,
+  type CalendarDateFilter,
+  type CalendarView,
+} from '@/domain/events/EventsCalendar';
 import { OcharoEventsCatalog, ocharoClosedStages } from '@/domain/events/Events';
 
 /** The events one read asks for at a time; Events serves at most 200. */
@@ -44,51 +49,90 @@ export function useEventsCalendar(client: EventsClient, catalog: string = Ocharo
   /** True once the first read has answered, whether it succeeded or failed. */
   const loaded = shallowRef(false);
 
+  const { filters, setFilters } = useAddressFilters({
+    keys: [...sharedFilterQueryKeys, 'from', 'to'],
+    read: readCalendarFilters,
+    write: writeCalendarFilters,
+  });
+  const sort = computed(() => filters.value.sort ?? 'starts');
+  watch(
+    () => filters.value.range?.from,
+    (from) => {
+      if (from) date.value = Temporal.PlainDate.from(from).toZonedDateTime(date.value.timeZoneId);
+    },
+    { immediate: true },
+  );
+
   const request = useEventsRequest(
-    async (signal, window: CalendarWindow): EventsResult<readonly TrackedEventModel[]> => {
+    async (signal, filter: CalendarDateFilter, zone: string): EventsResult<readonly TrackedEventModel[]> => {
+      const { type, start, end } = filter;
+      if (start > end) return ResultExtensions.ok([]);
       const items: TrackedEventModel[] = [];
       let cursor: string | undefined;
+      let reachedEarlierDates = false;
+      const range =
+        type === 'starts'
+          ? { from: start, to: end, includeUndated: false }
+          : {
+              sort: type,
+              includeUndated: true,
+              ...(type === 'added'
+                ? { publishedSince: Temporal.PlainDate.from(start).toZonedDateTime(zone).toInstant().toString() }
+                : {}),
+            };
       do {
         const page = await client.listTracking(
           catalog,
           {
-            includeUndated: false,
+            ...range,
             excludeStages: ocharoClosedStages,
-            from: window.from,
-            to: window.to,
             limit: calendarPageSize,
             ...(cursor ? { cursor } : {}),
           },
           signal,
         );
         if (!page.ok) return page;
-        items.push(...page.value.items);
+        if (type === 'starts') {
+          items.push(...page.value.items);
+        } else {
+          // The service puts known report dates newest first, followed by events with no timestamp.
+          for (const item of page.value.items) {
+            const day = calendarReportTime(item.event, type, zone)?.toPlainDate().toString();
+            if (!day || day < start) {
+              reachedEarlierDates = true;
+              break;
+            }
+            if (day <= end) items.push(item);
+          }
+        }
         cursor = page.value.nextCursor ?? undefined;
-      } while (cursor && items.length < calendarEventCap);
+      } while (cursor && !reachedEarlierDates && !signal.aborted && items.length < calendarEventCap);
       return ResultExtensions.ok(items.slice(0, calendarEventCap));
     },
   );
 
-  const window = computed(() => calendarWindow(view.value, date.value.toPlainDate()));
+  const dateFilter = computed<CalendarDateFilter>(() => {
+    const visible = calendarWindow(view.value, date.value.toPlainDate());
+    const range = filters.value.range;
+    return {
+      type: sort.value,
+      start: range && visible.from < range.from ? range.from : visible.from,
+      end: range && visible.to > range.to ? range.to : visible.to,
+    };
+  });
   async function load(): Promise<void> {
-    await request.run(window.value);
+    await request.run(dateFilter.value, date.value.timeZoneId);
     loaded.value = true;
   }
   watch(
-    () => `${window.value.from}/${window.value.to}`,
+    () => [dateFilter.value.type, dateFilter.value.start, dateFilter.value.end, date.value.timeZoneId].join('/'),
     () => void load(),
     { immediate: true },
   );
 
-  const options = computed(() => ({ locale: uiLocale.value, zone: date.value.timeZoneId }));
+  const options = computed(() => ({ locale: uiLocale.value, zone: date.value.timeZoneId, sort: sort.value }));
   const loadedEvents = computed(() => request.value.value ?? []);
 
-  /** The filters chosen, held in the address (`useAddressFilters`). */
-  const { filters, setFilters } = useAddressFilters({
-    keys: sharedFilterQueryKeys,
-    read: readCalendarFilters,
-    write: writeCalendarFilters,
-  });
   /** The filter card's numbers for the loaded window, whatever is chosen. */
   const facets = computed(() => calendarFacetCounts(loadedEvents.value, options.value, filters.value));
 
@@ -99,6 +143,10 @@ export function useEventsCalendar(client: EventsClient, catalog: string = Ocharo
     view,
     date,
     events,
+    matchingItems: computed(() => {
+      const ids = new Set(events.value.map((event) => event.id));
+      return loadedEvents.value.filter((item) => ids.has(item.event.id));
+    }),
     filters,
     setFilters,
     facets,

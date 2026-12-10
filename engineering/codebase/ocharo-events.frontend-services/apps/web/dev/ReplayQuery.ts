@@ -11,6 +11,9 @@ import type {
   TrackingSummaryModel,
   UpcomingDeadlineModel,
 } from '@wow-two-beta/fe-events/contracts';
+import { eventHarvestedAt } from '@wow-two-beta/fe-events/kit';
+
+import { eventSourceType, sourceChannelKey, type EventSourceType } from '../src/domain/events/EventSourceLinks';
 
 /**
  * Replay mode's query engine: Events' tracking list, facets and summary computed in memory over the snapshot's items,
@@ -51,7 +54,7 @@ export interface ReplayPage {
 /** The page size the list answers when the query names none, and the most it answers. */
 export const ReplayPageSize = { default: 50, max: 200 } as const;
 
-const sorts: readonly TrackingSort[] = ['starts', 'added', 'deadline'];
+const sorts: readonly TrackingSort[] = ['starts', 'added', 'deadline', 'harvested'];
 const priorities: readonly TrackingPriority[] = ['high', 'normal', 'low'];
 const eventStatuses: readonly EventStatus[] = ['scheduled', 'postponed', 'rescheduled', 'cancelled', 'movedOnline'];
 const deadlineKindValues: readonly DeadlineKind[] = [
@@ -93,7 +96,7 @@ const flagOf = (params: URLSearchParams, key: string): boolean => params.get(key
 /** Reads the list's and the facets' query string as the kit writes it: lists repeat their key, a flag is `true`. */
 export function parseTrackingQuery(params: URLSearchParams): ReplayOutcome<TrackingQuery> {
   const sort = textOf(params, 'sort') ?? 'starts';
-  if (!isOneOf(sorts, sort)) return refuse('sort must be starts, added or deadline');
+  if (!isOneOf(sorts, sort)) return refuse('sort must be starts, added, deadline or harvested');
   const priority = textOf(params, 'priority');
   if (priority !== undefined && !isOneOf(priorities, priority)) return refuse('priority must be high, normal or low');
   const status = textOf(params, 'status');
@@ -193,12 +196,13 @@ interface Row {
   readonly search: string;
   readonly notes: string;
   readonly publishedAt: number | null;
+  readonly harvestedAt: number | null;
   readonly stage: string | null;
   readonly priority: string | null;
   /** One entry per deadline, in order; `null` for a deadline with no known day. */
   readonly deadlines: readonly (Span | null)[];
   /** The event's source names: lowercase key and the name as stored. */
-  readonly sourceNames: readonly { readonly key: string; readonly label: string }[];
+  readonly sourceNames: readonly { readonly key: string; readonly label: string; readonly platform?: EventSourceType }[];
   /** Whether an intake source reported the event; imports and curators' entries do not. */
   readonly intake: boolean;
 }
@@ -232,12 +236,17 @@ function rowOf(item: TrackedEventModel): Row {
       .toLowerCase(),
     notes: tracking?.notes?.toLowerCase() ?? '',
     publishedAt: Number.isFinite(published) ? published : null,
+    harvestedAt: eventHarvestedAt(event)?.getTime() ?? null,
     stage: tracking?.stage ?? null,
     priority: tracking?.priority ?? null,
     deadlines: (facts.deadlines ?? []).map((deadline) => dateSpan(deadline.at)),
-    sourceNames: sources.flatMap((source) =>
-      source.name?.trim() ? [{ key: source.name.trim().toLowerCase(), label: source.name.trim() }] : [],
-    ),
+    sourceNames: sources.flatMap((source) => {
+      const label = source.name?.trim();
+      if (!label) return [];
+      const url = source.url && URL.canParse(source.url) ? new URL(source.url) : null;
+      const platform = url && (url.protocol === 'https:' || url.protocol === 'http:') ? eventSourceType(url) : undefined;
+      return [{ key: label.toLowerCase(), label, ...(platform ? { platform } : {}) }];
+    }),
     intake: sources.some((source) => source.kind === intakeSourceKind),
   };
 }
@@ -349,7 +358,10 @@ function matches(row: Row, filter: Filter, catalog: ReplayCatalog, today: string
   if (filter.priority !== undefined && row.priority !== filter.priority) return false;
 
   if (filter.sourceNames.length > 0 || filter.curated) {
-    const named = row.sourceNames.some((source) => filter.sourceNames.includes(source.key));
+    const named = row.sourceNames.some(
+      (source) => filter.sourceNames.includes(source.key)
+        || (source.platform && filter.sourceNames.includes(sourceChannelKey(source.key, source.platform))),
+    );
     if (!named && !(filter.curated && !row.intake)) return false;
   }
 
@@ -388,8 +400,7 @@ const lastWhenNull = (a: string | null, b: string | null): number =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : compare(a, b);
 
 /**
- * Orders items as the service does: `starts` by first day with unknown last, `added` newest published first, `deadline`
- * by the earliest open deadline with none last; each ends on the title, then the id.
+ * Orders items as the service does: start and deadline by day, publication and harvest newest first, unknown last.
  */
 export function sortTracking(
   items: readonly TrackedEventModel[],
@@ -401,11 +412,14 @@ export function sortTracking(
   const byTitle = (a: Row, b: Row) => compare(a.titleSort, b.titleSort) || compare(a.id, b.id);
   rows.sort((a, b) => {
     switch (sort) {
-      case 'added': {
-        if (a.row.publishedAt === b.row.publishedAt) return compare(b.row.id, a.row.id);
-        if (a.row.publishedAt === null) return 1;
-        if (b.row.publishedAt === null) return -1;
-        return b.row.publishedAt - a.row.publishedAt || compare(b.row.id, a.row.id);
+      case 'added':
+      case 'harvested': {
+        const left = sort === 'added' ? a.row.publishedAt : a.row.harvestedAt;
+        const right = sort === 'added' ? b.row.publishedAt : b.row.harvestedAt;
+        if (left === right) return compare(b.row.id, a.row.id);
+        if (left === null) return 1;
+        if (right === null) return -1;
+        return right - left;
       }
       case 'deadline':
         return lastWhenNull(a.next, b.next) || byTitle(a.row, b.row);
@@ -416,7 +430,7 @@ export function sortTracking(
   return rows.map((entry) => entry.row.item);
 }
 
-const cursorPattern = /^replay\.(starts|added|deadline)\.(\d+)$/;
+const cursorPattern = /^replay\.(starts|added|deadline|harvested)\.(\d+)$/;
 
 /**
  * Cuts one page out of sorted items. The cursor is the sort and the offset of the next page; it holds for the sort it
@@ -480,11 +494,17 @@ export function buildFacets(
   };
 
   const named = new Map<string, Set<string>>();
+  const channels = new Map<string, Map<EventSourceType, Set<string>>>();
   const labels = new Map<string, string>();
   const forSources = rows('sources');
   for (const row of forSources) {
-    for (const { key, label } of row.sourceNames) {
+    for (const { key, label, platform } of row.sourceNames) {
       named.set(key, (named.get(key) ?? new Set<string>()).add(row.id));
+      if (platform) {
+        const byPlatform = channels.get(key) ?? new Map<EventSourceType, Set<string>>();
+        byPlatform.set(platform, (byPlatform.get(platform) ?? new Set<string>()).add(row.id));
+        channels.set(key, byPlatform);
+      }
       const smallest = labels.get(key);
       if (smallest === undefined || label < smallest) labels.set(key, label);
     }
@@ -502,7 +522,12 @@ export function buildFacets(
     kinds: ordered(catalog.kinds, tally(rows('kinds').map((row) => row.kind))),
     stages: ordered(catalog.stages, tally(rows('stages').map((row) => row.stage ?? catalog.defaultStage))),
     priorities: ordered(priorities, tally(rows('priority').flatMap((row) => (row.priority ? [row.priority] : [])))),
-    sources: ranked(sources, labels),
+    sources: ranked(sources, labels).map((item) => {
+      const counts = [...(channels.get(item.value) ?? [])]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([platform, ids]) => ({ platform, value: sourceChannelKey(item.value, platform), count: ids.size }));
+      return counts.length ? { ...item, channels: counts } : item;
+    }),
     openDeadline: { before, count: rows('deadline').filter((row) => openBefore(row, before, today)).length },
   };
 }

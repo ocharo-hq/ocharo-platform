@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The repository contracts it implements (saved Events filters). -->
+    <ProjectReference Include="..\OcharoEvents.Application\OcharoEvents.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The `ocharo_events` migration set; EventsDatabaseConstants.MigrationResourcePrefix names the folder. -->
     <EmbeddedResource Include="Migrations/**/*.sql">
       <LogicalName>OcharoEvents/Migrations/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>

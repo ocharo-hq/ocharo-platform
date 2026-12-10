@@ -1,6 +1,7 @@
 using WoW.Two.Sdk.Beta.Be.Events;
 using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
@@ -39,11 +40,9 @@ public sealed class EventQueryParameters
     public bool? IncludeUndated { get; set; }
 
     /// <summary>Maps the parameters onto Events' query; the export reads every page, so no cursor or size crosses.</summary>
-    /// <param name="query">The query; empty when the parameters are malformed.</param>
-    /// <returns>The validation error; none when the parameters map.</returns>
-    public AppError? TryMap(out EventQuery query)
+    /// <returns>Typed calendar criteria or the first malformed wire value.</returns>
+    public Result<EventQuery> ToQuery()
     {
-        query = new EventQuery();
         AppError?[] errors =
         [
             EventsQueryValues.TryDay("from", From, out var from),
@@ -52,10 +51,11 @@ public sealed class EventQueryParameters
             EventsQueryValues.TryEnum<EventStatus>("status", Status, out var status),
             EventsQueryValues.TryEnum<EventReviewState>("review", Review, out var review),
         ];
-        if (errors.FirstOrDefault(error => error is not null) is { } invalid)
-            return invalid;
 
-        query = new EventQuery
+        if (errors.FirstOrDefault(error => error is not null) is { } invalid)
+            return Result<EventQuery>.Fail(invalid);
+
+        return Result<EventQuery>.Ok(new EventQuery
         {
             From = from,
             To = to,
@@ -68,7 +68,6 @@ public sealed class EventQueryParameters
             DeadlineBefore = deadlineBefore,
             IncludeUndated = IncludeUndated ?? true,
             Limit = EventsConstants.DefaultPageSize,
-        };
-        return null;
+        });
     }
 }

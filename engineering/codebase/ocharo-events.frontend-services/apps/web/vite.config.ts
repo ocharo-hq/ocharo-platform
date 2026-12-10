@@ -42,7 +42,10 @@ export default defineConfig(({ command }) => {
   return {
     define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev') },
     base: '/',
-    resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+    resolve: {
+      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+      dedupe: ['vue', 'vue-router', '@tanstack/vue-query', 'temporal-polyfill'],
+    },
     plugins: [
       vue(),
       tailwindcss(),

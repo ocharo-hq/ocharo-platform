@@ -1,6 +1,6 @@
 # OcharoEvents.Tests.Unit
 
-*Last updated: 2026-11-20*
+*Last updated: 2026-11-22*
 
 Pure logic with no I/O: `EventsQueryParametersTests` (the mirror reads the kit's query into WoW2 Events' own, every
 filter and default as Events' routes read them, the feed's `kinds`, `cities`, `sources`, `status`, `publishedSince` and
@@ -11,5 +11,12 @@ filter and default as Events' routes read them, the feed's `kinds`, `cities`, `s
 without asking Files; Files unconfigured, refusing, throwing or too slow, or a `fileRef` that is no file id, answers the
 image's own https source link, and not found when that link is not absolute https or carries credentials; a caller's
 cancellation still cancels).
+
+`EventsFiltersParserTests` and `UserEventsFiltersServiceTests` (a person's saved Events filters: the parser takes only `filters`
+with its five lists, a missing list is empty, an unknown or repeated key, a wrong type, 51 values, 65 characters, a control
+character, an empty value, invalid JSON and a body over 8 KB are refused as validation errors naming the field, 50 values, 64
+characters and exactly 8 KB are kept, values are trimmed and duplicates dropped in order, an empty set is accepted as given; the
+service stamps a save to the millisecond, stores nothing for a refused body, replaces the earlier set, and reads and deletes
+only the signed-in person's row in the route's organization, against an in-memory repository).
 
 Prerequisites: none. Run `dotnet test tests/OcharoEvents.Tests.Unit` from the backend solution directory.

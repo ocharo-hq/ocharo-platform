@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OcharoEvents.Api.Access.Filters;
 using OcharoEvents.Api.Events.Models;
+using OcharoEvents.Application.Events.Commands;
 using OcharoEvents.Application.Events.Errors;
-using OcharoEvents.Infrastructure.Events.Services;
-using WoW.Two.Sdk.Beta.Be.Events.Calendar;
+using OcharoEvents.Application.Events.Queries;
 using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
 using WoW.Two.Sdk.Beta.Be.Events.Tracking;
 using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Result;
 using WoW.Two.Sdk.Beta.Be.Web.Contracts;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
@@ -29,7 +30,7 @@ namespace OcharoEvents.Api.Events.Controllers;
 [Route("api/organizations/{organizationId:guid}/events-api/api/events/v1")]
 [Authorize]
 [OrganizationAccess]
-public sealed class EventsApiController(EventsApiService events, EventImagesService images, TimeProvider time) : ControllerBase
+public sealed class EventsApiController(ISender sender) : ControllerBase
 {
     /// <summary>Holds the calendar file's media type.</summary>
     private const string CalendarMediaType = "text/calendar; charset=utf-8";
@@ -41,74 +42,102 @@ public sealed class EventsApiController(EventsApiService events, EventImagesServ
     /// filters and cursor.</summary>
     [HttpGet("catalogs/{catalog}/tracking")]
     public async Task<IActionResult> ListTracking(
-        string catalog, [FromQuery] TrackingQueryParameters parameters, CancellationToken cancellationToken) =>
-        parameters.TryMap(out var query) is { } invalid
-            ? this.ToProblem(invalid)
-            : Answer(await events.ListTrackingAsync(catalog, query, cancellationToken));
+        string catalog,
+        [FromQuery] TrackingQueryParameters parameters,
+        CancellationToken cancellationToken)
+    {
+        var query = new ListTrackingQuery(catalog, parameters.ToQuery());
+
+        return Answer(await sender.SendAsync(query, cancellationToken));
+    }
 
     /// <summary>Counts what each filter chip of the tracking list would list, for the list's own query: one Events call, each
     /// facet counted without its own selection, the total beside them. The list's filters bind as they do there; the
     /// cursor, the limit and the sort play no part.</summary>
     [HttpGet("catalogs/{catalog}/tracking/facets")]
     public async Task<IActionResult> TrackingFacets(
-        string catalog, [FromQuery] TrackingQueryParameters parameters, CancellationToken cancellationToken) =>
-        parameters.TryMap(out var query) is { } invalid
-            ? this.ToProblem(invalid)
-            : Answer(await events.GetTrackingFacetsAsync(catalog, query, cancellationToken));
+        string catalog,
+        [FromQuery] TrackingQueryParameters parameters,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetTrackingFacetsQuery(catalog, parameters.ToQuery());
+
+        return Answer(await sender.SendAsync(query, cancellationToken));
+    }
 
     /// <summary>Counts the organization's tracking per stage and lists the nearest open deadlines of the kinds named.</summary>
     [HttpGet("catalogs/{catalog}/tracking/summary")]
     public async Task<IActionResult> TrackingSummary(
-        string catalog, [FromQuery] string? today, [FromQuery] string[]? deadlineKinds, CancellationToken cancellationToken)
+        string catalog,
+        [FromQuery] TrackingSummaryQueryParameters parameters,
+        CancellationToken cancellationToken)
     {
-        if (EventsQueryValues.TryDay("today", today, out var day) is { } invalidDay)
-            return this.ToProblem(invalidDay);
-        var kinds = new List<DeadlineKind>();
-        foreach (var name in deadlineKinds ?? [])
-        {
-            if (EventsQueryValues.TryEnum<DeadlineKind>("deadlineKinds", name, out var kind) is { } invalidKind)
-                return this.ToProblem(invalidKind);
-            if (kind is { } parsed) kinds.Add(parsed);
-        }
-        var query = new TrackingSummaryQuery
-        {
-            Today = day ?? DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime),
-            DeadlineKinds = kinds,
-        };
-        return Answer(await events.GetTrackingSummaryAsync(catalog, query, cancellationToken));
+        var query = parameters.ToQuery(catalog);
+
+        return Answer(await sender.SendAsync(query, cancellationToken));
     }
 
     /// <summary>Gets one event with the organization's tracking.</summary>
     [HttpGet("catalogs/{catalog}/tracking/{eventId:guid}")]
-    public async Task<IActionResult> GetTracking(string catalog, Guid eventId, CancellationToken cancellationToken) =>
-        Answer(await events.GetTrackingAsync(catalog, eventId, cancellationToken));
+    public async Task<IActionResult> GetTracking(
+        string catalog,
+        Guid eventId,
+        CancellationToken cancellationToken)
+    {
+        return Answer(await sender.SendAsync(new GetTrackedEventQuery(catalog, eventId), cancellationToken));
+    }
 
     /// <summary>Starts or changes the organization's tracking of an event at the revision the page read.</summary>
     [HttpPut("catalogs/{catalog}/tracking/{eventId:guid}")]
     public async Task<IActionResult> PutTracking(
-        string catalog, Guid eventId, [FromBody] TrackingSpec spec, CancellationToken cancellationToken) =>
-        RefuseUntracked() ?? Answer(await events.PutTrackingAsync(catalog, eventId, spec, cancellationToken));
+        string catalog,
+        Guid eventId,
+        [FromBody] TrackingSpec spec,
+        CancellationToken cancellationToken)
+    {
+        return RefuseUntracked() ?? Answer(await sender.SendAsync(
+            new PutTrackingCommand(
+                catalog,
+                eventId,
+                spec),
+            cancellationToken));
+    }
 
     /// <summary>Stops tracking an event at the revision the page read.</summary>
     [HttpDelete("catalogs/{catalog}/tracking/{eventId:guid}")]
     public async Task<IActionResult> DeleteTracking(
-        string catalog, Guid eventId, [FromQuery] int? expectedRevision, CancellationToken cancellationToken)
+        string catalog,
+        Guid eventId,
+        [FromQuery] int? expectedRevision,
+        CancellationToken cancellationToken)
     {
-        if (RefuseUntracked() is { } refused) return refused;
-        if (expectedRevision is not { } revision)
-            return this.ToProblem(OcharoEventsErrors.Invalid("expectedRevision: required."));
-        return Answer(await events.DeleteTrackingAsync(catalog, eventId, revision, cancellationToken));
+        return RefuseUntracked() ?? Answer(await sender.SendAsync(
+            new DeleteTrackingCommand(
+                catalog,
+                eventId,
+                expectedRevision),
+            cancellationToken));
     }
 
     /// <summary>Lists the stage changes of the organization's tracking of an event, oldest first.</summary>
     [HttpGet("catalogs/{catalog}/tracking/{eventId:guid}/history")]
-    public async Task<IActionResult> TrackingHistory(string catalog, Guid eventId, CancellationToken cancellationToken) =>
-        Answer(await events.GetTrackingHistoryAsync(catalog, eventId, cancellationToken));
+    public async Task<IActionResult> TrackingHistory(
+        string catalog,
+        Guid eventId,
+        CancellationToken cancellationToken)
+    {
+        return Answer(await sender.SendAsync(new GetTrackingHistoryQuery(catalog, eventId), cancellationToken));
+    }
 
     /// <summary>Gets one event of the catalog.</summary>
     [HttpGet("catalogs/{catalog}/events/{id:guid}")]
-    public async Task<IActionResult> GetEvent(string catalog, Guid id, CancellationToken cancellationToken) =>
-        Answer(await events.GetEventAsync(catalog, id, cancellationToken));
+    public async Task<IActionResult> GetEvent(
+        string catalog,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        return Answer(await sender.SendAsync(new GetEventQuery(catalog, id), cancellationToken));
+    }
 
     /// <summary>Redirects to an event's image: SCFD's stored copy, as a short-lived signed WoW2 Files URL, else the image's own
     /// source link. The route reads the event and takes the file id from <c>facts.images[index].fileRef</c>, never from the
@@ -116,61 +145,84 @@ public sealed class EventsApiController(EventsApiService events, EventImagesServ
     /// link), so a card keeps the source photo until the copy is served. 404 when the index is out of range, the image has no
     /// <c>fileRef</c> or no usable source link.</summary>
     [HttpGet("catalogs/{catalog}/events/{id:guid}/images/{index:int}")]
-    public async Task<IActionResult> GetEventImage(string catalog, Guid id, int index, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetEventImage(
+        string catalog,
+        Guid id,
+        int index,
+        CancellationToken cancellationToken)
     {
-        switch (await images.GetImageLinkAsync(catalog, id, index, cancellationToken))
+        var result = await sender.SendAsync(
+            new GetEventImageQuery(
+                catalog,
+                id,
+                index),
+            cancellationToken);
+
+        return result.Match<IActionResult>(success =>
         {
-            case Result<Uri>.Success { Value: var link }:
-                // Private, and shorter than a signed link's own life, so a browser never follows an expired one.
-                Response.Headers.CacheControl = $"private, max-age={ImageRedirectMaxAgeSeconds}";
-                return Redirect(link.AbsoluteUri);
-            case Result<Uri>.Failure failure:
-                return this.ToProblem(failure.Error);
-            default:
-                throw new InvalidOperationException("A result is a success or a failure.");
-        }
+            // Keep cached redirects within the lifetime of the signed link.
+            Response.Headers.CacheControl = $"private, max-age={ImageRedirectMaxAgeSeconds}";
+
+            return Redirect(success.Data.AbsoluteUri);
+        }, failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Proposes an event; Events publishes a member's proposal in Ocharo's private catalog at once (OE03).</summary>
     [HttpPost("catalogs/{catalog}/candidates")]
-    public async Task<IActionResult> Propose(string catalog, [FromBody] EventSpec spec, CancellationToken cancellationToken) =>
-        RefuseUntracked() ?? Answer(await events.ProposeEventAsync(catalog, spec, cancellationToken), StatusCodes.Status201Created);
+    public async Task<IActionResult> Propose(
+        string catalog,
+        [FromBody] EventSpec spec,
+        CancellationToken cancellationToken)
+    {
+        return RefuseUntracked() ?? Answer(
+            await sender.SendAsync(new ProposeEventCommand(catalog, spec), cancellationToken),
+            StatusCodes.Status201Created);
+    }
 
     /// <summary>Gets the organization's workflow: its stages, default stage and custom fields.</summary>
     [HttpGet("workflow")]
-    public async Task<IActionResult> GetWorkflow(CancellationToken cancellationToken) =>
-        Answer(await events.GetWorkflowAsync(cancellationToken));
+    public async Task<IActionResult> GetWorkflow(CancellationToken cancellationToken)
+    {
+        return Answer(await sender.SendAsync(new GetWorkflowQuery(), cancellationToken));
+    }
 
     /// <summary>Writes the organization's workflow at the revision the caller read, for an admin's own edit. No page calls
     /// it: the deploy writes Ocharo's stage labels, classes and custom fields with Events' <c>workflow put --spec</c>.</summary>
     [HttpPut("workflow")]
-    public async Task<IActionResult> PutWorkflow([FromBody] WorkflowSpec spec, CancellationToken cancellationToken) =>
-        OrganizationAccessFilter.GetAccess(HttpContext).CanAdmin
-            ? Answer(await events.PutWorkflowAsync(spec, cancellationToken))
+    public async Task<IActionResult> PutWorkflow([FromBody] WorkflowSpec spec, CancellationToken cancellationToken)
+    {
+        return OrganizationAccessFilter.GetAccess(HttpContext).CanAdmin
+            ? Answer(await sender.SendAsync(new PutWorkflowCommand(spec), cancellationToken))
             : this.ToProblem(OcharoEventsErrors.Forbidden("Only the organization's admins change its event stages."));
+    }
 
     /// <summary>Exports the catalog's published events the filters select as an iCalendar file, no envelope.</summary>
     [HttpGet("catalogs/{catalog}/events.ics")]
     public async Task<IActionResult> ExportCalendar(
-        string catalog, [FromQuery] EventQueryParameters parameters, CancellationToken cancellationToken)
+        string catalog,
+        [FromQuery] EventQueryParameters parameters,
+        CancellationToken cancellationToken)
     {
-        if (parameters.TryMap(out var query) is { } invalid)
-            return this.ToProblem(invalid);
-        return await events.ExportCalendarAsync(catalog, query, cancellationToken) switch
-        {
-            Result<CalendarFile>.Success { Value: var file } =>
-                File(Encoding.UTF8.GetBytes(file.Content), CalendarMediaType, file.FileName),
-            Result<CalendarFile>.Failure failure => this.ToProblem(failure.Error),
-            _ => throw new InvalidOperationException("A result is a success or a failure."),
-        };
+        var query = new ExportCalendarQuery(catalog, parameters.ToQuery());
+
+        var result = await sender.SendAsync(query, cancellationToken);
+
+        return result.Match<IActionResult>(
+            success => File(
+                Encoding.UTF8.GetBytes(success.Data.Content),
+                CalendarMediaType,
+                success.Data.FileName),
+            failure => this.ToProblem(failure.Error));
     }
 
     /// <summary>Gets how fresh the catalog's intake is: when its sources last received records, the newest observed time and
     /// how many sources fail (E24). Events reads it for the signed-in member's organization, so the page can tell a quiet
     /// week from a stalled pull.</summary>
     [HttpGet("catalogs/{catalog}/freshness")]
-    public async Task<IActionResult> Freshness(string catalog, CancellationToken cancellationToken) =>
-        Answer(await events.GetIntakeFreshnessAsync(catalog, cancellationToken));
+    public async Task<IActionResult> Freshness(string catalog, CancellationToken cancellationToken)
+    {
+        return Answer(await sender.SendAsync(new GetIntakeFreshnessQuery(catalog), cancellationToken));
+    }
 
     /// <summary>Refuses a tracking write or a proposal by a person without <c>events:track</c>.</summary>
     private IActionResult? RefuseUntracked() =>
@@ -179,11 +231,10 @@ public sealed class EventsApiController(EventsApiService events, EventImagesServ
             : this.ToProblem(OcharoEventsErrors.Forbidden("An editor or owner role is required."));
 
     /// <summary>Answers the call in the SDK envelope, or its failure as a problem.</summary>
-    private IActionResult Answer<T>(Result<T> result, int status = StatusCodes.Status200OK) where T : notnull =>
-        result switch
-        {
-            Result<T>.Success { Value: var value } => StatusCode(status, ApiResponse<T>.Ok(value)),
-            Result<T>.Failure failure => this.ToProblem(failure.Error),
-            _ => throw new InvalidOperationException("A result is a success or a failure."),
-        };
+    private IActionResult Answer<T>(AppResult<T> result, int status = StatusCodes.Status200OK) where T : notnull
+    {
+        return result.Match<IActionResult>(
+            success => StatusCode(status, ApiResponse<T>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
+    }
 }

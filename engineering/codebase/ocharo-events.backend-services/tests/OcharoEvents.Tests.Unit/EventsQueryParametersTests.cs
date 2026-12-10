@@ -4,6 +4,7 @@ using WoW.Two.Sdk.Beta.Be.Events;
 using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
 using WoW.Two.Sdk.Beta.Be.Events.Tracking;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 
@@ -42,7 +43,7 @@ public sealed class EventsQueryParametersTests
             Limit = 25,
         };
 
-        parameters.TryMap(out var query).Should().BeNull();
+        var query = parameters.ToQuery().ValueOrThrow();
 
         query.Should().BeEquivalentTo(new TrackingQuery
         {
@@ -76,7 +77,7 @@ public sealed class EventsQueryParametersTests
     [Fact]
     public void TrackingQuery_ShouldReadAnEmptyQuery_AsEventsRoutesDo()
     {
-        new TrackingQueryParameters().TryMap(out var query).Should().BeNull();
+        var query = new TrackingQueryParameters().ToQuery().ValueOrThrow();
 
         query.TrackedOnly.Should().BeFalse();
         query.Stages.Should().BeEmpty();
@@ -114,10 +115,9 @@ public sealed class EventsQueryParametersTests
             _ => new TrackingQueryParameters { Priority = value },
         };
 
-        var error = parameters.TryMap(out _);
+        var error = parameters.ToQuery().Should().BeOfType<Result<TrackingQuery>.Failure>().Which.Error;
 
-        error.Should().NotBeNull();
-        error!.Type.Should().Be(AppErrorType.Validation);
+        error.Type.Should().Be(AppErrorType.Validation);
         error.Message.Should().StartWith(name);
     }
 
@@ -127,7 +127,7 @@ public sealed class EventsQueryParametersTests
     [InlineData("deadline", TrackingSort.Deadline)]
     public void TrackingQuery_ShouldReadEachSort_ByItsWireName(string wire, TrackingSort expected)
     {
-        new TrackingQueryParameters { Sort = wire }.TryMap(out var query).Should().BeNull();
+        var query = new TrackingQueryParameters { Sort = wire }.ToQuery().ValueOrThrow();
 
         query.Sort.Should().Be(expected);
     }
@@ -135,7 +135,7 @@ public sealed class EventsQueryParametersTests
     [Fact]
     public void TrackingQuery_ShouldReadAPublishedSinceOffset_AsTheSameInstant()
     {
-        new TrackingQueryParameters { PublishedSince = "2026-11-12T05:00:00+05:00" }.TryMap(out var query).Should().BeNull();
+        var query = new TrackingQueryParameters { PublishedSince = "2026-11-12T05:00:00+05:00" }.ToQuery().ValueOrThrow();
 
         query.PublishedSince.Should().Be(new DateTimeOffset(2026, 11, 12, 0, 0, 0, TimeSpan.Zero));
     }
@@ -148,7 +148,7 @@ public sealed class EventsQueryParametersTests
             From = "2026-11-19", Kind = "runway", Country = "UZ", Text = "week", Status = "movedOnline", Review = "published",
         };
 
-        parameters.TryMap(out var query).Should().BeNull();
+        var query = parameters.ToQuery().ValueOrThrow();
 
         query.From.Should().Be(new DateOnly(2026, 11, 19));
         query.Kind.Should().Be("runway");
@@ -157,7 +157,7 @@ public sealed class EventsQueryParametersTests
         query.Status.Should().Be(EventStatus.MovedOnline);
         query.Review.Should().Be(EventReviewState.Published);
         query.IncludeUndated.Should().BeTrue();
-        new EventQueryParameters { Review = "maybe" }.TryMap(out _).Should().NotBeNull();
+        new EventQueryParameters { Review = "maybe" }.ToQuery().Should().BeOfType<Result<EventQuery>.Failure>();
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using OcharoEvents.Api.RuntimeConfig.Settings;
+using OcharoEvents.Infrastructure.RuntimeConfig.Settings;
 
 namespace OcharoEvents.Tests.Unit;
 

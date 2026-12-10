@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wow-two-beta/fe/presentation/nav';
 
@@ -17,7 +16,6 @@ defineOptions({ name: 'EventsNav' });
 const props = defineProps<{ current: EventsSection | null; collapsed: boolean }>();
 const { t } = useUiLocale();
 const { groups } = useEventsSections();
-const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-start'));
 </script>
 
 <template>
@@ -33,10 +31,11 @@ const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1
           :key="section.id"
           as-child
           :is-active="props.current === section.id"
+          :tooltip="t(section.label)"
         >
           <template #icon><component :is="SectionIcons[section.id]" :size="17" /></template>
-          <RouterLink :to="section.href" :title="props.collapsed ? t(section.label) : undefined"
-            ><span :class="labelClass">{{ t(section.label) }}</span></RouterLink
+          <RouterLink :to="section.href"
+            ><span data-sidebar-menu-label>{{ t(section.label) }}</span></RouterLink
           >
         </SidebarMenuItem>
       </template>
@@ -46,10 +45,11 @@ const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1
           :key="section.id"
           as-child
           :is-active="props.current === section.id"
+          :tooltip="t(section.label)"
         >
           <template #icon><component :is="SectionIcons[section.id]" :size="17" /></template>
-          <RouterLink :to="section.href" :title="props.collapsed ? t(section.label) : undefined"
-            ><span :class="labelClass">{{ t(section.label) }}</span></RouterLink
+          <RouterLink :to="section.href"
+            ><span data-sidebar-menu-label>{{ t(section.label) }}</span></RouterLink
           >
         </SidebarMenuItem>
       </SidebarMenuSection>

@@ -18,8 +18,7 @@ export const filterQueryKeys = {
 } as const;
 
 /**
- * The keys of the filter card on both pages: what a link from one page to the other carries, and nothing else.
- * `when` and `sort` are the feed's own, so they stay on the feed.
+ * The keys of the filter card that carry between pages.
  */
 export const sharedFilterQueryKeys: readonly string[] = [
   searchQueryKey,
@@ -28,10 +27,14 @@ export const sharedFilterQueryKeys: readonly string[] = [
   filterQueryKeys.city,
   filterQueryKeys.source,
   filterQueryKeys.scope,
+  'sort',
 ];
 
-/** Every key the feed keeps in its address: the shared ones, the date preset (`when`) and the sort. */
-export const feedFilterQueryKeys: readonly string[] = [...sharedFilterQueryKeys, 'when', 'sort'];
+/** Every filter key the feed keeps in the address, including a picked custom date range. */
+export const feedFilterQueryKeys: readonly string[] = [...sharedFilterQueryKeys, 'when', 'from', 'to'];
+
+/** An explicit snapshot also wins over saved filters when it carries no facet choices. */
+export const sharedLinkQueryKey = 'sharedFilters';
 
 /** The strings a query value holds: a repeated key gives several, anything but a string (a bare `?kinds`) is dropped. */
 function textsOf(value: unknown): string[] {
@@ -66,7 +69,7 @@ export function writeQueryText(text: string): string | undefined {
 
 /**
  * The part of an address's query the filter card owns, for a link to the other page: the shared keys with their
- * non-empty text values, in the keys' order; every other key (`tab`, `when`, `sort`) is left behind.
+ * non-empty text values, in the keys' order.
  */
 export function sharedFilterQuery(query: Readonly<Record<string, unknown>>): Record<string, string[]> {
   const carried: Record<string, string[]> = {};

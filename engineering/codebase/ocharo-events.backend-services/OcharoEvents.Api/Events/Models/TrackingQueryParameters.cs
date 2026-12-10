@@ -2,6 +2,7 @@ using WoW.Two.Sdk.Beta.Be.Events;
 using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
 using WoW.Two.Sdk.Beta.Be.Events.Tracking;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoW.Two.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
@@ -75,8 +76,8 @@ public sealed class TrackingQueryParameters
     /// <summary>Gets or sets whether undated events list; true when absent.</summary>
     public bool? IncludeUndated { get; set; }
 
-    /// <summary>Gets or sets the order's wire name: <c>starts</c> (the default), <c>added</c> or <c>deadline</c>; a cursor
-    /// holds for the order it came from.</summary>
+    /// <summary>Gets or sets the order's wire name: <c>starts</c> (the default), <c>added</c>, <c>harvested</c> or
+    /// <c>deadline</c>; a cursor holds for the order it came from.</summary>
     public string? Sort { get; set; }
 
     /// <summary>Gets or sets the page's cursor.</summary>
@@ -86,11 +87,9 @@ public sealed class TrackingQueryParameters
     public int? Limit { get; set; }
 
     /// <summary>Maps the parameters onto Events' query; Events validates the lists, the cursor and the size itself.</summary>
-    /// <param name="query">The query; empty when the parameters are malformed.</param>
-    /// <returns>The validation error; none when the parameters map.</returns>
-    public AppError? TryMap(out TrackingQuery query)
+    /// <returns>Typed search criteria or the first malformed wire value.</returns>
+    public Result<TrackingQuery> ToQuery()
     {
-        query = new TrackingQuery();
         AppError?[] errors =
         [
             EventsQueryValues.TryDay("from", From, out var from),
@@ -101,10 +100,11 @@ public sealed class TrackingQueryParameters
             EventsQueryValues.TryEnum<TrackingSort>("sort", Sort, out var sort),
             EventsQueryValues.TryInstant("publishedSince", PublishedSince, out var publishedSince),
         ];
-        if (errors.FirstOrDefault(error => error is not null) is { } invalid)
-            return invalid;
 
-        query = new TrackingQuery
+        if (errors.FirstOrDefault(error => error is not null) is { } invalid)
+            return Result<TrackingQuery>.Fail(invalid);
+
+        return Result<TrackingQuery>.Ok(new TrackingQuery
         {
             TrackedOnly = TrackedOnly ?? false,
             Stage = Stage,
@@ -130,7 +130,6 @@ public sealed class TrackingQueryParameters
             Sort = sort ?? TrackingSort.Starts,
             Cursor = Cursor,
             Limit = Limit ?? EventsConstants.DefaultPageSize,
-        };
-        return null;
+        });
     }
 }

@@ -18,8 +18,8 @@
   },
   "dependencies": {
     "@tanstack/vue-query": "^5.102.8",
-    "@wow-two-beta/fe": "0.0.63",
-    "@wow-two-beta/fe-events": "0.0.22",
+    "@wow-two-beta/fe": "0.0.75",
+    "@wow-two-beta/fe-events": "0.0.25",
     "lucide-vue-next": "^0.460.0",
     "temporal-polyfill": "^1.0.1",
     "vue": "^3.5.13",

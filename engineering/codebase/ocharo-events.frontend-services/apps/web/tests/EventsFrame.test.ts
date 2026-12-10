@@ -259,3 +259,49 @@ describe('Events sections', () => {
     expect(sidebar().findAll('a')).toHaveLength(0);
   });
 });
+
+describe('Device class', () => {
+  /** The effective class the root provides, kept on `<html>` for CSS that keys off it. */
+  const deviceClass = () => document.documentElement.getAttribute('data-device-class');
+
+  // The design spec declares desktop and phone: the largest declared class not wider than the device serves it.
+  it.each([
+    [390, 'phone'],
+    [767, 'phone'],
+    [768, 'phone'],
+    [820, 'phone'],
+    [1023, 'phone'],
+    [1024, 'desktop'],
+    [1100, 'desktop'],
+    [1440, 'desktop'],
+  ])('serves a %ipx viewport the %s class', async (width, served) => {
+    await renderAt(eventsPath, width);
+
+    expect(deviceClass()).toBe(served);
+  });
+
+  it('gives a tablet the phone frame: the bottom bar, with no sidebar or rail', async () => {
+    await renderAt(eventsPath, 820);
+
+    expect(wrapper!.find('aside').exists()).toBe(false);
+    expect(wrapper!.find('[data-app-frame-phone-nav]').exists()).toBe(true);
+    expect(wrapper!.get('[aria-label="Events sections"]').findAll('a')).toHaveLength(3);
+  });
+
+  it('gives a 1100px viewport the desktop frame: the sidebar, with no bottom bar', async () => {
+    await renderAt(eventsPath, 1100);
+
+    expect(wrapper!.find('aside').exists()).toBe(true);
+    expect(wrapper!.find('[data-app-frame-phone-nav]').exists()).toBe(false);
+  });
+
+  it('removes the class from the document when the app unmounts', async () => {
+    await renderAt(eventsPath, 820);
+    expect(deviceClass()).toBe('phone');
+
+    wrapper!.unmount();
+    wrapper = undefined;
+
+    expect(deviceClass()).toBeNull();
+  });
+});

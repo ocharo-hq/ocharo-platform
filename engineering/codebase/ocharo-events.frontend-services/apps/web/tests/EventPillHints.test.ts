@@ -1,30 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FacetKind,
-  FacetPlacement,
-  type FacetChoiceDefinition,
-  type FacetDefinition,
-} from '@wow-two-beta/fe/presentation/forms';
+  EventsFacetKind,
+  EventsFacetPlacement,
+  type EventsChoiceFacet,
+  type EventsFacet,
+} from '@wow-two-beta/fe-events/kit';
 
+import type { EventPillChoiceFacet } from '@/domain/events/EventPillOption';
 import { eventPillHints, pillHintFadeDuration, pillHintOpenDelay, withPillHints } from '@/domain/events/EventPillHints';
 import { ocharoKinds, ocharoRegions } from '@/domain/events/Events';
 
 const choice = (
   key: string,
   values: string[],
-  kind: FacetChoiceDefinition['kind'] = FacetKind.Multi,
-): FacetDefinition => ({
+  kind: EventsChoiceFacet['kind'] = EventsFacetKind.Multi,
+): EventsFacet => ({
   key,
   label: key,
   kind,
-  placement: FacetPlacement.Inline,
+  placement: EventsFacetPlacement.Inline,
   options: values.map((value) => ({ value, label: value, count: 1 })),
 });
 
 describe('the pill hints', () => {
-  it('hold the 11 one-liners of the pills doc: 3 regions and 8 kinds, English only', () => {
+  it('defines tooltips for the four region buttons and all eight kinds', () => {
     expect(Object.keys(eventPillHints)).toEqual(['scope', 'kind']);
-    expect(Object.keys(eventPillHints.scope!)).toEqual(['national', 'central-asia', 'international']);
+    expect(Object.keys(eventPillHints.scope!)).toEqual(['all', 'national', 'central-asia', 'international']);
     expect(Object.keys(eventPillHints.kind!)).toEqual([
       'runway',
       'trade-fair',
@@ -35,6 +36,7 @@ describe('the pill hints', () => {
       'conference',
       'other',
     ]);
+    expect(eventPillHints.scope!.all).toBe('Events in all regions.');
     expect(eventPillHints.scope!.national).toBe('Events in Uzbekistan.');
     expect(eventPillHints.scope!['central-asia']).toBe(
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
@@ -57,12 +59,12 @@ describe('the pill hints', () => {
   });
 
   it('cover every region and every kind Ocharo offers', () => {
-    expect(ocharoRegions().map((region) => region.key)).toEqual(Object.keys(eventPillHints.scope!));
+    expect(['all', ...ocharoRegions().map((region) => region.key)]).toEqual(Object.keys(eventPillHints.scope!));
     expect(ocharoKinds().map((kind) => kind.key)).toEqual(Object.keys(eventPillHints.kind!));
   });
 
-  it('start the hint card after 5 seconds with a 200 ms fade, as named values to change in one place', () => {
-    expect(pillHintOpenDelay).toBe(5000);
+  it('opens the hint card after 350 ms with a 200 ms fade', () => {
+    expect(pillHintOpenDelay).toBe(350);
     expect(pillHintFadeDuration).toBe(200);
   });
 });
@@ -70,12 +72,12 @@ describe('the pill hints', () => {
 describe('decorating facets with hints', () => {
   it('gives each scope and kind option a hint with its description when the table holds its value', () => {
     const [scope, kind] = withPillHints([
-      choice('scope', ['all', 'national', 'central-asia', 'international'], FacetKind.Single),
+      choice('scope', ['all', 'national', 'central-asia', 'international'], EventsFacetKind.Single),
       choice('kind', ['runway', 'trade-fair', 'webinar']),
-    ]) as FacetChoiceDefinition[];
+    ]) as EventPillChoiceFacet[];
 
     expect(scope!.options.map((option) => option.hint?.description)).toEqual([
-      undefined,
+      'Events in all regions.',
       'Events in Uzbekistan.',
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
       'Events anywhere else in the world.',
@@ -85,12 +87,11 @@ describe('decorating facets with hints', () => {
       'A business fair where brands, makers and buyers meet to sell and source goods.',
       undefined,
     ]);
-    // A hint is its description alone: no image until the icons exist.
     expect(scope!.options[1]!.hint).toEqual({ description: 'Events in Uzbekistan.' });
   });
 
   it('keeps the rest of each option: its value, label and count', () => {
-    const [kind] = withPillHints([choice('kind', ['market'])]) as FacetChoiceDefinition[];
+    const [kind] = withPillHints([choice('kind', ['market'])]) as EventPillChoiceFacet[];
 
     expect(kind!.options[0]).toMatchObject({ value: 'market', label: 'market', count: 1 });
   });
@@ -98,11 +99,11 @@ describe('decorating facets with hints', () => {
   it('leaves the other facets, the toggles and the options with no hint as they were, the same objects', () => {
     const stage = choice('stage', ['runway', 'national']);
     const city = choice('city', ['other']);
-    const toggle: FacetDefinition = {
+    const toggle: EventsFacet = {
       key: 'priority',
       label: 'High priority',
-      kind: FacetKind.Toggle,
-      placement: FacetPlacement.Popover,
+      kind: EventsFacetKind.Toggle,
+      placement: EventsFacetPlacement.Popover,
       count: 2,
     };
     const plain = choice('kind', ['webinar']);
@@ -112,7 +113,7 @@ describe('decorating facets with hints', () => {
     expect(decorated[0]).toBe(stage);
     expect(decorated[1]).toBe(city);
     expect(decorated[2]).toBe(toggle);
-    expect((decorated[3] as FacetChoiceDefinition).options[0]).toBe((plain as FacetChoiceDefinition).options[0]);
+    expect((decorated[3] as EventPillChoiceFacet).options[0]).toBe((plain as EventsChoiceFacet).options[0]);
   });
 
   it('does not change the facets it is given, and keeps their order', () => {
@@ -122,11 +123,11 @@ describe('decorating facets with hints', () => {
     const decorated = withPillHints(definitions);
 
     expect(decorated.map((definition) => definition.key)).toEqual(['stage', 'scope']);
-    expect((scope as FacetChoiceDefinition).options[0]).not.toHaveProperty('hint');
+    expect((scope as EventsChoiceFacet).options[0]).not.toHaveProperty('hint');
   });
 
   it('reads no hint from a value that is a member of every object, such as constructor', () => {
-    const [kind] = withPillHints([choice('kind', ['constructor', 'toString'])]) as FacetChoiceDefinition[];
+    const [kind] = withPillHints([choice('kind', ['constructor', 'toString'])]) as EventPillChoiceFacet[];
 
     expect(kind!.options.every((option) => option.hint === undefined)).toBe(true);
   });

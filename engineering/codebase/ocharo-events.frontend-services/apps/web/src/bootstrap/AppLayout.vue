@@ -10,6 +10,7 @@ import { AppErrorBoundary } from '@wow-two-beta/fe/router';
 
 import { useBuildIdentity } from '../application/common/UseBuildIdentity';
 import { useIdentitySession } from '../application/common/UseIdentitySession';
+import { useEventPageTitle } from '../application/events/UseEventPageTitle';
 import { useOcharoApps } from '../application/shared/UseOcharoApps';
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import { eventsSection, readEventsSection } from '../domain/shared/EventsSections';
@@ -30,6 +31,7 @@ const SidebarCollapsedKey = 'ocharo.events.sidebar-collapsed';
 defineOptions({ name: 'AppLayout' });
 const { t, uiLocale } = useUiLocale();
 const route = useRoute();
+const { name: eventName } = useEventPageTitle();
 const { isAuthenticated, person, organization, signingOut, signOut } = useIdentitySession();
 const { backendVersion, refresh: refreshBackendVersion, readRunningVersion } = useBuildIdentity();
 const apps = useOcharoApps();
@@ -62,7 +64,7 @@ const crumbs = computed(() => {
   const labels = [eventsSection(section.value)?.label ?? null, place].filter((label): label is string =>
     Boolean(label),
   );
-  return labels.filter((label, index) => labels.indexOf(label) === index).map((label) => t(label));
+  return [...new Set(labels.map((label) => t(label)))].concat(eventName.value ? [eventName.value] : []);
 });
 /** The switcher's second line: the session organization's name, or the suite's while none is named. */
 const appSubtitle = computed(() => organization.value?.name?.trim() || 'Ocharo');

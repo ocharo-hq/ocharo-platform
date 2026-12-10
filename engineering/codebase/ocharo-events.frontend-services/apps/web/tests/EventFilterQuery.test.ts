@@ -67,22 +67,24 @@ describe('the keys both pages share', () => {
       city: 'cities',
       source: 'sources',
     });
-    expect([...sharedFilterQueryKeys].sort()).toEqual(['cities', 'kinds', 'q', 'regions', 'sources', 'stages']);
+    expect([...sharedFilterQueryKeys].sort()).toEqual(['cities', 'kinds', 'q', 'regions', 'sort', 'sources', 'stages']);
   });
 
-  it('add the date preset and the sort for the feed alone', () => {
+  it('keeps the date preset, custom date range and sort in feed links', () => {
     expect([...feedFilterQueryKeys].sort()).toEqual([
       'cities',
+      'from',
       'kinds',
       'q',
       'regions',
       'sort',
       'sources',
       'stages',
+      'to',
       'when',
     ]);
     expect(sharedFilterQueryKeys).not.toContain('when');
-    expect(sharedFilterQueryKeys).not.toContain('sort');
+    expect(sharedFilterQueryKeys).toContain('sort');
   });
 });
 
@@ -104,13 +106,14 @@ describe('the filters a link carries to the other page', () => {
       kinds: ['runway', 'market'],
       cities: ['tashkent'],
       regions: ['national'],
+      sort: ['added'],
     });
     expect(sharedFilterQuery({})).toEqual({});
   });
 
   it('writes them after the path as one address, a list as a repeated key, and the bare path for none', () => {
     expect(withSharedFilters('/organizations/o/calendar', query)).toBe(
-      '/organizations/o/calendar?q=silk+road&kinds=runway&kinds=market&cities=tashkent&regions=national',
+      '/organizations/o/calendar?q=silk+road&kinds=runway&kinds=market&cities=tashkent&regions=national&sort=added',
     );
     expect(withSharedFilters('/organizations/o/calendar', { when: 'past', tab: 'x' })).toBe(
       '/organizations/o/calendar',

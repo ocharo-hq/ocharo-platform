@@ -62,9 +62,12 @@ export const eventStatuses = [
   'rejected',
 ] as const;
 export type EventStatus = (typeof eventStatuses)[number];
+export const ocharoDefaultStage: EventStatus = 'candidate';
+/** The stored stage for Favorites, shared by existing tracking records and filter links. */
+export const ocharoFavoritesStage: EventStatus = 'shortlisted';
 export const statusLabels: Record<EventStatus, string> = {
   candidate: 'Candidate',
-  shortlisted: 'Shortlisted',
+  shortlisted: 'Favorites',
   applying: 'Applying',
   applied: 'Applied',
   confirmed: 'Confirmed',
@@ -89,10 +92,8 @@ export const statusClasses: Record<EventStatus, StageClass> = {
 
 /** The stages a team has left: the feed hides them until asked (OE05), and a digest leaves them out by default. */
 export const ocharoClosedStages: readonly EventStatus[] = ['skipped', 'rejected'];
-/** The stages a card at the default stage offers as one click. */
-export const ocharoQuickStages: readonly EventStatus[] = ['shortlisted', 'skipped'];
 /** The stages of an event Ocharo was pursuing, which must be closed once the event has ended (OE12). */
-export const ocharoPursuingStages: readonly EventStatus[] = ['shortlisted', 'applying', 'applied', 'confirmed'];
+export const ocharoPursuingStages: readonly EventStatus[] = [ocharoFavoritesStage, 'applying', 'applied', 'confirmed'];
 /** How a past event Ocharo was pursuing closes: it took part, or it let the event go. */
 export const ocharoClosingStages: readonly EventStatus[] = ['attended', 'skipped'];
 
@@ -108,7 +109,7 @@ export const trackingFieldKeys = { participation: 'participation', cost: 'cost',
 export function ocharoWorkflowSpec(): Omit<WorkflowSpec, 'expectedRevision'> {
   return {
     stages: eventStatuses.map((key) => ({ key, label: localized(statusLabels[key]), class: statusClasses[key] })),
-    defaultStage: 'candidate',
+    defaultStage: ocharoDefaultStage,
     fields: {
       type: 'object',
       properties: {
@@ -161,7 +162,8 @@ function fieldsForPage(stored: JsonValue | undefined, wanted: JsonValue | undefi
 
 /**
  * The workflow the page shows for what WoW2 Events stored: its stages and fields as stored, with Ocharo's labels from
- * `ocharoWorkflowSpec` filling any language a stage label lacks and any field without a title. Events' default workflow
+ * `ocharoWorkflowSpec` filling any language a stage label lacks and any field without a title. Favorites also uses
+ * Ocharo's updated label when Events still returns the old one. Events' default workflow
  * (revision 0, before the deploy wrote Ocharo's) is not Ocharo's stages at all, so it reads as the spec outright. The
  * page only reads: the stored workflow is written by the deploy step, never by a visit.
  */
@@ -172,7 +174,14 @@ export function workflowForPage(stored: WorkflowModel): WorkflowModel {
   const fields = fieldsForPage(stored.fields, wanted.fields);
   return {
     ...stored,
-    stages: stored.stages.map((stage) => ({ ...stage, label: { ...labels.get(stage.key), ...stage.label } })),
+    stages: stored.stages.map((stage) => {
+      const ocharoLabel = labels.get(stage.key);
+      return {
+        ...stage,
+        label:
+          stage.key === ocharoFavoritesStage ? { ...stage.label, ...ocharoLabel } : { ...ocharoLabel, ...stage.label },
+      };
+    }),
     ...(fields === undefined ? {} : { fields }),
   };
 }
@@ -200,11 +209,11 @@ export function ocharoRegions(): EventRegion[] {
 
 /**
  * How a member adds an event: Ocharo's catalog is private, so Events publishes it at once (OE03) and the feed lists it;
- * it starts shortlisted, with the application deadline and where it was found, the link kept in `sourceUrl`.
+ * it starts in Favorites, with the application deadline and where it was found, the link kept in `sourceUrl`.
  */
 export function ocharoProposal(): EventProposalOptions {
   return {
-    initialTracking: { stage: 'shortlisted', priority: 'normal' },
+    initialTracking: { stage: ocharoFavoritesStage, priority: 'normal' },
     sourceField: trackingFieldKeys.sourceUrl,
     withDeadline: true,
     withFoundAt: true,

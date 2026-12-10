@@ -1,10 +1,11 @@
+import { hasPillOptions, type EventPillFacet } from '@/domain/events/EventPillOption';
+
 /**
- * The one line each region and kind pill defines itself with, for the hint card the fe sdk's `FacetBar` opens over an
- * inline pill (`product/features/events-filters.md` § Pills, in English only, as the interface is), by facet key and then
- * option value. A facet or value not listed here has no hint.
+ * The descriptions for the region buttons and selected Kind pills, keyed by facet and option value.
  */
 export const eventPillHints: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   scope: {
+    all: 'Events in all regions.',
     national: 'Events in Uzbekistan.',
     'central-asia': 'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
     international: 'Events anywhere else in the world.',
@@ -21,35 +22,28 @@ export const eventPillHints: Readonly<Record<string, Readonly<Record<string, str
   },
 };
 
-/**
- * How long a pill waits before its hint card opens, in ms (developer, 2026-11-22: "after 5 seconds"). The W2 tooltip
- * convention (how long a tooltip waits, how it fades) is still to be found; this and `pillHintFadeDuration` are the
- * developer's starting values for the filter card, kept here so one edit changes both pages.
- */
-export const pillHintOpenDelay = 5000;
+/** The hover or focus delay for filter hints, in ms. */
+export const pillHintOpenDelay = 350;
 
 /** How long a hint card takes to fade in and out, in ms; a starting value like `pillHintOpenDelay`. */
 export const pillHintFadeDuration = 200;
 
-/** What `withPillHints` reads of a facet and its choices; the fe sdk's `FacetDefinition` fits it, a toggle having no `options`. */
-interface PillFacet {
-  readonly key: string;
-  readonly options?: readonly { readonly value: string }[];
-}
-
 /**
  * The facets with a hint on each choice that has one: every option of the `scope` and `kind` facets whose value
  * `eventPillHints` lists gets `hint: { description }`; every other option and facet, a toggle among them, comes back as
- * it was. It names no type of the fe sdk, which the domain does not import, so it takes any facets shaped like its own.
+ * it was. It takes the kit's facets (`EventsFacet`) and any facet already decorated (`EventPillFacet`), and hands back
+ * decorated ones.
  */
-export function withPillHints<Facet extends PillFacet>(definitions: readonly Facet[]): Facet[] {
+export function withPillHints(definitions: readonly EventPillFacet[]): EventPillFacet[] {
   return definitions.map((definition) => {
-    if (!definition.options || !Object.hasOwn(eventPillHints, definition.key)) return definition;
+    if (!hasPillOptions(definition) || !Object.hasOwn(eventPillHints, definition.key)) return definition;
     const hints = eventPillHints[definition.key]!;
     return {
       ...definition,
       options: definition.options.map((option) =>
-        Object.hasOwn(hints, option.value) ? { ...option, hint: { description: hints[option.value]! } } : option,
+        Object.hasOwn(hints, option.value)
+          ? { ...option, hint: { ...option.hint, description: hints[option.value]! } }
+          : option,
       ),
     };
   });

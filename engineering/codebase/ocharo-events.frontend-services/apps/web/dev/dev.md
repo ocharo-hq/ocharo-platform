@@ -38,7 +38,12 @@ stages in order; the other is a shape reference); `summary.json` is the summary 
   `catalogs/{catalog}/tracking` (list, with `limit` and `cursor`), `tracking/facets`, `tracking/summary`, `tracking/{id}` and its
   `history` (always empty), `events/{id}`, the stored-image route `events/{id}/images/{index}` (302 to the image's own https `url`), and
   `workflow` (the recorded 404 problem).
-- Every other GET answers a 404 problem; every non-GET (a tracking write, a quick Shortlist, "Add event", sign-out) answers 403
+- The person's saved filters, under `/api/organizations/{orgId}/me/events-filters` (another organization: 404): `GET` answers `{"data": null}`
+  or `{"data": {"filters": {…}, "updatedAtUtc": "…"}}`, `PUT {"filters": {…}}` replaces the set and answers it (the five keys `regions`, `kinds`,
+  `stages`, `cities`, `sources`, each a list of text; a key left out is none, and the empty set, which "Clear all" writes, is kept as a row; any other shape is a 400),
+  `DELETE` removes it (204; the app no longer calls it). The one write that does not answer 403. Saved filters live in memory and reset when the server restarts: a module-level map keyed by the snapshot's
+  organization (the replay has one synthetic user), never written to disk.
+- Every other GET answers a 404 problem; every other non-GET (a tracking write, a quick Shortlist, "Add event", sign-out) answers 403
   `{"title": "Replay mode is read-only"}`, and the UI shows its failure notice.
 
 ## Simplifications
@@ -60,5 +65,5 @@ stages in order; the other is a shape reference); `summary.json` is the summary 
 - `ReplayQuery.ts` — the pure query engine: `parseTrackingQuery`, `filterTracking`, `sortTracking`, `pageTracking`, `buildFacets`,
   `buildSummary`, after the service's own rules (a window keeps an event whose days overlap it, an untracked event reads as the default
   stage, a country list needs a known country, each facet counts without its own selection). Tested in `tests/ReplayQuery.test.ts`.
-- `ReplayApi.ts` — the `replayApi({ dir })` Vite plugin: reads the snapshot, answers `/api` as a dev-server middleware.
+- `ReplayApi.ts` — the `replayApi({ dir })` Vite plugin: reads the snapshot, answers `/api` as a dev-server middleware, and keeps the saved filters in memory.
 - `ProxyProblem.ts` — the proxy's 503 problem.

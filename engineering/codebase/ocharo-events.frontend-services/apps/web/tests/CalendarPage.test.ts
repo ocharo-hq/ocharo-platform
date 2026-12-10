@@ -1,17 +1,28 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeviceClass } from '@wow-two-beta/fe/foundation/device';
 import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wow-two-beta/fe/presentation/display';
-import { FacetBar, type FacetChoiceDefinition, type FacetDefinition } from '@wow-two-beta/fe/presentation/forms';
+import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import type { EventsChoiceFacet, EventsFacet } from '@wow-two-beta/fe-events/kit';
 
 import { calendarEventCap } from '@/application/events/UseEventsCalendar';
+import { forgetSavedFiltersWarning, savedFiltersDelay } from '@/application/events/UseSavedFilters';
 import { useUiLocale } from '@/application/shared/UseUiLocale';
+import { eventPillIcons } from '@/domain/events/EventPillIcons';
+import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/EventPillOption';
 import { calendarToneColors } from '@/domain/events/EventsCalendar';
+import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
+import EventRegionPills from '@/presentation/events/filters/EventRegionPills.vue';
 import CalendarPage from '@/presentation/events/pages/CalendarPage.vue';
+import { provideDeviceClass } from './helpers/DeviceClassProvider';
+import { stubViewport } from './helpers/EventsApp';
 import { eventsRouter } from './helpers/EventsRouter';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 const MIRROR = `/api/organizations/${ORG}/events-api/api/events/v1`;
 const CATALOG = `${MIRROR}/catalogs/ocharo-fashion`;
+/** The route of the person's saved filters, on the app's own backend. */
+const SAVED = `/api/organizations/${ORG}/me/events-filters`;
 const at = '2026-10-01T00:00:00Z';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -73,39 +84,64 @@ let router: Awaited<ReturnType<typeof eventsRouter>>;
 let reads: URL[] = [];
 /** What each read answers, by its position; the last answer repeats. */
 let answers: Array<() => Promise<Response> | Response> = [];
+/** The saved set the stubbed route holds: the five keys' choices; none unless a test sets it. */
+let savedSet: { filters: Record<string, string[]>; updatedAtUtc: string } | null = null;
+/** The calls the page made on the saved filters, in order, each with its body. */
+let savedCalls: Array<{ method: string; body: unknown }> = [];
 
 const ok = (data: unknown) => Response.json({ data });
 const page = (items: unknown[], nextCursor: string | null = null) => ok({ items, nextCursor });
 
 beforeEach(async () => {
+  stubViewport(820);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 8, 10, 0));
   useUiLocale().setUiLocale('en');
   reads = [];
   answers = [() => page([])];
+  savedSet = null;
+  savedCalls = [];
+  window.sessionStorage.clear();
+  forgetSavedFiltersWarning();
   router = await eventsRouter(`/organizations/${ORG}/calendar`);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : null;
       const url = new URL(request ? request.url : String(input), 'https://localhost');
+      if (url.pathname === SAVED) {
+        const method = (request?.method ?? init?.method ?? 'GET').toUpperCase();
+        const text = request ? await request.clone().text() : typeof init?.body === 'string' ? init.body : '';
+        const body: unknown = text ? JSON.parse(text) : undefined;
+        savedCalls.push({ method, body });
+        if (method === 'PUT') savedSet = { ...(body as { filters: Record<string, string[]> }), updatedAtUtc: at };
+        if (method === 'DELETE') {
+          savedSet = null;
+          return new Response(null, { status: 204 });
+        }
+        return ok(savedSet);
+      }
       if (url.pathname !== `${CATALOG}/tracking`) return Response.json({ title: 'Not found' }, { status: 404 });
       reads.push(url);
       return (answers[Math.min(reads.length - 1, answers.length - 1)] ?? answers[0]!)();
     }),
   );
 });
-afterEach(() => {
+afterEach(async () => {
   wrapper?.unmount();
   wrapper = undefined;
+  document.body.innerHTML = '';
+  // Closing the page sends a save still waiting; let that reach the stub before it is removed.
+  await flushPromises();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-async function render() {
+async function render(canRead = true) {
   wrapper = mount(CalendarPage, {
-    props: { organizationId: ORG },
-    global: { plugins: [router] },
+    props: { organizationId: ORG, canRead },
+    // The page below the root's device class: the desktop strip, with the inline filter popover.
+    global: { plugins: [router], provide: provideDeviceClass(DeviceClass.Desktop) },
     attachTo: document.body,
   });
   await flushPromises();
@@ -359,9 +395,31 @@ describe('calendar filter card', () => {
   const card = () => wrapper!.get('[data-test="event-filters"]');
   const group = (label: string) => card().get(`[role="group"][aria-label="${label}"]`);
   const pills = (label: string) => group(label).findAll('button');
-  const pill = (label: string, text: string) => pills(label).find((button) => button.text().startsWith(text))!;
-  const labelled = (label: string) => pills(label).map((button) => button.text());
-  const matchPill = () => card().get('[data-facet-match]').text();
+  const pill = (label: string, text: string) =>
+    pills(label).find((button) => button.attributes('aria-label')?.startsWith(text))!;
+  const labelled = (label: string) => pills(label).map((button) => button.attributes('aria-label'));
+  const matchPill = () => card().get('[data-filter-summary-count] > span > span').text();
+  /** The kind dropdown (the SDK `ChipSelect`): its field, its panel's rows and the kinds chosen, by label. */
+  const kindField = () => card().get('[data-test="event-kind-select"]');
+  const kindRows = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+  const kindRow = (label: string) => kindRows().find((row) => row.querySelector('.truncate')?.textContent === label)!;
+  /** Each row of the panel as its label then its count: `Market1`. */
+  const kindsLabelled = () => kindRows().map((row) => row.textContent!.trim());
+  const chosenKinds = () =>
+    kindField()
+      .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+      .map((chip) => chip.attributes('aria-label'));
+  async function openKinds() {
+    if (document.querySelector('[role="listbox"]')) return;
+    kindField().element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    await flushPromises();
+  }
+  /** Picks or unpicks a kind in the panel, which stays open for the next one. */
+  async function toggleKind(label: string) {
+    await openKinds();
+    kindRow(label).click();
+    await flushPromises();
+  }
   const search = () => card().get('input[aria-label="Search events"]');
   const drawn = () =>
     (wrapper!.getComponent(EventCalendarViewer).props('events') as readonly EventCalendarViewerEvent[])
@@ -414,32 +472,30 @@ describe('calendar filter card', () => {
     expect(calendar.findAll('button').some((button) => button.text() === 'Today')).toBe(true);
   });
 
-  it('offers Region and Kind as pills with the count of events each would match, and the rest behind Filters', async () => {
+  it('offers Region as pills and Kind as a dropdown with the count of events each would match, and the rest behind Filters', async () => {
     answers = [scoped];
     await render();
 
-    // The region is one choice, as on the feed: "All" leads it, with no count of its own.
-    expect(labelled('Region')).toEqual(['All', 'National2', 'Central Asia1', 'International2']);
-    expect(labelled('Kind')).toEqual([
-      'Runway show2',
+    expect(labelled('Region')).toEqual(['National, 2 events', 'Central Asia, 1 event', 'International, 2 events']);
+    // The kinds are one dropdown, not pills, in the fixed order whatever their counts (the catalog lists runway first).
+    expect(card().find('[role="group"][aria-label="Kind"]').exists()).toBe(false);
+    expect(card().find('select').exists()).toBe(false);
+    await openKinds();
+    expect(kindsLabelled()).toEqual([
       'Trade fair3',
-      'Market1',
+      'Runway show2',
       'Exhibition0',
-      'Competition0',
+      'Market1',
       'Festival0',
+      'Competition0',
       'Conference0',
       'Other0',
     ]);
-    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'false',
-      'false',
-      'false',
-      'false',
-    ]);
+    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'false', 'false']);
     expect(
       card()
         .findAll('button')
-        .some((button) => button.text().startsWith('Filters')),
+        .some((button) => button.attributes('aria-label') === 'Additional filters'),
     ).toBe(true);
     expect(card().find('[role="group"][aria-label="Stage"]').exists()).toBe(false);
   });
@@ -448,8 +504,78 @@ describe('calendar filter card', () => {
     answers = [scoped];
     await render();
 
-    expect(matchPill()).toBe('6 of 6');
+    expect(matchPill()).toBe('6 out of 6');
     expect(search().attributes('placeholder')).toBe('Title, organizer or city');
+  });
+
+  it('places a harvested event on its capture day and carries the date group in the address', async () => {
+    const event = item(1, 'Harvested before its occurrence', dayOf('2026-11-26'));
+    const captured = {
+      ...event,
+      event: {
+        ...event.event,
+        sources: [
+          {
+            kind: 'scfd',
+            id: 'harvested-event',
+            name: 'Afisha',
+            harvestedAtUtc: '2026-10-13T12:00:00Z',
+            firstSeenAtUtc: '2026-10-13T12:00:00Z',
+            lastSeenAtUtc: '2026-10-13T12:00:00Z',
+          },
+        ],
+      },
+    };
+    answers = [() => page([]), () => page([captured])];
+    await render();
+    await pill('Sort events', 'Harvested').trigger('click');
+    await flushPromises();
+    expect(reads.at(-1)?.searchParams.get('sort')).toBe('harvested');
+    expect(query().sort).toBe('harvested');
+    const blocks = wrapper!.getComponent(EventCalendarViewer).props('events') as readonly EventCalendarViewerEvent[];
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.start.toPlainDate().toString()).toBe('2026-10-13');
+  });
+
+  it('limits the publication calendar to both selected days of the range', async () => {
+    const published = (n: number, day: number) => {
+      const tracked = item(n, `Published on day ${day}`, dayOf('2026-11-26'));
+      return {
+        ...tracked,
+        event: { ...tracked.event, publishedAtUtc: new Date(2026, 9, day, 12).toISOString() },
+      };
+    };
+    await router.replace({ query: { from: '2026-10-12', to: '2026-10-13', sort: 'added' } });
+    answers = [() => page([published(1, 14), published(2, 13), published(3, 12), published(4, 11)], 'older')];
+    await render();
+
+    expect(reads).toHaveLength(1);
+    const params = reads[0]!.searchParams;
+    expect(params.get('sort')).toBe('added');
+    expect(Date.parse(params.get('publishedSince')!)).toBe(new Date(2026, 9, 12).getTime());
+    const blocks = wrapper!.getComponent(EventCalendarViewer).props('events') as readonly EventCalendarViewerEvent[];
+    expect(blocks.map((block) => block.start.toPlainDate().toString())).toEqual(['2026-10-13', '2026-10-12']);
+  });
+
+  it('copies a Calendar link with its current filters', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      await router.replace({ query: { kinds: ['runway', 'market'], regions: 'national', q: 'silk', sort: 'added' } });
+      await render();
+      await card().get('[data-test="share-event-filters"]').trigger('click');
+      await flushPromises();
+
+      expect(writeText).toHaveBeenCalledOnce();
+      const link = new URL(writeText.mock.calls[0]![0]);
+      expect(link.pathname).toBe(`/organizations/${ORG}/calendar`);
+      expect(link.searchParams.get('sharedFilters')).toBe('1');
+      expect(link.searchParams.getAll('kinds')).toEqual(['runway', 'market']);
+      expect(link.searchParams.get('regions')).toBe('national');
+      expect(link.searchParams.get('q')).toBe('silk');
+      expect(link.searchParams.get('sort')).toBe('added');
+    } finally {
+      writeText.mockRestore();
+    }
   });
 
   it('shows every event, those with no country included, while nothing is chosen', async () => {
@@ -465,22 +591,20 @@ describe('calendar filter card', () => {
     answers = [scoped];
     await render();
 
-    await pill('Kind', 'Market').trigger('click');
-    await flushPromises();
+    await toggleKind('Market');
 
     expect(drawn()).toEqual(['Bukhara Craft Fair']);
     expect(query().kinds).toEqual(['market']);
-    expect(pill('Kind', 'Market').attributes('aria-pressed')).toBe('true');
-    expect(matchPill()).toBe('1 of 6');
+    expect(chosenKinds()).toEqual(['Market']);
+    expect(matchPill()).toBe('1 out of 6');
     expect(reads).toHaveLength(1);
 
-    await pill('Kind', 'Runway show').trigger('click');
-    await flushPromises();
+    await toggleKind('Runway show');
 
     expect(drawn()).toEqual(['Almaty Fashion Days', 'Bukhara Craft Fair', 'Tashkent Fashion Week']);
     // Several kinds are a repeated key, as the feed writes them.
     expect(query().kinds).toEqual(['market', 'runway']);
-    expect(matchPill()).toBe('3 of 6');
+    expect(matchPill()).toBe('3 out of 6');
   });
 
   it('shows only the events of a chosen region, keeps the region counts, and counts the kinds within it', async () => {
@@ -494,34 +618,29 @@ describe('calendar filter card', () => {
     expect(pill('Region', 'National').attributes('aria-pressed')).toBe('true');
     expect(query().regions).toBe('national');
     // A facet counts with the others’ choices applied, not its own: the regions stay, the kinds follow the region.
-    expect(labelled('Region')).toEqual(['All', 'National2', 'Central Asia1', 'International2']);
-    expect(labelled('Kind').slice(0, 3)).toEqual(['Runway show1', 'Trade fair0', 'Market1']);
+    expect(labelled('Region')).toEqual(['National, 2 events', 'Central Asia, 1 event', 'International, 2 events']);
+    await openKinds();
+    expect(kindsLabelled().slice(0, 3)).toEqual(['Trade fair0', 'Runway show1', 'Exhibition0']);
     expect(reads).toHaveLength(1);
   });
 
-  it('takes one region at a time, as the feed does: choosing another replaces it', async () => {
+  it('draws events from the union of independently selected regions', async () => {
     answers = [scoped];
     await render();
 
     await pill('Region', 'National').trigger('click');
     await pill('Region', 'Central Asia').trigger('click');
     await flushPromises();
-    expect(drawn()).toEqual(['Almaty Fashion Days']);
-    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'false',
-      'false',
-      'true',
-      'false',
-    ]);
-    expect(query().regions).toBe('central-asia');
+    expect(drawn()).toEqual(['Almaty Fashion Days', 'Bukhara Craft Fair', 'Tashkent Fashion Week']);
+    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(query().regions).toEqual(['national', 'central-asia']);
 
     await pill('Region', 'International').trigger('click');
     await flushPromises();
-    // The pop-up with no country belongs to no region, so choosing one leaves it out.
-    expect(drawn()).toEqual(['Moscow Textile Show', 'Paris Showroom']);
+    expect(drawn()).toEqual(everything);
   });
 
-  it('shows every region again for the All pill, which is no choice and leaves the key out of the address', async () => {
+  it('shows every region when the last selection is cleared', async () => {
     answers = [scoped];
     await render();
 
@@ -529,7 +648,7 @@ describe('calendar filter card', () => {
     await flushPromises();
     expect(query().regions).toBe('national');
 
-    await pill('Region', 'All').trigger('click');
+    await pill('Region', 'National').trigger('click');
     await flushPromises();
     expect(drawn()).toEqual(everything);
     expect(query().regions).toBeUndefined();
@@ -555,7 +674,7 @@ describe('calendar filter card', () => {
     await render();
 
     await pill('Region', 'Central Asia').trigger('click');
-    await pill('Kind', 'Runway show').trigger('click');
+    await toggleKind('Runway show');
     await search().setValue('fashion');
     await flushPromises();
 
@@ -563,7 +682,7 @@ describe('calendar filter card', () => {
     expect(query().kinds).toEqual(['runway']);
     expect(query().q).toBe('fashion');
     expect(query().tab).toBe('x');
-    // The date preset and the sort are the feed's: the calendar leaves them in the address, unread.
+    // The calendar preserves the feed's date preset and uses the shared sort.
     expect(query().when).toBe('past');
     expect(query().sort).toBe('added');
     expect(Object.keys(query()).sort()).toEqual(['kinds', 'q', 'regions', 'sort', 'tab', 'when']);
@@ -575,13 +694,8 @@ describe('calendar filter card', () => {
     router = await eventsRouter(`/organizations/${ORG}/calendar?regions=international&kinds=trade-fair`);
     await render();
 
-    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'false',
-      'false',
-      'false',
-      'true',
-    ]);
-    expect(pill('Kind', 'Trade fair').attributes('aria-pressed')).toBe('true');
+    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    expect(chosenKinds()).toEqual(['Trade fair']);
     expect(drawn()).toEqual(['Moscow Textile Show', 'Paris Showroom']);
   });
 
@@ -592,12 +706,7 @@ describe('calendar filter card', () => {
 
     await router.replace({ query: { regions: 'central-asia', q: 'almaty' } });
     await flushPromises();
-    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'false',
-      'false',
-      'true',
-      'false',
-    ]);
+    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'true', 'false']);
     expect((search().element as HTMLInputElement).value).toBe('almaty');
     expect(drawn()).toEqual(['Almaty Fashion Days']);
 
@@ -612,12 +721,7 @@ describe('calendar filter card', () => {
     router = await eventsRouter(`/organizations/${ORG}/calendar?regions=regional`);
     await render();
 
-    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'false',
-      'false',
-      'false',
-      'false',
-    ]);
+    expect(pills('Region').map((button) => button.attributes('aria-pressed'))).toEqual(['false', 'false', 'false']);
     expect(drawn()).toEqual(everything);
   });
 
@@ -628,7 +732,7 @@ describe('calendar filter card', () => {
     await search().setValue('FASHION');
     await flushPromises();
     expect(drawn()).toEqual(['Almaty Fashion Days', 'Tashkent Fashion Week']);
-    expect(matchPill()).toBe('2 of 6');
+    expect(matchPill()).toBe('2 out of 6');
     expect(query().q).toBe('FASHION');
 
     await search().setValue('moscow');
@@ -652,29 +756,36 @@ describe('calendar filter card', () => {
     await search().setValue('fashion');
     await flushPromises();
 
-    expect(labelled('Region')).toEqual(['All', 'National1', 'Central Asia1', 'International0']);
+    expect(labelled('Region')).toEqual(['National, 1 event', 'Central Asia, 1 event', 'International, 0 events']);
   });
 
-  it('shows the choices behind Filters as removable chips, and removing one widens the events', async () => {
+  it('shows the choices inside their pickers, and deselecting them widens the calendar', async () => {
     answers = [scoped];
-    router = await eventsRouter(
-      `/organizations/${ORG}/calendar?stages=candidate&cities=bukhara&cities=paris&sources=afisha`,
-    );
+    router = await eventsRouter(`/organizations/${ORG}/calendar?cities=bukhara&cities=paris&sources=afisha`);
     await render();
 
     expect(drawn()).toEqual(['Bukhara Craft Fair']);
-    const chips = () => card().get('[data-facet-chips]');
-    expect(chips().text()).toContain('Stage: Candidate');
-    expect(chips().text()).toContain('City: Bukhara');
-    expect(chips().text()).toContain('City: Paris');
-    expect(chips().text()).toContain('Source: Afisha');
+    expect(card().find('[data-test="event-filter-chips"]').exists()).toBe(false);
+    const city = card().get('button[aria-label="City"]');
+    const source = card().get('button[aria-label="Source"]');
+    expect(city.findAll('[data-test="event-selected-pill"]').map((pill) => pill.text())).toEqual(['Bukhara', 'Paris']);
+    const sourcePill = source.get('[data-test="event-selected-pill"]');
+    expect(sourcePill.find('img[data-test="event-publisher-icon"]').exists()).toBe(true);
+    expect(sourcePill.text()).toBe('');
+    expect(source.attributes('aria-description')).toBe('Afisha');
 
-    await card().get('button[aria-label="Remove City: Bukhara"]').trigger('click');
+    await card().get('[data-test="event-filters-button"]').trigger('click');
+    await city.trigger('click', { detail: 1 });
+    await flushPromises();
+    kindRow('Bukhara').click();
     await flushPromises();
     expect(query().cities).toEqual(['paris']);
     expect(drawn()).toEqual([]);
 
-    await card().get('button[aria-label="Remove Source: Afisha"]').trigger('click');
+    await city.trigger('click', { detail: 1 });
+    await source.trigger('click', { detail: 1 });
+    await flushPromises();
+    document.querySelector<HTMLButtonElement>('[data-test="event-source-option"][data-value="afisha"]')!.click();
     await flushPromises();
     expect(query().sources).toBeUndefined();
     expect(drawn()).toEqual(['Paris Showroom']);
@@ -707,7 +818,7 @@ describe('calendar filter card', () => {
 
     const clear = card()
       .findAll('button')
-      .find((button) => button.text() === 'Clear all')!;
+      .find((button) => button.attributes('aria-label') === 'Clear all')!;
     await clear.trigger('click');
     await flushPromises();
 
@@ -715,14 +826,14 @@ describe('calendar filter card', () => {
     expect(query().regions).toBeUndefined();
     expect(query().kinds).toBeUndefined();
     expect(query().q).toBeUndefined();
-    expect(matchPill()).toBe('6 of 6');
+    expect(matchPill()).toBe('6 out of 6');
   });
 
   it('counts only what the loaded window holds: an empty window reads 0 of 0, once it has answered', async () => {
     await render();
 
-    expect(labelled('Region')).toEqual(['All', 'National0', 'Central Asia0', 'International0']);
-    expect(matchPill()).toBe('0 of 0');
+    expect(labelled('Region')).toEqual(['National, 0 events', 'Central Asia, 0 events', 'International, 0 events']);
+    expect(matchPill()).toBe('0 out of 0');
   });
 
   it('shows the card with no counts and no match pill during the bare loading skeleton, counted once the calendar mounts', async () => {
@@ -731,16 +842,16 @@ describe('calendar filter card', () => {
     await render();
 
     expect(wrapper!.find('[data-test="calendar"]').exists()).toBe(false);
-    expect(labelled('Region')).toEqual(['All', 'National', 'Central Asia', 'International']);
-    expect(card().get('[data-facet-match]').text()).toBe('');
+    expect(labelled('Region')).toEqual(['National', 'Central Asia', 'International']);
+    expect(card().get('[data-filter-summary-count]').attributes('aria-busy')).toBe('true');
 
     release(scoped());
     await flushPromises();
-    expect(labelled('Region')).toEqual(['All', 'National2', 'Central Asia1', 'International2']);
-    expect(matchPill()).toBe('6 of 6');
+    expect(labelled('Region')).toEqual(['National, 2 events', 'Central Asia, 1 event', 'International, 2 events']);
+    expect(matchPill()).toBe('6 out of 6');
   });
 
-  it('reads the address the feed writes and narrows its events: the same keys, the feed’s own `when` and `sort` ignored', async () => {
+  it('reads the address the feed writes and narrows its events: the same keys, with the feed’s date preset and legacy deadline sort ignored', async () => {
     answers = [scoped];
     router = await eventsRouter(
       `/organizations/${ORG}/calendar?regions=national&kinds=runway&kinds=market&stages=shortlisted&cities=tashkent&sources=afisha&q=fashion&when=past&sort=deadline`,
@@ -750,20 +861,28 @@ describe('calendar filter card', () => {
     // The feed’s `kinds=runway&kinds=market` and the rest are one set of choices here: only Tashkent Fashion Week is left.
     expect(drawn()).toEqual(['Tashkent Fashion Week']);
     expect(pill('Region', 'National').attributes('aria-pressed')).toBe('true');
-    expect(pills('Kind').map((button) => button.attributes('aria-pressed'))).toEqual([
-      'true',
+    // Runway and Market, in the dropdown's fixed order (Trade fair, Runway, Exhibition, Market, …).
+    expect(chosenKinds()).toEqual(['Runway show', 'Market']);
+    await openKinds();
+    expect(kindRows().map((row) => row.getAttribute('aria-selected'))).toEqual([
       'false',
       'true',
       'false',
+      'true',
       'false',
       'false',
       'false',
       'false',
     ]);
     expect((search().element as HTMLInputElement).value).toBe('fashion');
-    const chips = card().get('[data-facet-chips]').text();
-    for (const chosen of ['Stage: Shortlisted', 'City: Tashkent', 'Source: Afisha']) expect(chips).toContain(chosen);
-    expect(matchPill()).toBe('1 of 6');
+    for (const [field, chosen] of [
+      ['Stage', 'Favorites'],
+      ['City', 'Tashkent'],
+    ]) {
+      expect(card().get(`[aria-label="${field}"] [data-test="event-selected-pill"]`).text()).toBe(chosen);
+    }
+    expect(card().get('button[aria-label="Source"]').attributes('aria-description')).toBe('Afisha');
+    expect(matchPill()).toBe('1 out of 6');
     // It reads the window it shows, whatever the address says of dates or order.
     expect(reads).toHaveLength(1);
     expect(reads[0]!.searchParams.has('sort')).toBe(false);
@@ -773,48 +892,274 @@ describe('calendar filter card', () => {
     answers = [scoped];
     await render();
 
-    expect(labelled('Region')).toEqual(['All', 'National2', 'Central Asia1', 'International2']);
+    expect(labelled('Region')).toEqual(['National, 2 events', 'Central Asia, 1 event', 'International, 2 events']);
     expect(reads.every((read) => read.pathname === `${CATALOG}/tracking`)).toBe(true);
   });
 
+  /** A facet as the kit's card receives it, before the card orders and decorates it. */
   const barFacet = (key: string) =>
-    (wrapper!.getComponent(FacetBar).props('facets') as readonly FacetDefinition[]).find(
+    (wrapper!.getComponent(EventFilterCard).props('facetDefinitions') as readonly EventsFacet[]).find(
       (facet) => facet.key === key,
-    ) as FacetChoiceDefinition;
+    ) as EventsChoiceFacet;
+  /** The region pills' options as they are shown (fixed order, icons, hints), and the kind dropdown's. */
+  const regionOptions = () =>
+    (wrapper!.getComponent(EventRegionPills).props('facet') as EventPillChoiceFacet)
+      .options as readonly EventPillOption[];
+  const kindOptions = () =>
+    wrapper!.getComponent({ name: 'ChipSelect' }).props('options') as readonly EventPillOption[];
 
-  it('gives the region and kind pills their one-line hints, and the feed’s calmer timing, and no other facet', async () => {
+  it('puts the region and kind icons in the fixed order', async () => {
     answers = [scoped];
     await render();
 
-    const bar = wrapper!.getComponent(FacetBar);
-    expect(bar.props('hintOpenDelay')).toBe(5000);
-    expect(bar.props('hintFadeDuration')).toBe(200);
-    expect(barFacet('scope').options.map((option) => option.hint?.description)).toEqual([
-      undefined,
+    expect(regionOptions().map((option) => option.value)).toEqual(['national', 'central-asia', 'international']);
+    expect(kindOptions().map((option) => option.value)).toEqual([
+      'trade-fair',
+      'runway',
+      'exhibition',
+      'market',
+      'festival',
+      'competition',
+      'conference',
+      'other',
+    ]);
+    expect(regionOptions().map((option) => option.icon)).toEqual([
+      eventPillIcons.scope!.national,
+      eventPillIcons.scope!['central-asia'],
+      eventPillIcons.scope!.international,
+    ]);
+    expect(kindOptions().every((option) => option.icon !== undefined)).toBe(true);
+    for (const key of ['stage', 'city', 'source'])
+      expect(barFacet(key).options.some((option) => 'icon' in option)).toBe(false);
+    expect(pill('Region', 'National').find('svg').exists()).toBe(true);
+    await openKinds();
+    expect(kindRows().every((row) => row.querySelector('svg') !== null)).toBe(true);
+  });
+
+  it('gives the region pills and the kinds their one-line hints, and the feed’s calmer timing, and no other facet', async () => {
+    answers = [scoped];
+    await render();
+
+    for (const tooltip of wrapper!.getComponent(EventRegionPills).findAllComponents(Tooltip)) {
+      expect(tooltip.props('openDelay')).toBe(350);
+      expect(tooltip.props('fadeDuration')).toBe(200);
+    }
+    const select = wrapper!.getComponent({ name: 'ChipSelect' });
+    expect(select.props('hintOpenDelay')).toBe(350);
+    expect(select.props('hintFadeDuration')).toBe(200);
+    expect(regionOptions().map((option) => option.hint?.description)).toEqual([
       'Events in Uzbekistan.',
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
       'Events anywhere else in the world.',
     ]);
-    expect(barFacet('kind').options.every((option) => option.hint !== undefined)).toBe(true);
+    expect(kindOptions().every((option) => option.hint !== undefined)).toBe(true);
     for (const key of ['stage', 'city', 'source'])
-      expect(barFacet(key).options.some((option) => option.hint !== undefined)).toBe(false);
+      expect(barFacet(key).options.some((option) => 'hint' in option)).toBe(false);
   });
 
-  it('greys a pill that matches nothing and is not chosen, and keeps it pressable', async () => {
+  it('greys a pill or a kind that matches nothing and is not chosen, and keeps it selectable', async () => {
     answers = [scoped];
     await render();
 
-    expect(pill('Kind', 'Exhibition').attributes('data-empty')).toBeDefined();
-    expect(pill('Kind', 'Exhibition').attributes('disabled')).toBeUndefined();
-    expect(pill('Kind', 'Market').attributes('data-empty')).toBeUndefined();
-    expect(pill('Region', 'All').attributes('data-empty')).toBeUndefined();
+    await openKinds();
+    expect(kindRow('Exhibition').hasAttribute('data-empty')).toBe(true);
+    expect(kindRow('Market').hasAttribute('data-empty')).toBe(false);
+    await toggleKind('Exhibition');
+    expect(chosenKinds()).toEqual(['Exhibition']);
+    // A chosen kind with nothing to match keeps its chosen look.
+    expect(kindRow('Exhibition').hasAttribute('data-empty')).toBe(false);
   });
 
-  it('lays the bar out as the feed does on a phone, with the kit’s class, and leaves no mount for the feed’s controls', async () => {
+  it('puts the shared actions in the card and uses SDK pickers', async () => {
     answers = [scoped];
     await render();
 
-    expect(wrapper!.getComponent(FacetBar).classes()).toContain('max-sm:[&_[data-facet-inline]]:flex-nowrap');
-    expect(card().find('[data-test="event-filter-actions"]').exists()).toBe(false);
+    const actions = card().get('[data-test="event-filter-actions"]');
+    expect(actions.find('[data-test="share-event-filters"]').exists()).toBe(true);
+    expect(actions.find('[data-test="download-calendar"]').exists()).toBe(true);
+    expect(card().find('select').exists()).toBe(false);
+    expect(card().find('datalist').exists()).toBe(false);
+  });
+});
+
+describe('saved filters on the calendar', () => {
+  /** Waits in real time: the page's timers are the real ones, only the date is faked. */
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const card = () => wrapper!.get('[data-test="event-filters"]');
+  const pill = (label: string, text: string) =>
+    card()
+      .get(`[role="group"][aria-label="${label}"]`)
+      .findAll('button')
+      .find((button) => button.attributes('aria-label')?.startsWith(text))!;
+  /** The kind dropdown (the SDK `ChipSelect`): the kinds chosen by label, and a pick in its panel. */
+  const kindField = () => card().get('[data-test="event-kind-select"]');
+  const chosenKinds = () =>
+    kindField()
+      .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+      .map((chip) => chip.attributes('aria-label'));
+  async function toggleKind(label: string) {
+    if (!document.querySelector('[role="listbox"]')) {
+      kindField().element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      await flushPromises();
+    }
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((row) => row.querySelector('.truncate')?.textContent === label)!
+      .click();
+    await flushPromises();
+  }
+  const filtersOf = (filters: Partial<Record<string, string[]>> = {}) => ({
+    regions: [],
+    kinds: [],
+    stages: [],
+    cities: [],
+    sources: [],
+    ...filters,
+  });
+  const writes = () => savedCalls.filter((call) => call.method === 'PUT');
+  const drawn = () =>
+    (wrapper!.getComponent(EventCalendarViewer).props('events') as readonly EventCalendarViewerEvent[]).map(
+      (block) => block.title,
+    );
+  const marketOnly = () =>
+    page([
+      item(2, 'Bukhara Craft Fair', dayOf('2026-10-13'), null, undefined, 'UZ', { kind: 'market' }),
+      item(3, 'Almaty Fashion Days', dayOf('2026-10-14'), null, undefined, 'KZ', { kind: 'runway' }),
+    ]);
+
+  it('writes kinds to the address and saves the five keys once, after the pause, when a kind is chosen', async () => {
+    answers = [marketOnly];
+    await render();
+
+    await toggleKind('Market');
+    expect(router.currentRoute.value.query.kinds).toEqual(['market']);
+    expect(writes()).toEqual([]);
+    await pause(savedFiltersDelay + 150);
+
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]!.body).toEqual({ filters: filtersOf({ kinds: ['market'] }) });
+    expect(savedCalls.map((call) => call.method)).toEqual(['GET', 'PUT']);
+  });
+
+  it('opens on the saved set when the address has no filter, narrows the events to it and writes nothing back', async () => {
+    savedSet = { filters: filtersOf({ kinds: ['market'] }), updatedAtUtc: at };
+    answers = [marketOnly];
+    await render();
+
+    expect(router.currentRoute.value.query.kinds).toEqual(['market']);
+    expect(chosenKinds()).toEqual(['Market']);
+    expect(drawn()).toEqual(['Bukhara Craft Fair']);
+    await pause(savedFiltersDelay + 150);
+
+    expect(savedCalls.map((call) => call.method)).toEqual(['GET']);
+  });
+
+  it('lets an address that holds filters win: the saved set is read but not applied, and nothing is written until the person changes one', async () => {
+    savedSet = { filters: filtersOf({ kinds: ['runway'] }), updatedAtUtc: at };
+    router = await eventsRouter(`/organizations/${ORG}/calendar?kinds=market`);
+    answers = [marketOnly];
+    await render();
+    await pause(savedFiltersDelay + 150);
+
+    expect(drawn()).toEqual(['Bukhara Craft Fair']);
+    expect(savedCalls.map((call) => call.method)).toEqual(['GET']);
+
+    await pill('Region', 'National').trigger('click');
+    await pause(savedFiltersDelay + 150);
+
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]!.body).toEqual({ filters: filtersOf({ regions: ['national'], kinds: ['market'] }) });
+  });
+
+  it('reads nothing before the session may read events', async () => {
+    savedSet = { filters: filtersOf({ kinds: ['market'] }), updatedAtUtc: at };
+    answers = [marketOnly];
+    await render(false);
+    await toggleKind('Runway show');
+    await pause(savedFiltersDelay + 150);
+
+    expect(savedCalls).toEqual([]);
+    expect(router.currentRoute.value.query.kinds).toEqual(['runway']);
+  });
+
+  it('writes the defaults at "Clear all" with a PUT of the empty set and never a DELETE', async () => {
+    savedSet = { filters: filtersOf({ kinds: ['market'] }), updatedAtUtc: at };
+    answers = [marketOnly];
+    await render();
+    expect(router.currentRoute.value.query.kinds).toEqual(['market']);
+
+    await card()
+      .findAll('button')
+      .find((button) => button.attributes('aria-label') === 'Clear all')!
+      .trigger('click');
+    await flushPromises();
+    await pause(savedFiltersDelay + 150);
+
+    expect(router.currentRoute.value.query).toEqual({});
+    expect(savedCalls.map((call) => call.method)).toEqual(['GET', 'PUT']);
+    expect(writes()[0]!.body).toEqual({ filters: filtersOf() });
+    expect(savedSet?.filters).toEqual(filtersOf());
+  });
+
+  describe('the offer to save the filters of a link', () => {
+    const offer = () => wrapper!.find('[data-test="saved-filters-offer"]');
+
+    it('asks at the top of the card for a link whose filters differ from the saved set, and not when they are equal', async () => {
+      savedSet = { filters: filtersOf({ kinds: ['runway'] }), updatedAtUtc: at };
+      router = await eventsRouter(`/organizations/${ORG}/calendar?kinds=market`);
+      answers = [marketOnly];
+      await render();
+
+      expect(offer().exists()).toBe(true);
+      expect(offer().text()).toContain('These filters came from a link. Save them as your filters?');
+      expect(card().element.firstElementChild).toBe(offer().element);
+      expect(drawn()).toEqual(['Bukhara Craft Fair']);
+      expect(writes()).toEqual([]);
+      wrapper!.unmount();
+      wrapper = undefined;
+
+      savedSet = { filters: filtersOf({ kinds: ['market'] }), updatedAtUtc: at };
+      await render();
+      expect(offer().exists()).toBe(false);
+    });
+
+    it('Save writes the address’s filters once, now', async () => {
+      router = await eventsRouter(`/organizations/${ORG}/calendar?kinds=market&q=bukhara`);
+      answers = [marketOnly];
+      await render();
+
+      await wrapper!.get('[data-test="saved-filters-offer-save"]').trigger('click');
+      await flushPromises();
+      await pause(savedFiltersDelay + 150);
+
+      expect(offer().exists()).toBe(false);
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]!.body).toEqual({ filters: filtersOf({ kinds: ['market'] }) });
+    });
+
+    it('Not now writes nothing, the next change writes once, and a refresh on the same address does not ask again', async () => {
+      router = await eventsRouter(`/organizations/${ORG}/calendar?kinds=market`);
+      answers = [marketOnly];
+      await render();
+
+      await wrapper!.get('[data-test="saved-filters-offer-decline"]').trigger('click');
+      await flushPromises();
+      await pause(savedFiltersDelay + 150);
+      expect(offer().exists()).toBe(false);
+      expect(writes()).toEqual([]);
+
+      await pill('Region', 'National').trigger('click');
+      await pause(savedFiltersDelay + 150);
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]!.body).toEqual({ filters: filtersOf({ regions: ['national'], kinds: ['market'] }) });
+      wrapper!.unmount();
+      wrapper = undefined;
+
+      savedSet = null;
+      savedCalls = [];
+      router = await eventsRouter(`/organizations/${ORG}/calendar?kinds=market`);
+      await render();
+      expect(offer().exists()).toBe(false);
+      expect(drawn()).toEqual(['Bukhara Craft Fair']);
+    });
   });
 });

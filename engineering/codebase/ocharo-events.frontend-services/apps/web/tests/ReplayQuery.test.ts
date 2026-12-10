@@ -215,6 +215,31 @@ describe('sortTracking', () => {
     expect(ids(sortTracking(items, 'added', today))).toEqual(['d', 'f', 'c', 'b', 'g', 'a', 'e']);
   });
 
+  it('pages newest first by each event’s first capture, with unknown harvest dates last', () => {
+    const captures: Readonly<Record<string, readonly string[]>> = {
+      a: ['2026-09-12T09:30:00Z', '2026-11-02T09:30:00Z'],
+      b: ['2026-10-31T09:30:00Z'],
+    };
+    const events = items.slice(0, 3).map((item) => ({
+      ...item,
+      event: {
+        ...item.event,
+        sources: (captures[item.event.id] ?? []).map((harvestedAtUtc, index) => ({
+          kind: 'scfd' as const,
+          id: `${item.event.id}-${index}`,
+          firstSeenAtUtc: '2026-11-03T10:00:00Z',
+          lastSeenAtUtc: '2026-11-03T10:00:00Z',
+          harvestedAtUtc,
+        })),
+      },
+    }));
+    expect(expectOk(parseTrackingQuery(new URLSearchParams('sort=harvested'))).sort).toBe('harvested');
+    const sorted = sortTracking(events, 'harvested', today);
+    const first = expectOk(pageTracking(sorted, 'harvested', undefined, 1));
+    expect(ids(first.items)).toEqual(['b']);
+    expect(ids(expectOk(pageTracking(sorted, 'harvested', first.nextCursor!, 2)).items)).toEqual(['a', 'c']);
+  });
+
   it('orders by the nearest open deadline, none last', () => {
     expect(ids(sortTracking(items, 'deadline', today))).toEqual(['f', 'g', 'c', 'a', 'b', 'd', 'e']);
   });
