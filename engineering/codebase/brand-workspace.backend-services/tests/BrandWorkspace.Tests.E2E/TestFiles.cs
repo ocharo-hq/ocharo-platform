@@ -138,6 +138,12 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
                 files.Values.Where(file => query.AppId is null || file.AppId == query.AppId).ToList(),
                 null)));
 
+    public Task<Result<FileContent>> OpenImageAsync(
+        FileId id,
+        string preset,
+        CancellationToken cancellationToken = default) =>
+        OpenReadAsync(id, cancellationToken: cancellationToken);
+
     public Task<Result<FileContent>> OpenReadAsync(
         FileId id,
         ByteRange? range = null,

@@ -1,4 +1,4 @@
-namespace BrandWorkspace.Api.RuntimeConfig.Settings;
+namespace BrandWorkspace.Infrastructure.RuntimeConfig.Settings;
 
 /// <summary>
 /// Holds the <c>OcharoApps</c> section: the public addresses of the Ocharo apps and sites Desk links to.

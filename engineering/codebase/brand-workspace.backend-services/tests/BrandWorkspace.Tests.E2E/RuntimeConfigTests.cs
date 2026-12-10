@@ -2,7 +2,7 @@ using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
 using BrandWorkspace.Api;
-using BrandWorkspace.Api.RuntimeConfig.Settings;
+using BrandWorkspace.Infrastructure.RuntimeConfig.Settings;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;

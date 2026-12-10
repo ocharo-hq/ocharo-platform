@@ -18,6 +18,7 @@ public sealed class PublicCatalogueGetQueryHandler(ICommerceRepository repositor
     {
         if (await repository.PublicAsync(request.Slug, request.Release, cancellationToken) is not { } release)
             return AppResult<object>.Fail(DeskErrors.NotFound("The brand was not found."));
-        return AppResult<object>.Ok(PublicProjection.Catalogue(release, request.Locale ?? "uz"));
+
+        return AppResult<object>.Ok(PublicProjection.Catalogue(release, request.Locale));
     }
 }

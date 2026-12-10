@@ -37,10 +37,16 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetCatalogue(string slug, [FromQuery] string? locale, [FromQuery] Guid? release,
         CancellationToken cancellationToken)
     {
-        var result = await sender.SendAsync(
-            new PublicCatalogueGetQuery { Slug = slug, Locale = locale, Release = release },
-            cancellationToken);
+        var query = ToCatalogueQuery(slug, locale, release);
+
+        var result = await sender.SendAsync(query, cancellationToken);
+
         return result.Match<IActionResult>(ok => Ok(ok.Data), fail => this.ToProblem(fail.Error));
+    }
+
+    private static PublicCatalogueGetQuery ToCatalogueQuery(string slug, string? locale, Guid? release)
+    {
+        return new PublicCatalogueGetQuery { Slug = slug, Locale = locale ?? "uz", Release = release };
     }
 
     /// <summary>Opens a released edition's PDF or page artifact; with WoW2 Files it redirects to a link.</summary>

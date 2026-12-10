@@ -1,11 +1,11 @@
-using BrandWorkspace.Api.RuntimeConfig.Models;
+using BrandWorkspace.Application.RuntimeConfig.Models;
 
-namespace BrandWorkspace.Api.RuntimeConfig.Settings;
+namespace BrandWorkspace.Infrastructure.RuntimeConfig.Settings;
 
 /// <summary>Projects the Ocharo app addresses onto the runtime-config keys the Desk SPA declares.</summary>
 public static class OcharoAppsSettingsExtensions
 {
-    /// <summary>Pairs each setting with its runtime-config key, in the app menu's order; <see cref="RuntimeConfigDto"/>
+    /// <summary>Pairs each setting with its runtime-config key, in the app menu's order; <see cref="PublicRuntimeConfig"/>
     /// names the same keys.</summary>
     private static readonly (string Setting, string Key, Func<OcharoAppsSettings, string?> Read)[] Addresses =
     [
@@ -24,13 +24,13 @@ public static class OcharoAppsSettingsExtensions
     /// <summary>
     /// Returns the configured, plain HTTPS addresses under their runtime-config names; any other value is left out.
     /// </summary>
-    public static RuntimeConfigDto ToRuntimeConfig(this OcharoAppsSettings settings)
+    public static PublicRuntimeConfig ToRuntimeConfig(this OcharoAppsSettings settings)
     {
         string? Public(Func<OcharoAppsSettings, string?> read)
         {
             return read(settings) is { } value && IsPublicAddress(value) ? value : null;
         }
-        return new RuntimeConfigDto
+        return new PublicRuntimeConfig
         {
             Desk = Public(apps => apps.Desk),
             Catalogue = Public(apps => apps.Catalogue),

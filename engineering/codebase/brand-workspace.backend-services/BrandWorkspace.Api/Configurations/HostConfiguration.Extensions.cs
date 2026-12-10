@@ -6,6 +6,8 @@ using BrandWorkspace.Api.MediaProcessing.Constants;
 using BrandWorkspace.Application.Commerce.Services;
 using BrandWorkspace.Infrastructure;
 using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Mediator.Logging;
 using WoW.Two.Sdk.Beta.Be.Web.Json;
 using BrandWorkspace.Api.Foundation;
@@ -24,7 +26,7 @@ using BrandWorkspace.Persistence.Commerce.Serializers;
 using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
 using BrandWorkspace.Persistence.Sourcing.Repositories;
-using BrandWorkspace.Api.RuntimeConfig.Settings;
+using BrandWorkspace.Infrastructure.RuntimeConfig.Settings;
 using WoW.Two.Sdk.Beta.Be.Media.Images;
 using WoW.Two.Sdk.Beta.Be.Media.BackgroundRemoval;
 using BrandWorkspace.Application.Access.Models;
@@ -423,8 +425,14 @@ public static partial class HostConfiguration
     /// </summary>
     private static WebApplicationBuilder AddMediator(this WebApplicationBuilder builder)
     {
-        builder.Services.AddMediator(typeof(InfrastructureAssembly).Assembly);
+        var handlers = typeof(InfrastructureAssembly).Assembly;
+        builder.Services
+            .AddMediator(handlers)
+            .AddFluentValidatorsFromAssemblies(handlers)
+            .AddMediatorValidatingInterceptor();
+
         builder.Services.AddMediatorLoggingInterceptor();
+
         return builder;
     }
 
