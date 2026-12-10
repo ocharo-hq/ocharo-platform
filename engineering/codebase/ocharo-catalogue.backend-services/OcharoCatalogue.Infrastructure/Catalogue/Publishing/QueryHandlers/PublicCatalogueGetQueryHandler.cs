@@ -23,7 +23,7 @@ public sealed class PublicCatalogueGetQueryHandler(
         PublicCatalogueGetQuery request,
         CancellationToken ct)
     {
-        var code = request.Locale ?? "uz";
+        var code = request.Locale;
         if (!CatalogueLocales.Supported(code))
         {
             return AppResult<PublicCatalogue>.Fail(CatalogueErrors.Invalid("Unsupported catalogue language."));

@@ -3,8 +3,8 @@
  * (styled by `public/boot-splash.css`): the Ocharo wordmark, ink on the light canvas and reverse on the dark one.
  */
 export const SplashLogo = {
-  ink: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-ink.png`,
-  reverse: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-reverse.png`,
+  ink: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-ink.svg`,
+  reverse: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-reverse.svg`,
   width: 240,
   height: 90,
 } as const;

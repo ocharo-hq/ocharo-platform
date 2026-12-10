@@ -19,7 +19,7 @@ public sealed class EditionGetAllQueryHandler(IDesignRepository designs)
         EditionGetAllQuery request,
         CancellationToken ct)
     {
-        var code = request.Locale ?? "uz";
+        var code = request.Locale;
         if (!CatalogueLocales.Supported(code))
         {
             var error = CatalogueErrors.Invalid("Choose a supported catalogue language.");

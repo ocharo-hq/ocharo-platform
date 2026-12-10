@@ -41,8 +41,9 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 ## Frame and configuration
 
 - `bootstrap/AppLayout.vue` is the one operator frame; `bootstrap/PublicReaderLayout.vue` frames only the published reader.
-- `index.html` carries `theme-ocharo`, the Ocharo symbol icons (`favicon.png`, `favicon-dark.png`,
-  `apple-touch-icon.png`) and the splash's static twin; `vite.config.ts` serves and emits `/theme.js`, the SDK
+- `index.html` carries `theme-ocharo`, the Ocharo symbol icons (`favicon.svg`; the PNG fallbacks `favicon.png`,
+  `favicon-dark.png` and `apple-touch-icon.png` exported from it) and the splash's static twin with
+  `brand/ocharo-wordmark-{ink,reverse}.svg` ([brand guide](../../../product/brand/brand.md)); `vite.config.ts` serves and emits `/theme.js`, the SDK
   `colorModeScript` for `ocharo.catalogue.theme`. The sidebar rail choice is stored under
   `ocharo.catalogue.sidebar-collapsed`.
 - `application/shared/UseOcharoApps.ts` is the config seam. Startup reads `/api/runtime-config` (3 s bound) ahead of

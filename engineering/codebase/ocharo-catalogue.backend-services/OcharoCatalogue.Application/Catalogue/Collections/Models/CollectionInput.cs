@@ -8,6 +8,6 @@ public sealed record CollectionInput(
     string? Id,
     CollectionNames Names,
     string? Description,
-    IReadOnlyList<string>? ProductIds,
+    IReadOnlyList<string> ProductIds,
     bool IsPublished,
     int SortOrder);

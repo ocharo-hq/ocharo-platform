@@ -1,4 +1,4 @@
-using OcharoCatalogue.Api.RuntimeConfig.Settings;
+using OcharoCatalogue.Infrastructure.RuntimeConfig.Settings;
 
 namespace OcharoCatalogue.Tests.Unit;
 

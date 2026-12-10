@@ -22,7 +22,7 @@ const { t } = useUiLocale();
 const colorMode = useColorMode();
 const preferences = ref(false);
 const wordmark = computed(() =>
-  colorMode.mode === 'dark' ? '/brand/ocharo-wordmark-reverse.png' : '/brand/ocharo-wordmark-ink.png',
+  colorMode.mode === 'dark' ? '/brand/ocharo-wordmark-reverse.svg' : '/brand/ocharo-wordmark-ink.svg',
 );
 </script>
 

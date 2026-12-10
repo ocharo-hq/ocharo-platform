@@ -58,7 +58,7 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
         }
 
         var known = (await repository.GetProductsAsync(ct)).Select(product => product.Id).ToHashSet();
-        var productIds = (input.ProductIds ?? []).Distinct().ToList();
+        var productIds = input.ProductIds.Distinct().ToList();
         var unknown = productIds.Where(productId => !known.Contains(productId)).ToList();
         if (unknown.Count > 0)
         {

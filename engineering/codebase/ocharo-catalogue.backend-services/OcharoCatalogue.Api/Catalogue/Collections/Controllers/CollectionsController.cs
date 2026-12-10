@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using OcharoCatalogue.Api.Catalogue.Collections.Requests;
 using OcharoCatalogue.Application.Catalogue.Collections.Commands;
 using OcharoCatalogue.Application.Catalogue.Collections.Models;
 using OcharoCatalogue.Application.Catalogue.Collections.Queries;
@@ -42,9 +43,11 @@ public sealed class CollectionsController(ISender sender) : ControllerBase
     /// <param name="input">The collection fields.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost]
-    public async Task<IActionResult> Create(CollectionInput input, CancellationToken ct)
+    public async Task<IActionResult> Create(CreateUpdateCollectionApiRequest input, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new CollectionCreateCommand { Input = input }, ct);
+        var command = input.ToCommand();
+
+        var result = await sender.SendAsync(command, ct);
 
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<CollectionDetail>.Ok(ok.Data)),
@@ -58,10 +61,12 @@ public sealed class CollectionsController(ISender sender) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateById(
         string id,
-        CollectionInput input,
+        CreateUpdateCollectionApiRequest input,
         CancellationToken ct)
     {
-        var result = await sender.SendAsync(new CollectionUpdateCommand { Id = id, Input = input }, ct);
+        var command = input.ToCommand(id);
+
+        var result = await sender.SendAsync(command, ct);
 
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<CollectionDetail>.Ok(ok.Data)),

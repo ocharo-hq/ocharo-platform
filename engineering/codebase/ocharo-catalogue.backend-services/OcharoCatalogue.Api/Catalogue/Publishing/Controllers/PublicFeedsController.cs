@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OcharoCatalogue.Api.Catalogue.Publishing.Mappers;
 using OcharoCatalogue.Api.Catalogue.Publishing.Serializers;
-using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
 using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
@@ -22,7 +22,9 @@ public sealed class PublicFeedsController(ISender sender) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? locale, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new PublicCatalogueGetQuery { Locale = locale }, ct);
+        var query = PublicCatalogueQueryMapping.ToFeedQuery(locale);
+
+        var result = await sender.SendAsync(query, ct);
 
         return result.Match<IActionResult>(
             ok => new JsonResult(ok.Data, PublicFeedJson.Options),

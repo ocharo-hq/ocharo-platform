@@ -16,7 +16,7 @@ public sealed class EditionGetBySlugQueryHandler(IDesignRepository designs)
     /// <inheritdoc />
     public async ValueTask<AppResult<PublishedEdition>> HandleAsync(EditionGetBySlugQuery request, CancellationToken ct)
     {
-        var code = request.Locale ?? "uz";
+        var code = request.Locale;
         if (!CatalogueLocales.Supported(code))
         {
             return AppResult<PublishedEdition>.Fail(CatalogueErrors.Invalid("Choose a supported catalogue language."));

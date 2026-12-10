@@ -94,6 +94,12 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
     public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<FilePage>.Ok(new FilePage(files.Values.Where(file => query.AppId is null || file.AppId == query.AppId).ToList(), null)));
 
+    public Task<Result<FileContent>> OpenImageAsync(
+        FileId id,
+        string preset,
+        CancellationToken cancellationToken = default) =>
+        OpenReadAsync(id, cancellationToken: cancellationToken);
+
     public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) => throw new NotSupportedException();

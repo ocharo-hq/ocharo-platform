@@ -18,6 +18,10 @@ function png(path: string) {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), alpha: bytes[25] === 6 };
 }
 
+function svg(path: string) {
+  return readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
+}
+
 /** Runs the generated pre-paint script against a stored value and the device's colour preference. */
 function paint(getItem: () => string | null, systemDark: boolean) {
   const classes = new Set<string>();
@@ -64,8 +68,8 @@ describe('Catalogue first paint', () => {
     expect(html.indexOf('src="%BASE_URL%theme.js"')).toBeLessThan(application);
     expect(html.indexOf('href="%BASE_URL%boot-splash.css"')).toBeLessThan(application);
     expect(html).not.toMatch(/<style|<script(?![^>]*src=)/);
-    expect(stylesheet).toContain('background: #f5f6fa');
-    expect(stylesheet).toContain('background: #141416');
+    expect(stylesheet).toContain('background: #f5f1ea');
+    expect(stylesheet).toContain('background: #062a35');
   });
 
   it('leaves the page to the provider when browser storage is unavailable', () => {
@@ -83,6 +87,8 @@ describe('Catalogue document icons', () => {
       '<link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-dark.png" media="(prefers-color-scheme: dark)" />',
     );
     expect(flatHtml).toContain('<link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />');
+    expect(flatHtml).toContain('<link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />');
+    expect(svg('favicon.svg')).toContain('prefers-color-scheme:dark');
     expect(png('favicon.png')).toMatchObject({ width: 32, height: 32 });
     expect(png('favicon-dark.png')).toMatchObject({ width: 32, height: 32 });
     expect(png('apple-touch-icon.png')).toEqual({ width: 180, height: 180, alpha: false });
@@ -93,26 +99,26 @@ describe('Catalogue splash twin', () => {
   it('paints the splash’s logo and bar inside the mount node, styled only by the early stylesheet', () => {
     const root = flatHtml.slice(flatHtml.indexOf('<div id="root">'), flatHtml.indexOf('<script type="module"'));
     expect(root).toContain('class="boot-splash" role="status"');
-    expect(root).toContain('src="%BASE_URL%brand/ocharo-wordmark-ink.png"');
-    expect(root).toContain('src="%BASE_URL%brand/ocharo-wordmark-reverse.png"');
+    expect(root).toContain('src="%BASE_URL%brand/ocharo-wordmark-ink.svg"');
+    expect(root).toContain('src="%BASE_URL%brand/ocharo-wordmark-reverse.svg"');
     expect(root).toContain('width="240" height="90"');
     expect(root).toContain('class="boot-splash-bar"');
-    expect(png('brand/ocharo-wordmark-ink.png')).toMatchObject({ width: 480, height: 180 });
-    expect(png('brand/ocharo-wordmark-reverse.png')).toMatchObject({ width: 480, height: 180 });
+    expect(svg('brand/ocharo-wordmark-ink.svg')).toContain('viewBox="0 0 1010 380"');
+    expect(svg('brand/ocharo-wordmark-reverse.svg')).toContain('viewBox="0 0 1010 380"');
   });
 
   it('keeps the twin’s logo, bar and colours equal to the mounted SDK splash in both colour modes', () => {
     expect(SplashLogo).toMatchObject({ width: 240, height: 90 });
-    expect(SplashLogo.ink.endsWith('brand/ocharo-wordmark-ink.png')).toBe(true);
-    expect(SplashLogo.reverse.endsWith('brand/ocharo-wordmark-reverse.png')).toBe(true);
+    expect(SplashLogo.ink.endsWith('brand/ocharo-wordmark-ink.svg')).toBe(true);
+    expect(SplashLogo.reverse.endsWith('brand/ocharo-wordmark-reverse.svg')).toBe(true);
     // The SDK SplashScreen: page colour, a 12rem small bar (0.25rem) on the muted track with the primary fill, at the
     // first of the boot stages.
-    expect(stylesheet).toMatch(/\.boot-splash \{[^}]*background: #f5f6fa;/);
-    expect(stylesheet).toMatch(/html\.dark \.boot-splash \{\s*background: #141416;/);
-    expect(stylesheet).toMatch(/\.boot-splash-bar \{[^}]*width: 12rem;[^}]*height: 0\.25rem;[^}]*background: #eef0f6;/);
-    expect(stylesheet).toMatch(/html\.dark \.boot-splash-bar \{\s*background: #262629;/);
-    expect(stylesheet).toMatch(/\.boot-splash-fill \{[^}]*width: 33\.3333%;[^}]*background: #8b2459;/);
-    expect(stylesheet).toMatch(/html\.dark \.boot-splash-fill \{\s*background: #c24783;/);
+    expect(stylesheet).toMatch(/\.boot-splash \{[^}]*background: #f5f1ea;/);
+    expect(stylesheet).toMatch(/html\.dark \.boot-splash \{\s*background: #062a35;/);
+    expect(stylesheet).toMatch(/\.boot-splash-bar \{[^}]*width: 12rem;[^}]*height: 0\.25rem;[^}]*background: #ece4d6;/);
+    expect(stylesheet).toMatch(/html\.dark \.boot-splash-bar \{\s*background: #113f4d;/);
+    expect(stylesheet).toMatch(/\.boot-splash-fill \{[^}]*width: 33\.3333%;[^}]*background: #0e6a86;/);
+    expect(stylesheet).toMatch(/html\.dark \.boot-splash-fill \{\s*background: #7fd6e8;/);
     expect(1 / BootStageCount).toBeCloseTo(0.333333, 5);
   });
 });

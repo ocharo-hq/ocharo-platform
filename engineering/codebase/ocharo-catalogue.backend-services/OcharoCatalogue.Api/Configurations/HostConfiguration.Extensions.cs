@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OcharoCatalogue.Api.Catalogue.Core.Middlewares;
 using OcharoCatalogue.Api.Catalogue.Core.Services;
-using OcharoCatalogue.Api.RuntimeConfig.Settings;
+using OcharoCatalogue.Infrastructure.RuntimeConfig.Settings;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Services;
 using OcharoCatalogue.Application.Catalogue.Importing.Models;
@@ -33,6 +33,8 @@ using WoW.Two.Sdk.Beta.Be.Files.Client;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Observability.HealthChecks;
 using WoW.Two.Sdk.Beta.Be.Storage.Core;
 using WoW.Two.Sdk.Beta.Be.Storage.FileSystem;
@@ -136,9 +138,15 @@ public static partial class HostConfiguration
     /// and the be sdk's data rule maps a key or concurrency clash to a conflict.</summary>
     private static WebApplicationBuilder AddMediator(this WebApplicationBuilder builder)
     {
-        builder.Services.AddMediator(typeof(InfrastructureAssembly).Assembly);
+        var handlers = typeof(InfrastructureAssembly).Assembly;
+        builder.Services
+            .AddMediator(handlers)
+            .AddFluentValidatorsFromAssemblies(handlers)
+            .AddMediatorValidatingInterceptor();
+
         builder.Services.AddExceptionMappingRule<PostgresBusyExceptionMappingRule>();
         builder.Services.AddDbExceptionMapping();
+
         return builder;
     }
 

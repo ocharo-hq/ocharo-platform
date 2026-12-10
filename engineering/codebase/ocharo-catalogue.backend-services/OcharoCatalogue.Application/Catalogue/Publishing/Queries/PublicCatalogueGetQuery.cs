@@ -9,6 +9,6 @@ namespace OcharoCatalogue.Application.Catalogue.Publishing.Queries;
 /// </summary>
 public sealed record PublicCatalogueGetQuery : IQuery<AppResult<PublicCatalogue>>
 {
-    /// <summary>Gets the feed's language; Uzbek when null.</summary>
-    public string? Locale { get; init; }
+    /// <summary>Gets the feed's content language.</summary>
+    public required string Locale { get; init; }
 }

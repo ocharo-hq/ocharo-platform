@@ -19,9 +19,9 @@ public sealed class TestReleases(CatalogueClient client)
         client.SendAsync(new ReleasePublishCommand { DesignId = designId, ReleaseId = releaseId, ExpectedRevision = expected }, ct);
     public Task<Guid> WithdrawAsync(Guid designId, int expected, CancellationToken ct) => client.SendAsync(new ReleaseWithdrawCommand { DesignId = designId, ExpectedRevision = expected }, ct);
     public Task<IReadOnlyList<CatalogueReleaseSummary>> ReleasesAsync(Guid id, CancellationToken ct) => client.SendAsync(new ReleaseGetAllQuery { DesignId = id }, ct);
-    public Task<PublishedEdition> PublicAsync(string slug, string? locale, Guid? releaseId, CancellationToken ct) =>
+    public Task<PublishedEdition> PublicAsync(string slug, string locale, Guid? releaseId, CancellationToken ct) =>
         client.SendAsync(new EditionGetBySlugQuery { Slug = slug, Locale = locale, ReleaseId = releaseId }, ct);
-    public Task<IReadOnlyList<PublishedEditionSummary>> PublicListAsync(string? locale, CancellationToken ct) => client.SendAsync(new EditionGetAllQuery { Locale = locale }, ct);
+    public Task<IReadOnlyList<PublishedEditionSummary>> PublicListAsync(string locale, CancellationToken ct) => client.SendAsync(new EditionGetAllQuery { Locale = locale }, ct);
     public Task<CataloguePublicAsset> PublicAssetAsync(string slug, string locale, Guid releaseId, string asset, CancellationToken ct) =>
         client.SendAsync(new EditionAssetGetQuery { Slug = slug, Locale = locale, ReleaseId = releaseId, Asset = asset }, ct);
 }

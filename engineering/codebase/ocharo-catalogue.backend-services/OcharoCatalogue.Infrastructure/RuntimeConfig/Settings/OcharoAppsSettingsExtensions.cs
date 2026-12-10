@@ -1,4 +1,4 @@
-namespace OcharoCatalogue.Api.RuntimeConfig.Settings;
+namespace OcharoCatalogue.Infrastructure.RuntimeConfig.Settings;
 
 /// <summary>Projects the Ocharo app addresses onto the runtime-config keys the Catalogue SPA declares.</summary>
 public static class OcharoAppsSettingsExtensions

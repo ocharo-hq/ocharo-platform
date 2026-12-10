@@ -10,8 +10,8 @@ public sealed record EditionGetBySlugQuery : IQuery<AppResult<PublishedEdition>>
     /// <summary>Gets the catalogue slug.</summary>
     public required string Slug { get; init; }
 
-    /// <summary>Gets the edition's language; Uzbek when null.</summary>
-    public string? Locale { get; init; }
+    /// <summary>Gets the edition's content language.</summary>
+    public required string Locale { get; init; }
 
     /// <summary>Gets the pinned release; the current one when null.</summary>
     public Guid? ReleaseId { get; init; }

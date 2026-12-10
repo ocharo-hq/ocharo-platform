@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using OcharoCatalogue.Api.Catalogue.Publishing.Mappers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
 using WoW.Two.Sdk.Beta.Be.Mediator;
@@ -22,7 +23,9 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Get([FromQuery] string? locale, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new EditionGetAllQuery { Locale = locale }, ct);
+        var query = PublicCatalogueQueryMapping.ToEditionsQuery(locale);
+
+        var result = await sender.SendAsync(query, ct);
 
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<IReadOnlyList<PublishedEditionSummary>>.Ok(ok.Data)),
@@ -41,7 +44,7 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
         [FromQuery] Guid? release,
         CancellationToken ct)
     {
-        var query = new EditionGetBySlugQuery { Slug = slug, Locale = locale, ReleaseId = release };
+        var query = PublicCatalogueQueryMapping.ToEditionQuery(slug, locale, release);
         var result = await sender.SendAsync(query, ct);
 
         return result.Match<IActionResult>(
