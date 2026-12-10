@@ -85,6 +85,23 @@
   .board-link svg {
     flex-shrink: 0;
   }
+  /* Storyboard frames are charcoal line art on transparent PNGs, so they sit on a fixed light surface in both themes. */
+  .storyboard-strip {
+    @apply mt-auto grid list-none grid-cols-4 gap-1.5;
+  }
+  .storyboard-strip img,
+  .storyboard-grid img {
+    @apply block aspect-[9/16] h-auto w-full rounded-lg border border-border bg-stone-50 object-contain;
+  }
+  .storyboard-grid {
+    @apply mt-3 grid list-none grid-cols-2 gap-3 sm:grid-cols-4;
+  }
+  .storyboard-grid li {
+    @apply flex flex-col gap-1.5;
+  }
+  .storyboard-grid span {
+    @apply text-xs leading-snug text-muted-foreground;
+  }
   .guide-detail {
     @apply max-w-3xl;
   }

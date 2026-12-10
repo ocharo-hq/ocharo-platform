@@ -24,6 +24,12 @@ export interface GuideExample {
   startSeconds?: number | null;
 }
 
+export interface GuideFrame {
+  /** Path under the storyboard folder, as `{guide-slug}/{file}`. */
+  image: string;
+  caption: string;
+}
+
 export interface Guide {
   slug: string;
   title: string;
@@ -31,4 +37,5 @@ export interface Guide {
   summary: string;
   steps: string[];
   examples: GuideExample[];
+  storyboard: GuideFrame[];
 }

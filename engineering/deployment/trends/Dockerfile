@@ -11,14 +11,14 @@ COPY ocharo-trends.frontend-services/apps/web/src/ ./apps/web/src/
 ARG APP_VERSION
 RUN pnpm build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.300 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 WORKDIR /src
 COPY ocharo-trends.backend-services/ ./
 COPY --from=spa /spa/apps/web/dist ./OcharoTrends.Api/wwwroot
 ARG APP_VERSION
 RUN dotnet publish OcharoTrends.Api/OcharoTrends.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 RUN apt-get update && apt-get install --yes --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app ./

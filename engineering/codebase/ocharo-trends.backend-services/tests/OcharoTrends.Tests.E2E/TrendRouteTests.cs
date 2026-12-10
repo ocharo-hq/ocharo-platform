@@ -27,6 +27,11 @@ public sealed class TrendRouteTests
         {"slug":"shoe-sweep","title":"Shoe sweep","kind":"trend","summary":"Move across the shoes.",
          "steps":["Start at shoe height."],"examples":[{"title":"Creator example","url":"https://example.test/watch"}]}
         """;
+    private const string StoryboardRelease = """
+        [{"slug":"shoe-sweep","title":"Shoe sweep","kind":"trend","summary":"Move across the shoes.",
+          "steps":["Start at shoe height."],"examples":[{"title":"Creator example","url":"https://example.test/watch"}],
+          "storyboard":[{"image":"shoe-sweep/01-low-left.png","caption":"Low left"}]}]
+        """;
     private const string Fixture = """
         {"videos":[{"id":"video-1","title":"A useful technique","creator":"Test creator","format":"short",
          "url":"https://example.test/watch"}],"guides":[
@@ -47,6 +52,44 @@ public sealed class TrendRouteTests
         var guide = Assert.Single((await publicClient.GetFromJsonAsync<JsonElement>(PublicUrl)).EnumerateArray());
         Assert.Equal("shoe-sweep", guide.GetProperty("slug").GetString());
         Assert.False(guide.TryGetProperty("note", out _));
+    }
+
+    [Fact]
+    public async Task PublicRoutesServeOnlyListedStoryboardImages()
+    {
+        using var directory = new Fixtures();
+        var frames = Path.Combine(directory.Root, "storyboards", "shoe-sweep");
+        Directory.CreateDirectory(frames);
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        File.WriteAllBytes(Path.Combine(frames, "01-low-left.png"), png);
+        File.WriteAllBytes(Path.Combine(frames, "unlisted.png"), png);
+        var release = Path.Combine(directory.Root, "storyboard-release.json");
+        File.WriteAllText(release, StoryboardRelease);
+        var settings = new Dictionary<string, string?>(directory.SeedSettings)
+        {
+            ["Trends:PublishedGuidePath"] = release,
+            ["Trends:StoryboardPath"] = Path.Combine(directory.Root, "storyboards"),
+        };
+
+        await using var host = CreateHost(settings);
+        using var client = Client(host);
+        var guide = Assert.Single((await client.GetFromJsonAsync<JsonElement>(PublicUrl)).EnumerateArray());
+        var frame = Assert.Single(guide.GetProperty("storyboard").EnumerateArray());
+        Assert.Equal("shoe-sweep/01-low-left.png", frame.GetProperty("image").GetString());
+
+        using var image = await client.GetAsync("/api/trends/public/storyboards/shoe-sweep/01-low-left.png");
+        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+        Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await image.Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync("/api/trends/public/storyboards/shoe-sweep/unlisted.png")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.GetAsync("/api/trends/public/storyboards/shoe-sweep/..%2Fstoryboard-release.json")).StatusCode);
+
+        await using var plain = CreateHost(directory.ReleaseSettings);
+        using var plainClient = Client(plain);
+        var plainGuide = Assert.Single((await plainClient.GetFromJsonAsync<JsonElement>(PublicUrl)).EnumerateArray());
+        Assert.Empty(plainGuide.GetProperty("storyboard").EnumerateArray());
     }
 
     [Fact]
@@ -143,6 +186,7 @@ public sealed class TrendRouteTests
             ReleaseSettings = new Dictionary<string, string?>(SeedSettings) { ["Trends:PublishedGuidePath"] = releaseFile };
         }
 
+        internal string Root => directory.FullName;
         internal Dictionary<string, string?> SeedSettings { get; }
         internal Dictionary<string, string?> ReleaseSettings { get; }
 

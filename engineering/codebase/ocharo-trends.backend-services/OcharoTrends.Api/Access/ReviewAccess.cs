@@ -2,7 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Npgsql;
-using OcharoTrends.Api.Persistence;
+using OcharoTrends.Persistence.Trends.Repositories;
+using OcharoTrends.Application.Trends.Repositories;
 using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
 using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
 using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore;
@@ -57,7 +58,7 @@ internal static class ReviewAccessConfiguration
                 .RequireAssertion(context => !string.IsNullOrWhiteSpace(ReviewAccess.Subject(context.User))));
 
         builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(database));
-        builder.Services.AddSingleton<ReviewStore>();
+        builder.Services.AddSingleton<IReviewRepository, ReviewStore>();
         builder.Services.AddKeyedSingleton<IDbConnectionFactory>("trends", static (provider, _) =>
             new DataSourceConnectionFactory(provider.GetRequiredService<NpgsqlDataSource>()));
         builder.Services.AddKeyedSingleton("trends", (_, _) => new DatabaseSettings { ConnectionString = database });

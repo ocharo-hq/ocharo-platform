@@ -2,9 +2,9 @@ using System.Xml.Linq;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Npgsql;
 
-namespace OcharoTrends.Api.Persistence;
+namespace OcharoTrends.Persistence.Trends.Repositories;
 
-internal sealed class TrendsKeyRepository(NpgsqlDataSource dataSource) : IXmlRepository
+public sealed class TrendsKeyRepository(NpgsqlDataSource dataSource) : IXmlRepository
 {
     public IReadOnlyCollection<XElement> GetAllElements()
     {

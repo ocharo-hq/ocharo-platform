@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-vue-next';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import type { GuideExample } from '../../../domain/trends/Trends';
 import { useGuides } from '../../../application/trends/UseTrends';
+import { storyboardImageUrl } from '../../../integration/trends/TrendsApi';
 
 const props = defineProps<{ slug: string }>();
 const { guides, loading, error, load } = useGuides();
@@ -43,6 +44,15 @@ function timeLabel(seconds: number) {
         <h1>{{ guide.title }}</h1>
         <p>{{ guide.summary }}</p>
       </header>
+      <section v-if="guide.storyboard.length" class="board-card">
+        <h2>Storyboard</h2>
+        <ol class="storyboard-grid">
+          <li v-for="(frame, index) in guide.storyboard" :key="frame.image">
+            <img :src="storyboardImageUrl(frame)" :alt="frame.caption" loading="lazy" width="270" height="480" />
+            <span>{{ index + 1 }} · {{ frame.caption }}</span>
+          </li>
+        </ol>
+      </section>
       <section v-if="guide.steps.length" class="board-card">
         <h2>How it moves</h2>
         <ol class="guide-steps">

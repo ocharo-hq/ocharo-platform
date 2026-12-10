@@ -1,11 +1,12 @@
 using Npgsql;
-using OcharoTrends.Api.Trends;
+using OcharoTrends.Domain.Trends.Models;
+using OcharoTrends.Application.Trends.Repositories;
 
-namespace OcharoTrends.Api.Persistence;
+namespace OcharoTrends.Persistence.Trends.Repositories;
 
-internal sealed class ReviewStore(NpgsqlDataSource dataSource)
+public sealed class ReviewStore(NpgsqlDataSource dataSource) : IReviewRepository
 {
-    internal async Task<Dictionary<string, Review>> ListAsync(Guid organization, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, Review>> ListAsync(Guid organization, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("""
             SELECT video_id, status, note
@@ -20,7 +21,7 @@ internal sealed class ReviewStore(NpgsqlDataSource dataSource)
         return reviews;
     }
 
-    internal async Task SaveAsync(Guid organization, string videoId, Review review, string subject, CancellationToken cancellationToken)
+    public async Task SaveAsync(Guid organization, string videoId, Review review, string subject, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("""
             INSERT INTO trends.video_reviews (organization_id, video_id, status, note, reviewer_subject)

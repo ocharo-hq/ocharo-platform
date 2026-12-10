@@ -8,6 +8,7 @@ The Trends service uses HTTPS on ports 8440 (API) and 8442 (web). Use the existi
 
 1. Set `Trends__SeedPath` to the absolute path of the research repository's `content/creators/jessechrisss.json`. Set `Trends__AdditionalSeedPaths__0` to the absolute path of `content/creators/outfit-references.json` to include the outfit references.
 2. To show the example guide set locally, set `Trends__PublishedGuidePath` to the absolute path of `content/local-preview-guides.json` in the research repository.
+   Set `Trends__StoryboardPath` to the absolute path of the research repository's `assets/` folder to serve the storyboard images. The API serves only images a published guide lists, at `/api/trends/public/storyboards/{slug}/{file}`. A guide that lists frames fails startup when the folder is unset or a file is missing.
 3. Start the API with `dotnet run --project engineering/codebase/ocharo-trends.backend-services/OcharoTrends.Api --launch-profile https`.
 4. In `engineering/codebase/ocharo-trends.frontend-services/`, run `pnpm install --frozen-lockfile` and `pnpm dev`. If needed, set `VITE_API_CA_PATH` to the public CA certificate for the API. Open [the guide library](https://localhost:8442/) or [the review queue](https://localhost:8442/review).
 
@@ -21,7 +22,7 @@ Build the single API and SPA image from the Platform repository root.
 docker build -f engineering/deployment/trends/Dockerfile -t ocharo-trends engineering/codebase
 ```
 
-The container takes its intake and public guides from configured JSON files mounted read-only at runtime. The selected guide snapshot is separate from intake and review data. An absent public snapshot serves an empty library. Set up the dedicated Ocharo Identity client and organization permission before activating a Wheelhouse deployment.
+The container takes its intake and public guides from configured JSON files, and storyboard images from `Trends__StoryboardPath`, mounted read-only at runtime. The selected guide snapshot is separate from intake and review data. An absent public snapshot serves an empty library. Set up the dedicated Ocharo Identity client and organization permission before activating a Wheelhouse deployment.
 
 ## Editorial data
 

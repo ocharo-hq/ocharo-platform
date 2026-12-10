@@ -1,6 +1,12 @@
 <Solution>
-  <Project Path="OcharoTrends.Api/OcharoTrends.Api.csproj" />
-  <Folder Name="/tests/">
+  <Folder Name="/Services/">
+    <Project Path="OcharoTrends.Api/OcharoTrends.Api.csproj" />
+    <Project Path="OcharoTrends.Domain/OcharoTrends.Domain.csproj" />
+    <Project Path="OcharoTrends.Application/OcharoTrends.Application.csproj" />
+    <Project Path="OcharoTrends.Infrastructure/OcharoTrends.Infrastructure.csproj" />
+    <Project Path="OcharoTrends.Persistence/OcharoTrends.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
     <Project Path="tests/OcharoTrends.Tests.E2E/OcharoTrends.Tests.E2E.csproj" />
   </Folder>
 </Solution>

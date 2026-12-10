@@ -5,6 +5,7 @@ import { ArrowUpRight, Film } from 'lucide-vue-next';
 import { Button } from '@wow-two-beta/fe/presentation/actions';
 import { useGuides } from '../../../application/trends/UseTrends';
 import type { GuideKind } from '../../../domain/trends/Trends';
+import { storyboardImageUrl } from '../../../integration/trends/TrendsApi';
 
 const { guides, loading, error, load } = useGuides();
 const kind = ref<GuideKind | ''>('');
@@ -55,6 +56,11 @@ const filteredGuides = computed(() =>
             <ArrowUpRight aria-hidden="true" :size="19" />
           </RouterLink>
           <p>{{ guide.summary }}</p>
+          <ul v-if="guide.storyboard.length" class="storyboard-strip" aria-label="Storyboard preview">
+            <li v-for="frame in guide.storyboard.slice(0, 4)" :key="frame.image">
+              <img :src="storyboardImageUrl(frame)" :alt="frame.caption" loading="lazy" width="270" height="480" />
+            </li>
+          </ul>
         </li>
       </ul>
       <p v-else class="board-state">No guides match those filters.</p>

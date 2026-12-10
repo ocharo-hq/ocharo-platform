@@ -5,6 +5,7 @@ import {
   ReviewStatus,
   type Guide,
   type GuideExample,
+  type GuideFrame,
   type TrendVideo,
   type VideoReview,
 } from '../../domain/trends/Trends';
@@ -57,6 +58,20 @@ function isExample(value: unknown): value is GuideExample {
   );
 }
 
+function isFrame(value: unknown): value is GuideFrame {
+  return (
+    isRecord(value) &&
+    typeof value.caption === 'string' &&
+    typeof value.image === 'string' &&
+    /^[a-z0-9-]+\/[a-z0-9-]+\.(png|jpg|webp)$/.test(value.image)
+  );
+}
+
+/** URL of a storyboard frame served by the public API. */
+export function storyboardImageUrl(frame: GuideFrame) {
+  return `/api/trends/public/storyboards/${frame.image}`;
+}
+
 function isGuide(value: unknown): value is Guide {
   return (
     isRecord(value) &&
@@ -66,7 +81,9 @@ function isGuide(value: unknown): value is Guide {
     (value.kind === 'trend' || value.kind === 'transition') &&
     isStringList(value.steps) &&
     Array.isArray(value.examples) &&
-    value.examples.every(isExample)
+    value.examples.every(isExample) &&
+    Array.isArray(value.storyboard) &&
+    value.storyboard.every(isFrame)
   );
 }
 

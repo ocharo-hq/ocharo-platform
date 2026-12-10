@@ -5,8 +5,8 @@
     <PackageReference Include="WoW2.Sdk.Beta.Be.Identity.Client" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Persistence/Migrations/**/*.sql">
-      <LogicalName>OcharoTrends/Migrations/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
-    </EmbeddedResource>
+    <ProjectReference Include="../OcharoTrends.Application/OcharoTrends.Application.csproj" />
+    <ProjectReference Include="../OcharoTrends.Infrastructure/OcharoTrends.Infrastructure.csproj" />
+    <ProjectReference Include="../OcharoTrends.Persistence/OcharoTrends.Persistence.csproj" />
   </ItemGroup>
 </Project>

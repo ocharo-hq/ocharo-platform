@@ -1,40 +1,18 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using OcharoTrends.Application.Trends.Queries;
+using OcharoTrends.Domain.Trends.Models;
 
-namespace OcharoTrends.Api.Trends;
+namespace OcharoTrends.Infrastructure.Trends.Services;
 
-internal sealed record Video(
-    string Id,
-    string Title,
-    string Url,
-    string Creator,
-    string Format,
-    string? PublishedAt = null,
-    string Status = Review.Unreviewed,
-    string Note = "",
-    string[]? Tags = null)
-{
-    internal Video Apply(Review review) => this with { Status = review.Status, Note = review.Note };
-}
-
-internal sealed record Guide(string Slug, string Title, string Kind, string Summary, string[] Steps, GuideExample[] Examples);
-internal sealed record GuideExample(string Title, string Url, int? StartSeconds);
-internal sealed record Intake(Video[] Videos);
-internal sealed record Review(string Status, string Note)
-{
-    internal const string Unreviewed = "unreviewed";
-    internal const string Useful = "useful";
-    internal const string Skipped = "skipped";
-
-    internal bool IsValid() => Status is Unreviewed or Useful or Skipped
-        && Note is { Length: <= 4000 } && !Note.Contains('\0');
-}
-
-internal sealed class TrendLibrary
+public sealed partial class TrendLibrary
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly Dictionary<string, Video> videosById;
 
-    internal TrendLibrary(IConfiguration configuration, IHostEnvironment environment)
+    public TrendLibrary(IConfiguration configuration, IHostEnvironment environment)
     {
         var seedPaths = configuration.GetSection("Trends:AdditionalSeedPaths").GetChildren()
             .Prepend(configuration.GetSection("Trends:SeedPath"));
@@ -62,7 +40,12 @@ internal sealed class TrendLibrary
         Videos = videos;
 
         // Published guides are loaded from a separate snapshot with an array at the root.
-        PublishedGuides = Read<Guide[]>(configuration.GetSection("Trends:PublishedGuidePath"), environment) ?? [];
+        var guides = Read<Guide[]>(configuration.GetSection("Trends:PublishedGuidePath"), environment) ?? [];
+        var storyboardPath = configuration["Trends:StoryboardPath"];
+        storyboardFolder = string.IsNullOrWhiteSpace(storyboardPath)
+            ? null
+            : Path.GetFullPath(storyboardPath, environment.ContentRootPath);
+        PublishedGuides = guides.Select(guide => guide with { Storyboard = guide.Storyboard ?? [] }).ToArray();
         var slugs = new HashSet<string>(StringComparer.Ordinal);
         foreach (var guide in PublishedGuides)
         {
@@ -71,12 +54,42 @@ internal sealed class TrendLibrary
                 || guide.Steps.Any(step => !HasText(step)) || guide.Examples is null
                 || guide.Examples.Any(example => !HasText(example.Title) || !IsHttpsUrl(example.Url) || example.StartSeconds < 0))
                 throw new InvalidDataException("Each published guide needs a unique slug, title, kind, summary, steps and valid examples.");
+            foreach (var frame in guide.Storyboard!)
+            {
+                if (frame is null || !HasText(frame.Caption) || !HasText(frame.Image)
+                    || !FrameImage().IsMatch(frame.Image) || !frame.Image.StartsWith(guide.Slug + "/", StringComparison.Ordinal))
+                    throw new InvalidDataException($"Storyboard frames of '{guide.Slug}' need a caption and an image named '{guide.Slug}/{{file}}.png|.jpg|.webp'.");
+                if (storyboardFolder is null || !File.Exists(Path.Combine(storyboardFolder, frame.Image)))
+                    throw new InvalidDataException($"Storyboard image '{frame.Image}' is missing; set Trends:StoryboardPath to the folder that holds it.");
+                storyboardImages.Add(frame.Image);
+            }
         }
     }
+
+    private readonly string? storyboardFolder;
+    private readonly HashSet<string> storyboardImages = new(StringComparer.Ordinal);
 
     internal IReadOnlyList<Video> Videos { get; }
     internal IReadOnlyList<Guide> PublishedGuides { get; }
     internal Video? FindVideo(string id) => videosById.GetValueOrDefault(id);
+
+    /// <summary>Returns a storyboard image only when a published guide lists it, so the route never serves other files.</summary>
+    internal StoryboardImage? FindStoryboardImage(string guide, string file)
+    {
+        var image = $"{guide}/{file}";
+        if (storyboardFolder is null || !storyboardImages.Contains(image)) return null;
+
+        var contentType = Path.GetExtension(file) switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg",
+        };
+        return new StoryboardImage(Path.Combine(storyboardFolder, image), contentType);
+    }
+
+    [GeneratedRegex("^[a-z0-9-]+/[a-z0-9-]+\\.(png|jpg|webp)$")]
+    private static partial Regex FrameImage();
 
     private static T? Read<T>(IConfigurationSection source, IHostEnvironment environment) where T : class
     {
@@ -92,4 +105,6 @@ internal sealed class TrendLibrary
 
     private static bool IsHttpsUrl(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0;
+
+    private sealed record Intake(Video[] Videos);
 }
