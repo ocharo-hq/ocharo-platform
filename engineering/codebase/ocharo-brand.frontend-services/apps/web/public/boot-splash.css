@@ -1,15 +1,15 @@
 /* First-paint colours of the SDK Ocharo theme, before the application bundle loads. */
 html,
 body {
-  background: #f5f6fa;
-  color: #181b25;
+  background: #f5f1ea;
+  color: #13262d;
   color-scheme: light;
   min-height: 100%;
 }
 html.dark,
 html.dark body {
-  background: #141416;
-  color: #f4f2f5;
+  background: #062a35;
+  color: #e9f6f8;
   color-scheme: dark;
 }
 body {
@@ -27,11 +27,11 @@ body {
   justify-content: center;
   gap: 1.5rem;
   padding: 0 1.5rem;
-  background: #f5f6fa;
+  background: #f5f1ea;
   text-align: center;
 }
 html.dark .boot-splash {
-  background: #141416;
+  background: #062a35;
 }
 .boot-splash-logo {
   display: block;
@@ -51,17 +51,17 @@ html.dark .boot-splash-logo-reverse {
   height: 0.25rem;
   overflow: hidden;
   border-radius: 9999px;
-  background: #eef0f6;
+  background: #ece4d6;
 }
 html.dark .boot-splash-bar {
-  background: #262629;
+  background: #113f4d;
 }
 .boot-splash-fill {
   width: 33.3333%;
   height: 100%;
   border-radius: 9999px;
-  background: #8b2459;
+  background: #0e6a86;
 }
 html.dark .boot-splash-fill {
-  background: #c24783;
+  background: #7fd6e8;
 }
