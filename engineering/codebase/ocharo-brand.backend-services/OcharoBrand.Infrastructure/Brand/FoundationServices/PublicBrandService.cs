@@ -28,7 +28,7 @@ public sealed class PublicBrandService(IBrandRepository repository, TimeProvider
     }
 
     /// <summary>The kit of the latest release with today's appearance, or of the pinned <paramref name="version"/>.</summary>
-    public async Task<Result<PublicBrand>> BuildAsync(string? locale, int? version, CancellationToken ct)
+    public async Task<Result<PublicBrand>> BuildAsync(string locale, int? version, CancellationToken ct)
     {
         BrandRelease release;
         if (version is { } pinnedVersion)
@@ -58,12 +58,11 @@ public sealed class PublicBrandService(IBrandRepository repository, TimeProvider
                 logo.ContentType, logo.Width, logo.Height, logo.Sha256, fromAppearance, fileId);
         }
 
-        var code = locale is "ru" or "en" ? locale : "uz";
         var palette = appearance?.AccentHex is { } accent
             ? release.Identity.Palette.Select(c => c.Key == "accent" ? c with { Hex = accent } : c).ToList()
             : release.Identity.Palette;
-        return Result<PublicBrand>.Ok(new PublicBrand(release.Identity.Name, release.Identity.SpellingRule, release.Version, release.PublishedAt, code,
-            release.Identity.Descriptor.For(code), release.Identity.Tagline.For(code), release.Identity.Location.For(code), release.Identity.Descriptor,
+        return Result<PublicBrand>.Ok(new PublicBrand(release.Identity.Name, release.Identity.SpellingRule, release.Version, release.PublishedAt, locale,
+            release.Identity.Descriptor.For(locale), release.Identity.Tagline.For(locale), release.Identity.Location.For(locale), release.Identity.Descriptor,
             palette, release.Identity.Typography, release.Identity.Links, logos,
             appearance is null ? null : new PublicAppearance(appearance.Id, appearance.Name, appearance.StartsAt, appearance.EndsAt, appearance.AccentHex,
                 appearance.LinkLabel, appearance.LinkUrl),

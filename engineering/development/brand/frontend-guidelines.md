@@ -84,8 +84,9 @@ the real route table; `tests/tests.md` lists the suites.
 
 ## Delivery
 
-`pnpm build` produces `apps/web/dist/` with `theme.js`, the Ocharo symbol icons (`favicon.png`, `favicon-dark.png`,
-`apple-touch-icon.png`) and the splash wordmarks under `brand/`; `index.html` carries the splash's static twin. `pnpm deploy` rebuilds and replaces the generated API `wwwroot/`
+`pnpm build` produces `apps/web/dist/` with `theme.js`, the Ocharo symbol icons (`favicon.svg`; the PNG fallbacks
+`favicon.png`, `favicon-dark.png` and `apple-touch-icon.png` exported from it) and the splash wordmarks
+`brand/ocharo-wordmark-{ink,reverse}.svg` ([brand guide](../../../product/brand/brand.md)); `index.html` carries the splash's static twin. `pnpm deploy` rebuilds and replaces the generated API `wwwroot/`
 artifact. Run `deploy` only when replacing that generated frontend is intended.
 Docker installs from the workspace lockfile and copies the same `apps/web/dist/` artifact into the .NET image.
 API calls remain same-origin in development and production.

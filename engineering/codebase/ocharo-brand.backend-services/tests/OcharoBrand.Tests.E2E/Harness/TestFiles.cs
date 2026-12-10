@@ -73,6 +73,12 @@ internal sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRef
             ? Result<FileModel>.Ok(file)
             : Result<FileModel>.Fail(AppErrorFactory.NotFound("No such file.")));
 
+    public Task<Result<FileContent>> OpenImageAsync(
+        FileId id,
+        string preset,
+        CancellationToken cancellationToken = default) =>
+        OpenReadAsync(id, cancellationToken: cancellationToken);
+
     public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) => throw new NotSupportedException();

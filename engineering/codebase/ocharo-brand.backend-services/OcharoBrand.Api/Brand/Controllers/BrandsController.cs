@@ -100,18 +100,8 @@ public sealed class BrandsController(ISender sender) : ControllerBase
     [HttpPost("appearances")]
     public async Task<IActionResult> SaveAppearance(SaveAppearanceApiRequest request, CancellationToken ct)
     {
-        var command = new AppearanceSaveCommand
-        {
-            Id = request.Id,
-            Name = request.Name,
-            StartsAt = request.StartsAt,
-            EndsAt = request.EndsAt,
-            Overrides = request.Overrides,
-            AccentHex = request.AccentHex,
-            Note = request.Note,
-            LinkLabel = request.LinkLabel,
-            LinkUrl = request.LinkUrl,
-        };
+        var command = request.ToCommand();
+
         return this.ToActionResult(await sender.SendAsync(command, ct));
     }
 

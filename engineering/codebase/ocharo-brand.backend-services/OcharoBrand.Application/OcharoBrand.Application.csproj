@@ -3,7 +3,6 @@
   <ItemGroup>
     <!-- Kit: mediator (commands, queries, AppResult), Result/AppError. -->
     <PackageReference Include="WoW2.Sdk.Beta.Be" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

@@ -20,7 +20,7 @@ public sealed record AppearanceSaveCommand : ICommand<AppResult<BrandAppearance>
     public DateTimeOffset EndsAt { get; init; }
 
     /// <summary>Gets the slot → logo version overrides during the window.</summary>
-    public IReadOnlyDictionary<string, string>? Overrides { get; init; }
+    public required IReadOnlyDictionary<string, string> Overrides { get; init; }
 
     /// <summary>Gets the accent colour during the window.</summary>
     public string? AccentHex { get; init; }

@@ -1,4 +1,4 @@
-using OcharoBrand.Api.RuntimeConfig.Settings;
+using OcharoBrand.Infrastructure.RuntimeConfig.Settings;
 
 namespace OcharoBrand.Tests.Unit;
 

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using OcharoBrand.Api.Brand;
-using OcharoBrand.Api.RuntimeConfig.Settings;
+using OcharoBrand.Infrastructure.RuntimeConfig.Settings;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Infrastructure;
@@ -20,6 +20,8 @@ using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
 using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
 using WoW.Two.Sdk.Beta.Be.Foundation.Options;
 using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
+using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
 using WoW.Two.Sdk.Beta.Be.Observability.HealthChecks;
 using WoW.Two.Sdk.Beta.Be.Storage.Core;
 using WoW.Two.Sdk.Beta.Be.Storage.FileSystem;
@@ -118,7 +120,12 @@ public static partial class HostConfiguration
         builder.Services.AddScoped<PublicBrandService>();
         builder.Services.AddScoped<BrandSeeder>();
         // The SDK registration converts a handler's thrown failure into its AppResult, outermost.
-        builder.Services.AddMediator(typeof(InfrastructureAssembly).Assembly);
+        var handlers = typeof(InfrastructureAssembly).Assembly;
+        builder.Services
+            .AddMediator(handlers)
+            .AddFluentValidatorsFromAssemblies(handlers)
+            .AddMediatorValidatingInterceptor();
+
         return builder;
     }
 

@@ -1,3 +1,5 @@
+using OcharoBrand.Application.Brand.Commands;
+
 namespace OcharoBrand.Api.Brand.Requests;
 
 /// <summary>Represents the save-appearance request body.</summary>
@@ -29,4 +31,24 @@ public sealed record SaveAppearanceApiRequest
 
     /// <summary>Gets the event badge's https destination.</summary>
     public string? LinkUrl { get; init; }
+}
+
+/// <summary>Maps an appearance body to its save command.</summary>
+internal static class SaveAppearanceApiRequestExtensions
+{
+    internal static AppearanceSaveCommand ToCommand(this SaveAppearanceApiRequest request)
+    {
+        return new AppearanceSaveCommand
+        {
+            Id = request.Id,
+            Name = request.Name,
+            StartsAt = request.StartsAt,
+            EndsAt = request.EndsAt,
+            Overrides = request.Overrides ?? new Dictionary<string, string>(),
+            AccentHex = request.AccentHex,
+            Note = request.Note,
+            LinkLabel = request.LinkLabel,
+            LinkUrl = request.LinkUrl,
+        };
+    }
 }

@@ -1,4 +1,4 @@
-namespace OcharoBrand.Api.RuntimeConfig.Settings;
+namespace OcharoBrand.Infrastructure.RuntimeConfig.Settings;
 
 /// <summary>Holds the <c>OcharoApps</c> section: the public addresses of the Ocharo apps and sites Brand links to.</summary>
 /// <remarks>Every address is optional; Brand's app menu keeps its build-time or local address for one left unset.</remarks>

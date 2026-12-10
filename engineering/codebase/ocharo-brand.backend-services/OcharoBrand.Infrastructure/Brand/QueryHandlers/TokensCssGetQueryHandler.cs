@@ -12,7 +12,7 @@ public sealed class TokensCssGetQueryHandler(PublicBrandService kit) : IQueryHan
     /// <inheritdoc />
     public async ValueTask<AppResult<string>> HandleAsync(TokensCssGetQuery request, CancellationToken ct)
     {
-        var built = await kit.BuildAsync(null, null, ct);
+        var built = await kit.BuildAsync("uz", version: null, ct);
         return built.Match(brand =>
         {
             var css = new StringBuilder($"/* {brand.Name} brand tokens · release {brand.Release} */\n:root {{\n");

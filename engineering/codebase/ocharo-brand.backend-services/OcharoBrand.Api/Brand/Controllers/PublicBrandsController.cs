@@ -33,7 +33,10 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
         [FromQuery] string? app,
         CancellationToken ct)
     {
-        var result = await sender.SendAsync(new PublicBrandGetQuery { Locale = locale }, ct);
+        var query = ToBrandQuery(locale, version: null);
+
+        var result = await sender.SendAsync(query, ct);
+
         return await result.Match(
             success => ReadAsync(app, "/api/public/brand", success.Data.Release, 60, () => Ok(success.Data), ct),
             failure => Task.FromResult<IActionResult>(this.ToProblem(failure.Error)));
@@ -46,7 +49,10 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
         [FromQuery] string? locale,
         CancellationToken ct)
     {
-        var result = await sender.SendAsync(new PublicBrandGetQuery { Locale = locale, Version = version }, ct);
+        var query = ToBrandQuery(locale, version);
+
+        var result = await sender.SendAsync(query, ct);
+
         return result.Match<IActionResult>(
             success =>
             {
@@ -54,6 +60,15 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
                 return Ok(success.Data);
             },
             failure => this.ToProblem(failure.Error));
+    }
+
+    private static PublicBrandGetQuery ToBrandQuery(string? locale, int? version)
+    {
+        return new PublicBrandGetQuery
+        {
+            Locale = locale is "ru" or "en" ? locale : "uz",
+            Version = version,
+        };
     }
 
     /// <summary>Stable logo address: always the effective file for the slot right now (5-minute cache, shorter near an appearance boundary).</summary>

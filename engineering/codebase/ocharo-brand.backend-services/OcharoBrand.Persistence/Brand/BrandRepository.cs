@@ -113,7 +113,7 @@ public sealed class BrandRepository(OcharoBrandDbContext db) : IBrandRepository
     public async Task SaveMediaAsync(MediaBlobRecord record, CancellationToken ct)
     {
         var storedAt = record.StoredAt.ToUniversalTime();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO brand.media_blobs (sha256, content_type, byte_length, file_id, blob_path, preview_path, width, height, stored_at)
             VALUES ({record.Sha256}, {record.ContentType}, {record.ByteLength}, {record.FileId}, {record.BlobPath}, {record.PreviewPath},
                 {record.Width}, {record.Height}, {storedAt})
@@ -136,7 +136,7 @@ public sealed class BrandRepository(OcharoBrandDbContext db) : IBrandRepository
     public async Task TouchConsumerAsync(ConsumerRecord record, CancellationToken ct)
     {
         var seenAt = record.LastSeenAt.ToUniversalTime();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlAsync($"""
             INSERT INTO brand.consumers (app, last_seen_at, last_release, last_path)
             VALUES ({record.App}, {seenAt}, {record.LastRelease}, {record.LastPath})
             ON CONFLICT (app) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at, last_release = EXCLUDED.last_release,

@@ -31,7 +31,7 @@ public sealed class AppearanceSaveCommandHandler(IBrandRepository repository)
             return Fail(BrandErrors.Invalid("Accent colour must be #RRGGBB."));
 
         var overrides = new Dictionary<string, string>();
-        foreach (var (slot, versionId) in request.Overrides ?? new Dictionary<string, string>())
+        foreach (var (slot, versionId) in request.Overrides)
         {
             if (string.IsNullOrWhiteSpace(versionId)) continue;
             var version = await repository.FindLogoVersionAsync(versionId, ct);

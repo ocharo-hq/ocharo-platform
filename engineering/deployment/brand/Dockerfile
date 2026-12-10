@@ -31,7 +31,7 @@ ARG VCS_REF
 RUN pnpm build
 
 # ---- Stage 2: publish the .NET API (no Node here; the SPA arrives from stage 1) ----
-FROM mcr.microsoft.com/dotnet/sdk:10.0.300 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 WORKDIR /src/ocharo-brand.backend-services
 COPY ocharo-brand.backend-services/ ./
 # the built SPA lands in wwwroot so `dotnet publish` bundles it into the output.
@@ -41,7 +41,7 @@ ARG VCS_REF
 RUN dotnet publish OcharoBrand.Api/OcharoBrand.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
 
 # ---- Stage 3: runtime ----
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 # curl serves the deployment's /health probe.
 RUN apt-get update && apt-get install --yes --no-install-recommends curl libfontconfig1 && rm -rf /var/lib/apt/lists/*
