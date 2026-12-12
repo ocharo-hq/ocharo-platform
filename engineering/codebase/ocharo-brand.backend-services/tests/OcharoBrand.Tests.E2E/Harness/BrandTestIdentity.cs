@@ -9,9 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OcharoBrand.Tests.Support;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
 namespace OcharoBrand.Tests.Harness;
 

@@ -1,4 +1,4 @@
-import { localStorageStorageBroker, type StorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { localStorageStorageBroker, type StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 import { defaultSourcingPreferences, isSourcingPreferences, type SourcingPreferences, type SourcingPreferenceScope } from '@/domain/sourcing/models/SourcingPreferences';
 import { isSourcingIdentifier } from '@/domain/sourcing/models/Sourcing';
 

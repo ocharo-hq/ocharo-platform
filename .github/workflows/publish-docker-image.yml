@@ -1,15 +1,17 @@
 # Verifies, builds and publishes Ocharo Platform like every product, through the shared delivery workflow in
-# wow-two-platform.pipelines (current → plan → ci → publish):
+# wod-platform.pipelines (current → plan → ci → publish):
 #   main          → release vX.Y.Z (X.Y from the newest version-track folder), bundle on the GitHub release
 #   other branches → candidate sha-<commit>, bundle as an Actions artifact
 #   renovate/**   → ci only; Renovate fast-forwards main once it passes (the pinned Identity image's tag bumps)
 #   workflow_dispatch → a candidate for one commit that has no build yet (Wheelhouse's Build action)
 #   pull request  → ci only
 # Images: ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue,events}, one per service in
-# engineering/deployment/deploy.yml; publish builds the changed ones, so ci builds no image. `identity` runs WoW2's
+# engineering/deployment/deploy.yml; publish builds the changed ones, so ci builds no image. `identity` runs WoD's
 # public Identity image, pinned by tag, and builds nothing.
 # Each check runs when its own paths change; a docs-only push runs nothing. Wheelhouse deploys the bundle.
 # Pipelines v0.15.0 is the first tag whose generator accepts deploy.yml's `configCheck:`.
+# Restores read GitHub Packages: every check job and image build gets the repository or organization secret
+# WOD_PACKAGES_TOKEN (read:packages), which each NuGet.config and .npmrc reads from the environment.
 name: publish-docker-image
 
 on:
@@ -35,9 +37,11 @@ concurrency:
 
 jobs:
   delivery:
-    # Pinned to a commit, not a tag, for cross-repository `from` links (pipelines e0d2bf3) until a v0.16.0 tag exists;
-    # the same pin as Studio and Marketing.
-    uses: wow-two-platform/wow-two-platform.pipelines/.github/workflows/delivery.yml@v0.16.0
+    uses: wod-platform/wod-platform.pipelines/.github/workflows/delivery.yml@v0.18.0
+    # A caller in another organization passes the secret by name; `secrets: inherit` reaches only the caller's own
+    # organization. The pipeline hands it to each image build as the BuildKit secret wod_packages_token.
+    secrets:
+      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     with:
       commit: ${{ inputs.commit }}
       # Desk compiles the Brand and Catalogue Domain projects and builds its own SPA.

@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
 using OcharoBrand.Persistence.Import;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace OcharoBrand.Api.Brand.Import;
 

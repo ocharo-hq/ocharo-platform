@@ -1,8 +1,8 @@
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Application.MediaProcessing.Commands;
-using WoW.Two.Sdk.Beta.Be.Media.BackgroundRemoval;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Media.BackgroundRemoval;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Infrastructure.MediaProcessing.CommandHandlers;
 

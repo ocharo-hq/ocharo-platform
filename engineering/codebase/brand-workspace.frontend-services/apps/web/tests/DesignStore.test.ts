@@ -1,7 +1,7 @@
 import { effectScope } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { useAccess } from '@/application/common/hooks/UseAccess';
 import { useDesignDocument } from '@/application/design/DocumentStore';
 import { createCardTemplate } from '@/domain/design/Templates';

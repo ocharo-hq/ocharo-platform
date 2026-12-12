@@ -11,8 +11,8 @@ import {
   refreshCatalogue,
 } from '../../domain/design/CatalogueDesign';
 import type { CatalogueCopy, CatalogueMediaGroup, CatalogueSettings } from '../../domain/design/EditorModels';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { CheckboxField, Field, TextAreaInput } from '@wow-two-beta/fe/presentation/forms';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, Field, TextAreaInput } from '@wod-sdk-beta/fe/presentation/forms';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 defineOptions({ name: 'CatalogueSharedSettings' });
 const props = defineProps<{ editor: CatalogueDocumentControls }>(),

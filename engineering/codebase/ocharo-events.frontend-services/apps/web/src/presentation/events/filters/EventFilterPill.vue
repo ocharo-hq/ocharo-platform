@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CircleHelp } from 'lucide-vue-next';
-import { interpolate, useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { ToggleInput } from '@wow-two-beta/fe/presentation/forms';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { interpolate, useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/EventPillHints';

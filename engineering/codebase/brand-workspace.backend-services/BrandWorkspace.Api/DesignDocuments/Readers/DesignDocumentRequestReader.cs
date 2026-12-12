@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Infrastructure.DesignDocuments.Services;
 using Microsoft.AspNetCore.Http.Features;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Api.DesignDocuments.Readers;
 

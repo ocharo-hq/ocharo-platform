@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, onMounted, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import { failureMessage } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';

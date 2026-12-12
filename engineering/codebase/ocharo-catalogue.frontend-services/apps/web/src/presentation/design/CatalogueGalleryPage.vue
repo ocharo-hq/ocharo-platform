@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, onMounted, onScopeDispose, ref } from 'vue';
 import { onBeforeRouteLeave, useRouter } from 'vue-router';
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
-import { CheckboxField, Field, SearchInput, TextAreaInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
-import { Modal, ModalContent, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, Field, SearchInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import { designApi, describeDesignFailure } from '../../application/design/UseCatalogueDocument';
 import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../../application/common/UseFeedback';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
@@ -277,9 +277,9 @@ onScopeDispose(() => {
               <div class="card-heading">
                 <h2>{{ item.title }}</h2>
                 <SkeletonStateSlot class="catalogue-value"
-                  ><Badge :variant="(item.catalogue?.isActive ?? true) ? 'success' : 'neutral'" size="sm">{{
+                  ><InertPill :variant="(item.catalogue?.isActive ?? true) ? 'success' : 'neutral'" size="sm">{{
                     (item.catalogue?.isActive ?? true) ? t('Active') : t('Inactive')
-                  }}</Badge></SkeletonStateSlot
+                  }}</InertPill></SkeletonStateSlot
                 >
               </div>
               <p v-if="item.catalogue?.slug" class="slug">/{{ item.catalogue.slug }}</p>

@@ -3,8 +3,8 @@ using OcharoCatalogue.Application.Catalogue.Settings.Models;
 using OcharoCatalogue.Application.Catalogue.Settings.Queries;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Infrastructure.Catalogue.Settings.FoundationServices;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Settings.QueryHandlers;
 

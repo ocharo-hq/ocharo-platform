@@ -1,6 +1,6 @@
-import { createApiClient, ApiFailureFactory, type ApiDecoder } from '@wow-two-beta/fe/foundation/http';
+import { createApiClient, ApiFailureFactory, type ApiDecoder } from '@wod-sdk-beta/fe/foundation/http';
 import type { SessionTransport } from './WorkspaceApi';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type {CommerceDraft,CommerceRelease,CommerceSnapshot,CreativeInput,CreativeImport,Provenance} from '@/domain/common/models/Commerce';
 import { eachWithNulls, memberWithNulls, withNulls } from '@/integration/common/WireNulls';
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);

@@ -9,12 +9,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OcharoCatalogue.Api.Configurations;
 using OcharoCatalogue.Persistence;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Services;
@@ -23,11 +23,11 @@ using OcharoCatalogue.Application.Catalogue.Media.Enums;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace OcharoCatalogue.Tests.Integration;
 
-/// <summary>Catalogue's stores on WoW2 Files (<c>Files:BaseUrl</c> set): product images land in Files, the release check asks
+/// <summary>Catalogue's stores on WoD Files (<c>Files:BaseUrl</c> set): product images land in Files, the release check asks
 /// Files, and an image or release artifact stored before Files reads its local bytes until the migration fills its id.
 /// Files itself is <see cref="TestFiles"/>, an in-memory broker set.</summary>
 public sealed class FilesMediaStoreTests : IAsyncDisposable

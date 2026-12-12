@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using OcharoBrand.Api.Access.Extensions;
 using OcharoBrand.Application.Brand.Errors;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
 namespace OcharoBrand.Api.Access;
 

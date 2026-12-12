@@ -1,6 +1,6 @@
 using OcharoCatalogue.Api.Catalogue.Core.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
 namespace OcharoCatalogue.Api.Catalogue.Core.Errors;
 

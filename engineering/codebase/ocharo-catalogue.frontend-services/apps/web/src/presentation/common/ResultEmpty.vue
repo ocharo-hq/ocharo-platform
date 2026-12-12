@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EmptyState } from '@wow-two-beta/fe/presentation/display';
+import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 defineProps<{ label: string }>();
 </script>
 <template>

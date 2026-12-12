@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { AuthStatus } from '@wow-two-beta/fe/auth';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { queryPlugin } from '@wow-two-beta/fe/query';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+import { AuthStatus } from '@wod-sdk-beta/fe/auth';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { queryPlugin } from '@wod-sdk-beta/fe/query';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 
 import { useUiLocale } from '../src/application/shared/UseUiLocale';
 import AppRoot from '../src/bootstrap/AppRoot.vue';

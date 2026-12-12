@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { colorModeScript } from '@wow-two-beta/fe/foundation/primitives';
+import { colorModeScript } from '@wod-sdk-beta/fe/foundation/primitives';
 import { BootStageCount, SplashLogo } from '../src/bootstrap/BootSplash';
 import { ThemeStorageKey } from '../src/bootstrap/theme';
 

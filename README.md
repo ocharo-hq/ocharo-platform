@@ -43,7 +43,7 @@ The current build provides:
 - Editable catalogue/card templates and business overview layouts backed by workspace records.
 
 The foundation uses a .NET 11 API serving Vue 3, PostgreSQL persistence and an independent worker.
-Published WoW2 SDK packages provide shared capabilities. Preserved Brand/Catalogue companion apps
+Published WoD SDK packages provide shared capabilities. Preserved Brand/Catalogue companion apps
 remain separate source inputs; they do not replace the authenticated canonical Commerce module.
 
 Read the [local product review guide](../../docs/review-guide.md) for all running review entrypoints,
@@ -65,7 +65,7 @@ in an existing checkout, run `git lfs pull` to obtain the assets.
 Provisioned operator access is documented in [operator access](engineering/deployment/operator-access.md).
 Git operations follow persistent repository flags and the active native hook. The
 [workspace delivery record](../../docs/platform-build.md#repository-evidence) records the enabled flags
-and this chat's cross-workspace hook boundary; use the appropriate WoW2-rooted context for reviewed
+and this chat's cross-workspace hook boundary; use the appropriate WoD-rooted context for reviewed
 commits. Setup documents do not grant Git permission or change remote configuration.
 
 ## Start here

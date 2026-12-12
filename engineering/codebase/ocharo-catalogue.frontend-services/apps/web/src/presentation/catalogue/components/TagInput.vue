@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Field, TagsInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Field, TagsInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { orderProductSizes } from '../../../domain/catalogue/ProductSizes';
 import { useUiLocale } from '../../../application/shared/UseUiLocale';
 

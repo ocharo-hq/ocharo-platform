@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { Check, Upload } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
-import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
+import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
@@ -115,9 +115,9 @@ function size(bytes: number) {
             <p class="text-muted-foreground">{{ v.width }}×{{ v.height }} · {{ size(v.byteLength) }}</p>
             <p v-if="v.note" class="mt-1 line-clamp-2 text-muted-foreground">{{ v.note }}</p>
             <div class="mt-2 flex flex-wrap items-center gap-1">
-              <Badge :variant="v.status === 'approved' ? 'success' : 'neutral'" size="sm">
+              <InertPill :variant="v.status === 'approved' ? 'success' : 'neutral'" size="sm">
                 {{ v.status === 'approved' ? 'approved' : 'draft' }}
-              </Badge>
+              </InertPill>
               <Button
                 v-if="brand.draft.value?.draft.currentLogos[slot] !== v.id"
                 tone="primary"
@@ -127,10 +127,10 @@ function size(bytes: number) {
               >
                 Make current
               </Button>
-              <Badge v-else variant="brand" size="sm">
+              <InertPill v-else variant="brand" size="sm" class="ps-[5.5px]">
                 <template #leading><Icon :icon="Check" :size="11" /></template>
                 current
-              </Badge>
+              </InertPill>
               <Button
                 tone="neutral"
                 size="xs"

@@ -3,7 +3,7 @@ import {
   EventsFacetPlacement,
   type EventsFacet,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 /**
  * How the filter card reads and writes the kit's selection (`EventsFilterSelection`: the chosen values by facet key, a

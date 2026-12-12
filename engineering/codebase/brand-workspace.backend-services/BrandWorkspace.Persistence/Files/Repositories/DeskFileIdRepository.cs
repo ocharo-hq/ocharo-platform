@@ -2,12 +2,12 @@ using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Files.Repositories;
 using Dapper;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 
 namespace BrandWorkspace.Persistence.Files.Repositories;
 
 /// <summary>
-/// Accesses Desk's rows stored before WoW2 Files and the files the migration moved for them (migration 012): the
+/// Accesses Desk's rows stored before WoD Files and the files the migration moved for them (migration 012): the
 /// immutable preparation rows get an insert-only <c>media_files</c> or <c>export_files</c> record, commerce and
 /// sourcing rows their own <c>file_id</c>.
 /// </summary>
@@ -83,7 +83,7 @@ public sealed class DeskFileIdRepository(IDbConnectionFactory connectionFactory)
             new CommandDefinition(sql, new { owner = key[0], record = key[1], fileId }, cancellationToken: token));
     }
 
-    /// <summary>One row still waiting for its WoW2 Files id.</summary>
+    /// <summary>One row still waiting for its WoD Files id.</summary>
     private sealed class WaitingRow
     {
         public string RecordType { get; init; } = string.Empty;

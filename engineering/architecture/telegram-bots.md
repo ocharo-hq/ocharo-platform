@@ -2,12 +2,12 @@
 
 *Last updated: 2026-11-17*
 
-Ocharo runs 3 Telegram bots, one per WoW2 Identity instance. Identity's Telegram module drives each bot: it links accounts, delivers access codes and sends platform messages. Ocharo apps never talk to a bot directly.
+Ocharo runs 3 Telegram bots, one per WoD Identity instance. Identity's Telegram module drives each bot: it links accounts, delivers access codes and sends platform messages. Ocharo apps never talk to a bot directly.
 
 ## App notices
 
 - Since Identity 0.5.22 a service sends one person a message through the environment's bot by Identity's app notices (`POST /api/identity/v1/notices`), as itself: a client-credentials token for `Identity:Notices:Audience` with the scope `identity.notices.send`.
-- `deploy.yml` declares the audience as Identity resource 5 (`identity`) and grants the scope to client 8 (`events`), so WoW2 Events sends Ocharo's scheduled event digests, which the Events app's admins set under "Telegram delivery".
+- `deploy.yml` declares the audience as Identity resource 5 (`identity`) and grants the scope to client 8 (`events`), so WoD Events sends Ocharo's scheduled event digests, which the Events app's admins set under "Telegram delivery".
 - A person without a Telegram link reads `not_linked` in the digest's run history; nothing reaches groups or channels.
 - Each notice carries a mute button for its app; `/stop` mutes every app's notices for the person, and a bare `/start` lifts the mutes. Access codes and security notices still reach a muted account.
 

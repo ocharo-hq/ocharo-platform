@@ -3,9 +3,9 @@ import { notifyError } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { onScopeDispose, watch } from 'vue';
 
-import { useAppForm } from '@wow-two-beta/fe/forms-engine/house';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Field, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Field, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -54,13 +54,12 @@ onScopeDispose(() => {
       @submit.prevent="form.handleSubmit($event)"
     >
       <h2 class="text-xl font-semibold">{{ t("Create a brand") }}</h2>
-      <form.Field v-slot="f" name="name" is-required
-        ><Field :label="t('Brand name')"><TextInput v-model="f.value" is-required :maxlength="120" @blur="f.onBlur" /></Field
-      ></form.Field>
-      <form.Field v-slot="f" name="timeZone" is-required
-        ><Field :label="t('Time zone')" :helper="t('For example Asia/Tashkent or UTC.')"
-          ><TextInput v-model="f.value" is-required :maxlength="100" @blur="f.onBlur" /></Field
-      ></form.Field>
+      <Field :label="t('Brand name')" is-required :field="form.field('name')" v-slot="{ field: f }">
+        <TextInput v-model="f.value" is-required :maxlength="120" @blur="f.onBlur" />
+      </Field>
+      <Field :label="t('Time zone')" :helper="t('For example Asia/Tashkent or UTC.')" is-required :field="form.field('timeZone')" v-slot="{ field: f }">
+        <TextInput v-model="f.value" is-required :maxlength="100" @blur="f.onBlur" />
+      </Field>
       <Button type="submit" :is-loading="form.state.isSubmitting" :is-disabled="access.busy.value">{{ t("Create brand") }}</Button>
     </form>
   </div>

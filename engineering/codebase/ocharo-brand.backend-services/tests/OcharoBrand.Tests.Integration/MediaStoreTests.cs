@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using OcharoBrand.Application.Brand.Services;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Tests.Integration;
 

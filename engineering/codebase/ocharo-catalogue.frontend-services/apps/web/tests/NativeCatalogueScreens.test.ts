@@ -5,8 +5,8 @@ import CatalogueGalleryPage from '../src/presentation/design/CatalogueGalleryPag
 import CatalogueWebDesignerPage from '../src/presentation/design/CatalogueWebDesignerPage.vue';
 import CatalogueWebPreview from '../src/presentation/design/CatalogueWebPreview.vue';
 import { designApi } from '../src/integration/design/DesignApi';
-import { ApiFailureFactory, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import type { DesignDocument } from '../src/domain/design/EditorModels';
 import { useUiLocale } from '../src/application/shared/UseUiLocale';
 import { confirmation, feedbackBus, resolveConfirmation } from '../src/application/common/UseFeedback';

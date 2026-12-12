@@ -4,8 +4,8 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Signals;
-using WoW.Two.Sdk.Beta.Be.Identity.Jwt;
+using WoD.Sdk.Beta.Be.Identity.Core.Signals;
+using WoD.Sdk.Beta.Be.Identity.Jwt;
 
 namespace BrandWorkspace.Tests.E2E;
 

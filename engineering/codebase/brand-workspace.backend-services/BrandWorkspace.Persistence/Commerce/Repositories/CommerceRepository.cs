@@ -9,9 +9,9 @@ using BrandWorkspace.Domain.Commerce.Models;
 using BrandWorkspace.Persistence.Commerce.Serializers;
 using Dapper;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Persistence.Commerce.Repositories;
 
@@ -478,7 +478,7 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         {
             if (blob.FileId is { } fileId)
             {
-                // WoW2 Files holds the bytes, checked before upload; a row stored before Files takes the file in place.
+                // WoD Files holds the bytes, checked before upload; a row stored before Files takes the file in place.
                 if (!rules.IsHash(blob.Sha256))
                     return Invalid<CommerceDraft>("Imported media bytes do not match their hash.");
                 var file = new
@@ -714,7 +714,7 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         }
     }
 
-    /// <summary>One brand media row: its bytes, or the WoW2 Files file holding them.</summary>
+    /// <summary>One brand media row: its bytes, or the WoD Files file holding them.</summary>
     private sealed class BlobRow
     {
         public string ContentType { get; init; } = string.Empty;

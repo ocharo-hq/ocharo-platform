@@ -1,7 +1,7 @@
 import { validateSnapshot, type DesignDocument, type DesignSummary } from '@/domain/common/models/EditorModels';
 import type { DesignRevision } from '@/domain/common/models/DesignRevisions';
-import { ApiFailureFactory, type ApiDecoder } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory, type ApiDecoder } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { withNulls } from '@/integration/common/WireNulls';
 
 import {

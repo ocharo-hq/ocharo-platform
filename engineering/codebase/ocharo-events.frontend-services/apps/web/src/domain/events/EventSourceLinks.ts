@@ -1,5 +1,5 @@
-import type { EventModel } from '@wow-two-beta/fe-events/contracts';
-import { safeHttpUrl } from '@wow-two-beta/fe-events/kit';
+import type { EventModel } from '@wod-sdk-beta/fe-events/contracts';
+import { safeHttpUrl } from '@wod-sdk-beta/fe-events/kit';
 
 export type EventSourceType = 'website' | 'instagram' | 'telegram' | 'facebook';
 

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
-import type { TrackedEventModel, TrackingModel } from '@wow-two-beta/fe-events/contracts';
+import type { TrackedEventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   buildFacets,
   buildSummary,

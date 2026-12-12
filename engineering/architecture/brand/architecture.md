@@ -7,7 +7,7 @@ flowchart LR
   WS[Maftuna workspace<br/>portfolio/brand/logo] -->|read-only seed, SHA-256| API
   UI[Vue operator app<br/>/] --> API[OcharoBrand.Api]
   API --> DB[(PostgreSQL ocharo_env, schema brand<br/>draft + revisions, logo versions,<br/>releases, appearances, media, consumers,<br/>key ring; sessions in brand_cache)]
-  API --> Files[(WoW2 Files<br/>originals + previews)]
+  API --> Files[(WoD Files<br/>originals + previews)]
   API -.->|files stored before Files| Blobs[(Local blob folder<br/>brand-data volume)]
   API -->|/api/public/brand| CAT[Ocharo Catalogue<br/>print sheets]
   API -->|/api/public/brand| BLOG[Ocharo Blog<br/>header, footer, export]
@@ -89,5 +89,5 @@ The SPA wears the Ocharo suite frame, as Desk and Catalogue do
 
 ## SDK usage and extraction candidates
 
-- Uses the published kit `WoW2.Sdk.Beta.Be 10.0.106-beta` (host and API defaults, mediator with `AppResult`, problem details and error mapping, controller JSON, blob storage, validated settings) and `@wow-two-beta/fe 0.0.41` (HTTP client, BFF session strategy and auth provider, session-bound query client, config, router and guard, error boundary, splash, icons, colour mode, Ocharo theme and glass, app shell, app switcher, account menu, sidebar and bottom nav, buttons, cards, badges and form fields).
+- Uses the published kit `WoD.Sdk.Beta.Be 11.0.23-beta` (host and API defaults, mediator with `AppResult`, problem details and error mapping, controller JSON, blob storage, validated settings) and `@wod-sdk-beta/fe 0.0.97` (HTTP client, BFF session strategy and auth provider, session-bound query client, config, router and guard, error boundary, splash, icons, colour mode, Ocharo theme and glass, app shell, app switcher, account menu, sidebar and bottom nav, buttons, cards, badges and form fields).
 - Candidates for SDK extraction (shared with Catalogue/Blog): revisioned document store, content-addressed media store with previews, local-pilot boundary middleware, a generic "published kit" client with cache + fallback.

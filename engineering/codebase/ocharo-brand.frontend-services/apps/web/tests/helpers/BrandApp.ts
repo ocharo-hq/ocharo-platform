@@ -1,9 +1,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { vi } from 'vitest';
 import { h, type Component, type Plugin } from 'vue';
-import { AuthProvider } from '@wow-two-beta/fe/auth';
-import { queryPlugin } from '@wow-two-beta/fe/query';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+import { AuthProvider } from '@wod-sdk-beta/fe/auth';
+import { queryPlugin } from '@wod-sdk-beta/fe/query';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 
 import { useBrand } from '../../src/application/brand';
 import { loadOcharoApps, ocharoAppsPlugin } from '../../src/application/shared/UseOcharoApps';

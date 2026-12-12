@@ -5,9 +5,9 @@ using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Domain.Sourcing.Models;
 using Dapper;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Persistence.Sourcing.Repositories;
 
@@ -545,7 +545,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
         if (await SupplierOutsideAsync(connection, transaction, organizationId, media.SupplierId, token) is { } outside)
             return Result<SourcingMediaUpload>.Fail(outside);
-        // With WoW2 Files the row keeps only the file id: the thumbnail is the original's 480 px variant
+        // With WoD Files the row keeps only the file id: the thumbnail is the original's 480 px variant
         // (files-adoption #10).
         if (fileId is null)
         {

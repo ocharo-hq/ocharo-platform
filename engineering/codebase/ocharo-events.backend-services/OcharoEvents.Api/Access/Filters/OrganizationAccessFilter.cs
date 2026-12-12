@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using OcharoEvents.Application.Access.Models;
 using OcharoEvents.Application.Events.Errors;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Access.Filters;
 

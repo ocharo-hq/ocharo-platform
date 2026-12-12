@@ -1,15 +1,15 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
-using WoW.Two.Sdk.Beta.Be.Foundation.Options;
-using WoW.Two.Sdk.Beta.Be.Web.ProblemDetails;
+using WoD.Sdk.Beta.Be.Foundation.Configuration;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Web.ProblemDetails;
 using BrandWorkspace.Api.Access;
 using BrandWorkspace.Api.MediaProcessing.Constants;
 using BrandWorkspace.Application.Commerce.Services;
 using BrandWorkspace.Infrastructure;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Mediator.Logging;
-using WoW.Two.Sdk.Beta.Be.Web.Json;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Validation;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Mediator.Logging;
+using WoD.Sdk.Beta.Be.Web.Json;
 using BrandWorkspace.Api.Foundation;
 using BrandWorkspace.Infrastructure.Preparation.Services;
 using BrandWorkspace.Application.Preparation.Repositories;
@@ -27,37 +27,37 @@ using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
 using BrandWorkspace.Persistence.Sourcing.Repositories;
 using BrandWorkspace.Infrastructure.RuntimeConfig.Settings;
-using WoW.Two.Sdk.Beta.Be.Media.Images;
-using WoW.Two.Sdk.Beta.Be.Media.BackgroundRemoval;
+using WoD.Sdk.Beta.Be.Media.Images;
+using WoD.Sdk.Beta.Be.Media.BackgroundRemoval;
 using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Access.Repositories;
 using BrandWorkspace.Persistence.Access.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using WoW.Two.Sdk.Beta.Be.Identity.Authorization;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Identity.Jwt;
-using WoW.Two.Sdk.Beta.Be.Identity.Signals;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Identity.Authorization;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Identity.Jwt;
+using WoD.Sdk.Beta.Be.Identity.Signals;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
 using System.Data.Common;
 using BrandWorkspace.Application.Foundation.Repositories;
 using BrandWorkspace.Domain.Foundation.Models;
 using BrandWorkspace.Persistence.Foundation.Repositories;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Data.Dapper;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Files.Client;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Dapper;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.Client;
 using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Files.Services;
 using BrandWorkspace.Application.Files.Repositories;
 using BrandWorkspace.Infrastructure.Files.Services;
 using BrandWorkspace.Persistence.Files.Repositories;
-using WoW.Two.Sdk.Beta.Be.Meta;
-using WoW.Two.Sdk.Beta.Be.Web.DataProtection;
+using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Web.DataProtection;
 
 namespace BrandWorkspace.Api.Configurations;
 
@@ -250,12 +250,12 @@ public static partial class HostConfiguration
     }
 
     /// <summary>
-    /// Holds the root URL of the WoW2 Files instance Desk stores its media in; unset, every byte stays in PostgreSQL.
+    /// Holds the root URL of the WoD Files instance Desk stores its media in; unset, every byte stays in PostgreSQL.
     /// </summary>
     private const string FilesBaseUrlKey = "Files:BaseUrl";
 
     /// <summary>
-    /// Registers Desk's file store: WoW2 Files over HTTP when <see cref="FilesBaseUrlKey"/> is set, by tokens of Desk's
+    /// Registers Desk's file store: WoD Files over HTTP when <see cref="FilesBaseUrlKey"/> is set, by tokens of Desk's
     /// own Identity client <c>desk</c> (a person's exchanged within their BFF session, Desk's own client credentials
     /// for the import CLI, the boot backfill and anonymous routes), else none. Both read at resolve time, so a test
     /// host's settings decide (research/files-adoption.md #13, #15).
@@ -290,7 +290,7 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Tells whether this run stores media in WoW2 Files.</summary>
+    /// <summary>Tells whether this run stores media in WoD Files.</summary>
     private static bool UsesFiles(IServiceProvider provider) =>
         provider.GetRequiredService<IConfiguration>()[FilesBaseUrlKey] is { Length: > 0 };
 
@@ -312,7 +312,7 @@ public static partial class HostConfiguration
                                               or InvalidOperationException
                                               or AppException)
         {
-            app.Logger.LogWarning(exception, "Desk's file ids stay unfilled: WoW2 Files could not be reached at boot.");
+            app.Logger.LogWarning(exception, "Desk's file ids stay unfilled: WoD Files could not be reached at boot.");
         }
     }
 

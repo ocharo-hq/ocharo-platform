@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import { AuthProvider, AuthStatus } from '@wow-two-beta/fe/auth';
-import { provideLocale } from '@wow-two-beta/fe/foundation/i18n';
-import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
-import { FeedbackToastHost, SplashScreen } from '@wow-two-beta/fe/presentation/feedback';
-import { RouteAnnouncer } from '@wow-two-beta/fe/router';
+import { AuthProvider, AuthStatus } from '@wod-sdk-beta/fe/auth';
+import { provideLocale } from '@wod-sdk-beta/fe/foundation/i18n';
+import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
+import { FeedbackToastHost, SplashScreen } from '@wod-sdk-beta/fe/presentation/feedback';
+import { RouteAnnouncer } from '@wod-sdk-beta/fe/router';
 
 import { feedbackBus } from '../application/common/UseFeedback';
 import { useUiLocale } from '../application/shared/UseUiLocale';

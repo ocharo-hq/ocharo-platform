@@ -2,9 +2,9 @@
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { Temporal } from 'temporal-polyfill';
-import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
-import { DateRangePicker, type DateRange } from '@wow-two-beta/fe/presentation/forms';
+import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
+import { DateRangePicker, type DateRange } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   createEventsCalendar,
   downloadEventCalendar,
@@ -14,7 +14,7 @@ import {
   FailureNotice,
   type EventsFacet,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { notifyError } from '@/application/common/UseFeedback';
 import { createEventsPageClient } from '@/application/events/UseEvents';

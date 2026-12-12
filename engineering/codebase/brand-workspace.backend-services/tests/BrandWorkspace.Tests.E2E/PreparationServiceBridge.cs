@@ -3,13 +3,13 @@ using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.Preparation.Enums;
 using BrandWorkspace.Domain.Preparation.Models;
 using BrandWorkspace.Infrastructure.Preparation.Services;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Tests.E2E;
 
 /// <summary>
 /// Calls <see cref="PreparationService"/> the way the preparation tests assert on it: a value, or a failed result
-/// thrown as its <see cref="WoW.Two.Sdk.Beta.Be.Foundation.Errors.AppException"/>.
+/// thrown as its <see cref="WoD.Sdk.Beta.Be.Foundation.Errors.AppException"/>.
 /// </summary>
 public sealed class PreparationServiceBridge(PreparationService service)
 {

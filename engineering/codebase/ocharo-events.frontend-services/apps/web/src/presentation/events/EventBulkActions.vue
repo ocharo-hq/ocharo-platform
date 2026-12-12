@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { EyeOff, Star, X } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import {
   Modal,
   ModalBody,
@@ -10,7 +10,7 @@ import {
   ModalHeader,
   ModalTitle,
   ModalTrigger,
-} from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/overlays';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import EventShareIcon from './EventShareIcon.vue';

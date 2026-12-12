@@ -1,6 +1,6 @@
 using BrandWorkspace.Application.Foundation.Errors;
 using Microsoft.AspNetCore.Http.Features;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Api.MediaProcessing.Readers;
 

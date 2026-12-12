@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 
-import { provideLocale } from '@wow-two-beta/fe/foundation/i18n';
+import { provideLocale } from '@wod-sdk-beta/fe/foundation/i18n';
 
 import { sdkMessages } from '@/domain/common/SdkUiMessages';
 import { translateUi, type UiLocale } from '@/domain/common/UiMessages';

@@ -2,16 +2,16 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { RotateCw, UserCog } from 'lucide-vue-next';
-import { useRunningVersion } from '@wow-two-beta/fe/foundation/net';
-import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wow-two-beta/fe/presentation/layout';
+import { useRunningVersion } from '@wod-sdk-beta/fe/foundation/net';
+import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wod-sdk-beta/fe/presentation/layout';
 import {
   AppSwitcherKind,
   MenuItem,
   type AccountMenuOrganization,
   type AccountMenuVersion,
   type AppSwitcherItem,
-} from '@wow-two-beta/fe/presentation/nav';
-import { AppErrorBoundary } from '@wow-two-beta/fe/router';
+} from '@wod-sdk-beta/fe/presentation/nav';
+import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import { useBuildIdentity } from '@/application/common/hooks/UseBuildIdentity';

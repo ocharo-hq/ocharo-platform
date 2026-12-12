@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
-import { useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
-import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
+import { useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
+import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
 
 const props = defineProps<{ labels: readonly string[]; placeholder: string }>();
 defineSlots<{

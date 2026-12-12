@@ -2,9 +2,9 @@ using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Preparation.Queries;
 using BrandWorkspace.Infrastructure.Foundation.Extensions;
 using BrandWorkspace.Infrastructure.Preparation.Services;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Infrastructure.Preparation.QueryHandlers;
 

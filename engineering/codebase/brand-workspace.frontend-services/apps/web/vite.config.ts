@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
-import { colorModeScript } from '@wow-two-beta/fe/foundation/primitives';
+import { colorModeScript } from '@wod-sdk-beta/fe/foundation/primitives';
 
 import { ThemeStorageKey } from './src/bootstrap/theme';
 import mkcert from 'vite-plugin-mkcert';

@@ -1,6 +1,6 @@
 using BrandWorkspace.Api.Foundation.Verbs;
 using BrandWorkspace.Application.Sourcing.Commands;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace BrandWorkspace.Api.Sourcing.Verbs;
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Modal, ModalContent, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { requestConfirmation } from '@/application/common/hooks/UseFeedback';
 import { defaultSourcingPreferences, sourcingSections, sourcingSectionLabels, type SourcingPreferences } from '@/domain/sourcing/models/SourcingPreferences';

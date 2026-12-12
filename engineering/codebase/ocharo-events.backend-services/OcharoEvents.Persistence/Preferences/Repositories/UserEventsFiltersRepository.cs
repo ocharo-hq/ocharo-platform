@@ -4,7 +4,7 @@ using NpgsqlTypes;
 using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Domain.Preferences.Models;
 using OcharoEvents.Application.Preferences.Repositories;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace OcharoEvents.Persistence.Preferences.Repositories;
 

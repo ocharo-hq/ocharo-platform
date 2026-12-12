@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { ArrowUpRight } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import type { TrendVideo, VideoReview } from '../../domain/trends/Trends';
 
 const props = defineProps<{

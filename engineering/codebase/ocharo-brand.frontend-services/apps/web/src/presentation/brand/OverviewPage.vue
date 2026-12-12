@@ -2,10 +2,10 @@
 import { ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Send } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
-import { TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
+import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
@@ -64,7 +64,7 @@ async function publish() {
       </div>
       <ul v-if="brand.pending.value.length" class="mt-4 flex flex-wrap gap-2">
         <li v-for="change in brand.pending.value" :key="change">
-          <Badge variant="warning" size="sm">{{ change }}</Badge>
+          <InertPill variant="warning" size="sm">{{ change }}</InertPill>
         </li>
       </ul>
       <p v-else class="mt-4 text-sm text-success">Everything is published — the apps see the latest brand.</p>
@@ -94,9 +94,9 @@ async function publish() {
         <div v-for="slot in slots.filter((s) => brand.kit.value!.logos[s])" :key="slot">
           <p class="mb-2 text-sm font-semibold">
             {{ slotLabels[slot]!.label }}
-            <Badge v-if="brand.kit.value.logos[slot]!.fromAppearance" variant="brand" size="sm" class="ml-1">
+            <InertPill v-if="brand.kit.value.logos[slot]!.fromAppearance" variant="brand" size="sm" class="ml-1">
               event
-            </Badge>
+            </InertPill>
           </p>
           <LogoSwatch :src="`${brand.urls.logo(slot)}?preview=true`" :alt="slotLabels[slot]!.label" />
         </div>
@@ -122,9 +122,9 @@ async function publish() {
         <li v-for="c in brand.consumers.value" :key="c.app" class="rounded-xl border border-border p-3 text-sm">
           <p class="font-semibold">{{ c.app }}</p>
           <p class="text-xs text-muted-foreground">{{ when(c.lastSeenAt) }} · release {{ c.lastRelease }}</p>
-          <Badge :variant="c.current ? 'success' : 'warning'" size="sm" class="mt-1">
+          <InertPill :variant="c.current ? 'success' : 'warning'" size="sm" class="mt-1">
             {{ c.current ? 'latest' : 'older release' }}
-          </Badge>
+          </InertPill>
         </li>
       </ul>
     </Card>

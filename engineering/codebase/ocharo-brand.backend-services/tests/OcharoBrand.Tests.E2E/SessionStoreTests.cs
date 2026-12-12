@@ -4,7 +4,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OcharoBrand.Persistence;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
 
 namespace OcharoBrand.Tests.E2E;
 

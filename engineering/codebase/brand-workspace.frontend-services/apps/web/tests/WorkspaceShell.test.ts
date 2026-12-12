@@ -3,9 +3,9 @@ import { RouterView } from 'vue-router';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
-import { DefaultRetryPolicy } from '@wow-two-beta/fe/foundation/resilience';
-import { createQueryClient, queryPlugin } from '@wow-two-beta/fe/query';
+import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
+import { DefaultRetryPolicy } from '@wod-sdk-beta/fe/foundation/resilience';
+import { createQueryClient, queryPlugin } from '@wod-sdk-beta/fe/query';
 
 import { loadOcharoApps, ocharoAppsPlugin } from '@/application/common/hooks/UseOcharoApps';
 import { provideUiLocale, useUiLocale } from '@/application/common/hooks/UseUiLocale';

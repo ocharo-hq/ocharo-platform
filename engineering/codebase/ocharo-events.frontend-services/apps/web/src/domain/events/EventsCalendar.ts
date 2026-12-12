@@ -1,5 +1,5 @@
 import { Temporal } from 'temporal-polyfill';
-import type { EventModel, TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
+import type { EventModel, TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   eventHarvestedAt,
   eventTitle,
@@ -7,7 +7,7 @@ import {
   regionOfCountry,
   type EventWhenParts,
   type EventsLocale,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { ocharoClosedStages, ocharoRegions, type EventStatus } from '@/domain/events/Events';
 

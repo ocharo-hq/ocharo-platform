@@ -3,7 +3,7 @@ using System.Text.Json;
 using OcharoEvents.Application.Events.Errors;
 using OcharoEvents.Application.Preferences.Constants;
 using OcharoEvents.Domain.Preferences.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Preferences.Parsers;
 

@@ -1,23 +1,23 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, ref } from 'vue';
 import { Columns2, Images, LayoutGrid } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import {
   CheckboxField,
   Field,
   SearchInput,
-  SegmentedPicker,
+  ToggleGroup,
   TextInput,
   ToggleInput,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueDocument } from '../../application/design/UseCatalogueDocument';
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
@@ -296,7 +296,8 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
               </div>
               <div v-if="page" class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <span class="text-sm font-medium">{{ page.title }}</span>
-                <SegmentedPicker
+                <ToggleGroup
+                  variant="segmented"
                   :model-value="page.layout"
                   :aria-label="t('Page template')"
                   @update:model-value="setLayout"
@@ -313,7 +314,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                     <Icon :icon="layout.icon" :size="16" />
                     <span class="max-sm:sr-only">{{ layout.label }}</span>
                   </ToggleInput>
-                </SegmentedPicker>
+                </ToggleGroup>
               </div>
               <ResultEmpty v-if="!pages.length" :label="t('No pages yet. Add a page to start designing.')" />
               <CataloguePreviewViewport v-else :width="Number(viewport)">

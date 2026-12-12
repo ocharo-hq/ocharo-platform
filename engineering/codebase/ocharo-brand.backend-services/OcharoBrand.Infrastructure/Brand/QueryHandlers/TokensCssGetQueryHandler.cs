@@ -1,8 +1,8 @@
 using System.Text;
 using OcharoBrand.Application.Brand.Queries;
 using OcharoBrand.Infrastructure.Brand.FoundationServices;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand.QueryHandlers;
 

@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue';
 
-import { ApiFailureFactory, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import { useAppQuery } from '@wow-two-beta/fe/query';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { useAppQuery } from '@wod-sdk-beta/fe/query';
 
 import type { SystemStatus } from '@/domain/system/SystemStatus';
 import { systemApi } from '@/integration/system/SystemApi';

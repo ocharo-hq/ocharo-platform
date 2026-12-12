@@ -5,7 +5,7 @@ using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Mappers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Tests.Harness;
 

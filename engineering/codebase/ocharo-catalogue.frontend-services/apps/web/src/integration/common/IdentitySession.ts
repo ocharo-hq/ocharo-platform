@@ -6,8 +6,8 @@ import {
   type AuthStrategyHost,
   type BffStrategy,
   type BffUser,
-} from '@wow-two-beta/fe/auth';
-import { createApiClient, wowTwoEnvelope, type ApiClient } from '@wow-two-beta/fe/foundation/http';
+} from '@wod-sdk-beta/fe/auth';
+import { createApiClient, wodEnvelope, type ApiClient } from '@wod-sdk-beta/fe/foundation/http';
 
 /** The permissions Ocharo's Identity grants Catalogue's client, as the session route lists them. */
 export const CataloguePermission = { Edit: 'catalogue:edit', Approve: 'catalogue:approve' } as const;
@@ -97,7 +97,7 @@ const refusalAwareFetch: typeof fetch = async (input, init) => {
  * each unsafe request, and the session's request scope, so a sign-out or an expiry cancels what the old session started.
  */
 export const catalogueHttp: ApiClient = createApiClient({
-  envelope: wowTwoEnvelope,
+  envelope: wodEnvelope,
   retry: false,
   scope: identityBridge.scope,
   onUnauthorized: identityBridge.onUnauthorized,

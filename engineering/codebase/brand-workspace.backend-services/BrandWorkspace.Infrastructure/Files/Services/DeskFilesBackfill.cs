@@ -6,13 +6,13 @@ using BrandWorkspace.Application.Files.Services;
 using BrandWorkspace.Application.Files.Repositories;
 using BrandWorkspace.Application.Preparation.Models;
 using Microsoft.Extensions.Logging;
-using WoW.Two.Sdk.Beta.Be.Files;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Infrastructure.Files.Services;
 
@@ -45,7 +45,7 @@ public sealed class DeskFilesBackfill(
             if (page is Result<FilePage>.Failure failure)
             {
                 logger.LogWarning(
-                    "Desk's file ids stay unfilled: WoW2 Files answered {Type}: {Message}",
+                    "Desk's file ids stay unfilled: WoD Files answered {Type}: {Message}",
                     failure.Error.Type,
                     failure.Error.Message);
                 return;
@@ -74,7 +74,7 @@ public sealed class DeskFilesBackfill(
         while (cursor is not null && waiting.Count > 0);
 
         logger.LogInformation(
-            "Desk filled {Filled} file ids from WoW2 Files; {Waiting} rows still read their PostgreSQL bytes.",
+            "Desk filled {Filled} file ids from WoD Files; {Waiting} rows still read their PostgreSQL bytes.",
             filled,
             waiting.Values.Sum(candidates => candidates.Count));
     }

@@ -1,7 +1,7 @@
 import { config } from '@vue/test-utils';
 import { beforeEach, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { queryPlugin } from '@wow-two-beta/fe/query';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { queryPlugin } from '@wod-sdk-beta/fe/query';
 import { catalogueApi } from '../src/integration/catalogue';
 import { createCatalogueQueryClient } from '../src/bootstrap/CatalogueQueryClient';
 import { navigations, OwnerUser, publishSession } from './helpers/IdentitySessions';

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vitest";
-import { colorModeScript } from "@wow-two-beta/fe/foundation/primitives";
+import { colorModeScript } from "@wod-sdk-beta/fe/foundation/primitives";
 import { proxyUnavailable } from "../dev/ProxyProblem";
 import { ThemeStorageKey } from "../src/bootstrap/theme";
 const root = resolve(process.cwd(), "../../..");

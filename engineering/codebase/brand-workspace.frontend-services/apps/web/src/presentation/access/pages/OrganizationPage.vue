@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -31,7 +31,7 @@ const organizationPath = (id: string) => `/organizations/${id}${props.catalogueE
           <span
             ><b class="block">{{ org.name }}</b
             ><span class="text-sm text-muted-foreground">{{ org.slug }}</span></span
-          ><Badge variant="outline">{{ t(org.role) }}</Badge>
+          ><InertPill variant="outline">{{ t(org.role) }}</InertPill>
         </button>
         <p v-if="!workspace.organizations.value?.length" class="empty-state">
           {{ t("Your account has no organization yet. Ask an Ocharo owner or admin for an invite.") }}

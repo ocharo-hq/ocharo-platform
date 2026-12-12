@@ -43,7 +43,7 @@ public sealed class CatalogueWireContractTests
 
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         stale.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
-        problem.GetProperty("type").GetString().Should().Be("urn:wow-two:error:Conflict");
+        problem.GetProperty("type").GetString().Should().Be("urn:wod:error:Conflict");
         problem.GetProperty("code").GetString().Should().Be("Conflict");
         problem.GetProperty("detail").GetString().Should().Be("The product was saved elsewhere (now revision 2). Reload before saving.");
         string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()).Should().BeFalse();

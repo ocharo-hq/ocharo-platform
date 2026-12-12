@@ -4,7 +4,7 @@ using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Domain.Brand;
 using OcharoBrand.Infrastructure.Brand.Serializers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Infrastructure.Brand.FoundationServices;
 

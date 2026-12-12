@@ -1,13 +1,13 @@
 using Microsoft.Extensions.Options;
 using OcharoEvents.Infrastructure.Events.Services;
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Delivery.Services;
 
 /// <summary>
-/// Serves the organization's Telegram delivery from WoW2 Events' scheduled digests of the Events page's catalog: the
+/// Serves the organization's Telegram delivery from WoD Events' scheduled digests of the Events page's catalog: the
 /// definitions, a preview, a send now and the run history (tasks-platform.md O17). Every call acts for the signed-in
 /// person through the broker's token exchange, so Events keeps each digest to the session's organization and checks
 /// <c>events:admin</c> again; Events renders and sends each message through Ocharo's Identity bot.

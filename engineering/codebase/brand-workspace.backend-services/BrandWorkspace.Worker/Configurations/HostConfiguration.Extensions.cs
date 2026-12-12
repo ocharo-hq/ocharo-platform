@@ -12,10 +12,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Data.Common;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Data.Dapper;
-using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
-using WoW.Two.Sdk.Beta.Be.Jobs.Hangfire;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Dapper;
+using WoD.Sdk.Beta.Be.Foundation.Configuration;
+using WoD.Sdk.Beta.Be.Jobs.Hangfire;
 
 namespace BrandWorkspace.Worker.Configurations;
 

@@ -4,7 +4,7 @@ import {
   type RouteConfig,
   type RouteGuard,
   type RouteHandle,
-} from '@wow-two-beta/fe/router';
+} from '@wod-sdk-beta/fe/router';
 
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import type { BrandSection } from '../domain/shared/BrandSections';

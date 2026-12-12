@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { AuthStatus } from '@wow-two-beta/fe/auth';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { RouterHistoryMode } from '@wow-two-beta/fe/router';
+import { AuthStatus } from '@wod-sdk-beta/fe/auth';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 import { catalogueApi } from '../src/integration/catalogue';
 import { catalogueHttp, identityBridge } from '../src/integration/common/IdentitySession';
 import { useUiLocale } from '../src/application/shared/UseUiLocale';

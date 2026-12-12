@@ -2,8 +2,8 @@ using System.Text;
 using OcharoEvents.Application.Preferences.Constants;
 using OcharoEvents.Domain.Preferences.Models;
 using OcharoEvents.Infrastructure.Preferences.Parsers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 

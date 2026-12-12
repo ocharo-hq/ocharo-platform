@@ -17,7 +17,7 @@ only this preference, in `ocharo_events.user_events_filters` (migration `002-use
 - Access: the signed-in person (`sub`) within the session's own organization, by the organization filter the Events routes use
   (the session's organization equals the route's and holds `events:read`, else 404; no session 401). A person reads and writes
   only their own row, so no permission beyond `events:read` is needed: a viewer saves filters too. Unsafe requests carry
-  `X-Csrf-Token`. Every answer is `Cache-Control: no-store` (the organization routes' pipeline), and none reaches WoW2 Events.
+  `X-Csrf-Token`. Every answer is `Cache-Control: no-store` (the organization routes' pipeline), and none reaches WoD Events.
 - Body: at most 8 KB, read here and checked by `EventsFiltersParser`; only `filters` at the top, and in it only the five keys
   above. A missing key is an empty list. Each list holds at most 50 values (counted as sent), each trimmed, 1 to 64 characters
   once trimmed, with no control character; duplicates (exact, so case counts) are dropped, the first kept. An unknown or

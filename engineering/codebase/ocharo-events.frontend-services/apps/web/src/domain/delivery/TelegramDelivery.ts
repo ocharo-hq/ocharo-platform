@@ -1,4 +1,4 @@
-import type { DigestSpec } from '@wow-two-beta/fe-events/contracts';
+import type { DigestSpec } from '@wod-sdk-beta/fe-events/contracts';
 
 import { ocharoClosedStages } from '@/domain/events/Events';
 
@@ -6,7 +6,7 @@ export { OcharoEventsCatalog, ocharoClosedStages, ocharoWorkflow } from '@/domai
 
 /**
  * Telegram delivery: the organization's events going out to its people through Ocharo's Telegram bot, on a schedule its
- * admins set (tasks-platform.md O17). WoW2 Events keeps each schedule as a digest of the Events page's catalog and sends
+ * admins set (tasks-platform.md O17). WoD Events keeps each schedule as a digest of the Events page's catalog and sends
  * through Ocharo's Identity; this app only edits them.
  */
 

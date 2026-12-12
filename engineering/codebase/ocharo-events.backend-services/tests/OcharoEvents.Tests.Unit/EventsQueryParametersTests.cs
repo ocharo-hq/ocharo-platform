@@ -1,14 +1,14 @@
 using OcharoEvents.Api.Events.Models;
 using OcharoEvents.Infrastructure.Events.Services;
-using WoW.Two.Sdk.Beta.Be.Events;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 
-/// <summary>How the Events page's mirror reads the kit's query into WoW2 Events' own (OE07): every filter crosses as
+/// <summary>How the Events page's mirror reads the kit's query into WoD Events' own (OE07): every filter crosses as
 /// Events defines it, defaults as Events' routes read them, and a malformed day or wire name is refused here.</summary>
 public sealed class EventsQueryParametersTests
 {

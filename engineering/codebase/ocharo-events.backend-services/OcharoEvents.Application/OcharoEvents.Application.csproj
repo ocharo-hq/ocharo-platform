@@ -2,8 +2,8 @@
 
   <ItemGroup>
     <!-- Kit: Result/AppError. -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Events.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Events.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

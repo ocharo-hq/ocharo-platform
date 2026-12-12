@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueApi } from '../src/integration/catalogue';
 import { designApi } from '../src/integration/design/DesignApi';
 import { confirmation, resolveConfirmation } from '../src/application/common/UseFeedback';

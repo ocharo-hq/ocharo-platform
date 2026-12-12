@@ -3,7 +3,7 @@ using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Application.Catalogue.Collections.Models;
 using OcharoCatalogue.Application.Catalogue.Importing.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Exporting.Mappers;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace OcharoCatalogue.Tests.Integration;
 

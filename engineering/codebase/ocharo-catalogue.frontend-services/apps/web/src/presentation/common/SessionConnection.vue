@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { useIdentitySession, useSessionActions } from '../../application/common/UseIdentitySession';
 

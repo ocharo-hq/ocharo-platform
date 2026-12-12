@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OcharoCatalogue.Application.Catalogue.Media.Models;
 using OcharoCatalogue.Application.Catalogue.Media.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Web.SecureHeaders;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Web.SecureHeaders;
 
 namespace OcharoCatalogue.Api.Catalogue.Media.Controllers;
 

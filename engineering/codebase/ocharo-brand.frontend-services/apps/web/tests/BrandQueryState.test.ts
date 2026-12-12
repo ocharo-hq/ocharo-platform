@@ -252,6 +252,45 @@ describe('Identity query rendering', () => {
   });
 });
 
+describe('Appearance dates', () => {
+  it('puts the saved date back over typed text a date-time field refuses', async () => {
+    const { wrapper } = await host(AppearancesPage);
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('New event'))!
+      .trigger('click');
+    for (const label of ['Starts', 'Ends']) {
+      const field = () => {
+        const id = wrapper
+          .findAll('label')
+          .find((candidate) => candidate.text() === label)!
+          .attributes('for')!;
+        return wrapper.get<HTMLInputElement>(`[id="${id}"]`);
+      };
+      const input = field().element;
+      const calendar = input.parentElement!.querySelector('button');
+      const type = async (text: string) => {
+        await field().setValue(text);
+        await field().trigger('blur');
+        await flushPromises();
+      };
+      const expectKept = (text: string) => {
+        expect(field().element).toBe(input);
+        expect(input.parentElement!.querySelector('button')).toBe(calendar);
+        expect(input.value).toBe(text);
+      };
+      const saved = input.value;
+      expect(saved).not.toBe('');
+      await type('next friday');
+      expectKept(saved);
+      await type('');
+      await type('next friday');
+      expectKept('');
+    }
+  });
+});
+
 describe('Brand initial route geometry', () => {
   /** The page under the brand store with its reads settled, beside its first-read placeholder. */
   async function pair(

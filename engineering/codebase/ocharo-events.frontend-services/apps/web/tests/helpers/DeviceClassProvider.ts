@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import { DeviceClass, DeviceClassKey, type DeviceClassState } from '@wow-two-beta/fe/foundation/device';
+import { DeviceClass, DeviceClassKey, type DeviceClassState } from '@wod-sdk-beta/fe/foundation/device';
 
 /**
  * The `global.provide` entry that serves a component below `AppRoot`'s `provideDeviceTargets` the class `effective`,

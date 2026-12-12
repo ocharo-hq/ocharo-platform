@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
 
 /** First-read outcomes shaped like the selected brand route's actual content. */

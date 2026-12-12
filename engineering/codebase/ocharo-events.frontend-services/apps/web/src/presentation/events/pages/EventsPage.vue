@@ -3,10 +3,10 @@ import { computed, shallowRef, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Check } from 'lucide-vue-next';
 import { Temporal } from 'temporal-polyfill';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { DateRangePicker, type DateRange } from '@wow-two-beta/fe/presentation/forms';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
-import type { EventModel, TrackingModel } from '@wow-two-beta/fe-events/contracts';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { DateRangePicker, type DateRange } from '@wod-sdk-beta/fe/presentation/forms';
+import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
+import type { EventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   EventDetail,
   EventsFacetKind,
@@ -16,7 +16,7 @@ import {
   isEventWhenValue,
   useEventsFilters,
   type EventCardSlotBase,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { bindAddressFilters } from '@/application/events/UseAddressFilters';
@@ -58,7 +58,7 @@ import EventFacetPicker from '../filters/EventFacetPicker.vue';
 import EventFilterDownload from '../filters/EventFilterDownload.vue';
 
 /**
- * Records events where Ocharo could show its products; it never applies, registers or pays. The page renders WoW2 Events'
+ * Records events where Ocharo could show its products; it never applies, registers or pays. The page renders WoD Events'
  * own screens from `fe-events`' kit (OE07) over this app's mirror of Events' routes: the organization's tracking feed
  * (`EventsFeed` v2: a grid of the kit's `EventMediaCard`s that loads more on scroll, each with Ocharo's own top-end
  * actions in `EventCardActions`: forwarding through Telegram and the Favorites star. Card selection sits beside the

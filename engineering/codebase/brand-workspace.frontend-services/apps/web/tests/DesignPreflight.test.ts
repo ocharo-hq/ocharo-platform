@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { crossesPageEdge } from '@/domain/design/DesignPreflight';
 import type { DesignElement, DesignPage, DesignSnapshot } from '@/domain/common/models/EditorModels';
 import { inspectDesign } from '@/integration/design/DesignPreflight';

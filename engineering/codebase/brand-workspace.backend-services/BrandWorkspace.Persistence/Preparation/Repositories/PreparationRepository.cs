@@ -12,15 +12,15 @@ using BrandWorkspace.Application.Preparation.Services;
 using BrandWorkspace.Domain.Preparation.Enums;
 using BrandWorkspace.Domain.Preparation.Models;
 using Dapper;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace BrandWorkspace.Persistence.Preparation.Repositories;
 
 /// <summary>
-/// Accesses organization-qualified brands, images, drafts and exports, with serialized draft transitions. With WoW2
+/// Accesses organization-qualified brands, images, drafts and exports, with serialized draft transitions. With WoD
 /// Files, images and export ZIPs keep their bytes there (research/files-adoption.md #13): a row stores the file id, and
 /// a row stored before Files reads its bytes until the boot backfill records its moved file in <c>media_files</c> or
 /// <c>export_files</c>, since both tables reject updates.
@@ -591,7 +591,7 @@ public sealed class PreparationRepository(
     }
 
     /// <summary>
-    /// Reads an image and its exact bytes: from PostgreSQL while it keeps them, else from WoW2 Files, checked against
+    /// Reads an image and its exact bytes: from PostgreSQL while it keeps them, else from WoD Files, checked against
     /// its SHA-256.
     /// </summary>
     private async Task<Result<MediaContent>> ReadMediaContentAsync(

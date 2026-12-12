@@ -5,14 +5,14 @@ using OcharoCatalogue.Application.Catalogue.Publishing.Services;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.Stores;
 
-/// <summary>Stores release artifacts in WoW2 Files once per SHA-256, as app <c>catalogue</c> with reference
+/// <summary>Stores release artifacts in WoD Files once per SHA-256, as app <c>catalogue</c> with reference
 /// <c>catalogue.release:{sha}</c>, and links to them saved under their name; SQLite keeps only their file ids. An
 /// artifact
 /// prepared before Files reads its SQLite bytes until the migration fills its id (research/files-adoption.md

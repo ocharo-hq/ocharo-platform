@@ -9,7 +9,7 @@ using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator;
 namespace OcharoCatalogue.Tests.E2E;
 
 /// <summary>HTTPS host contract signed in as an owner; each test creates its own database and image folder.</summary>

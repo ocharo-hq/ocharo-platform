@@ -1,4 +1,4 @@
-# Events contract — the Events page on WoW2 Events
+# Events contract — the Events page on WoD Events
 
 *Last updated: 2026-11-22*
 
@@ -12,8 +12,8 @@ registers or pays on Ocharo's behalf; Marketing later attaches campaign work to 
 
 ## Wire
 
-Since OE07 (2026-11-19) the page reads WoW2 Events' own contract, unchanged: `EventModel`, `TrackedEventModel`,
-`TrackingModel`, `TrackingSummaryModel` and `WorkflowModel`, rendered by `@wow-two-beta/fe-events`' kit. The app keeps
+Since OE07 (2026-11-19) the page reads WoD Events' own contract, unchanged: `EventModel`, `TrackedEventModel`,
+`TrackingModel`, `TrackingSummaryModel` and `WorkflowModel`, rendered by `@wod-sdk-beta/fe-events`' kit. The app keeps
 no record, mapper or decoder of its own, so a new fact Events carries reaches the page with a package re-pin, not an
 edit here. The Desk-era record, its mapper, the full `PUT`, the `DELETE` and the 200-row in-memory list left with it.
 
@@ -33,7 +33,7 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
 | DELETE | `catalogs/{catalog}/tracking/{eventId}` | `expectedRevision` | `events:track` |
 | GET | `catalogs/{catalog}/tracking/{eventId}/history` | — | read |
 | GET | `catalogs/{catalog}/events/{id}` | — | read |
-| GET | `catalogs/{catalog}/events/{id}/images/{index}` | 302 to a short-lived signed WoW2 Files URL of SCFD's stored copy of `facts.images[index]`, else to the image's own https `url`; no body | read |
+| GET | `catalogs/{catalog}/events/{id}/images/{index}` | 302 to a short-lived signed WoD Files URL of SCFD's stored copy of `facts.images[index]`, else to the image's own https `url`; no body | read |
 | POST | `catalogs/{catalog}/candidates` | `EventSpec` (`facts`) | `events:track` |
 | GET | `workflow` | — | read |
 | PUT | `workflow` | `WorkflowSpec` | `events:admin` |
@@ -44,7 +44,7 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
 - A catalog other than `Events:Catalog` (`ocharo-fashion`) answers 404, an unconfigured Events 503, before any call;
   Events checks the exchanged token's scope and permission again.
 - The image route reads the event through Events, takes the file id from `facts.images[index].fileRef` (never one the
-  browser sends) and asks WoW2 Files, by a read-only key of SCFD's tenant (`Files:BaseUrl`, `Files:ApiKey`), for a
+  browser sends) and asks WoD Files, by a read-only key of SCFD's tenant (`Files:BaseUrl`, `Files:ApiKey`), for a
   5-minute signed link, answered as 302 with `Cache-Control: private, max-age=60`. When Files is unconfigured, fails or
   answers late (5 s), the route answers 302 to the image's own `url` instead, only if that is an absolute https link without
   credentials (else 404), so a card keeps its source photo until the copy is served. 404 for an index out of range and an

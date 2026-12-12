@@ -5,7 +5,7 @@
 `Dockerfile` builds the single host (SPA in `wwwroot`) from the `engineering/codebase/` context. Brand stores its rows in
 schema `brand` of the product database (`ocharo_{env}`, shared with Desk and Identity), its sign-in sessions in schema
 `brand_cache` and its Data Protection key ring in `brand.data_protection_keys`, so a restart or deploy keeps everyone
-signed in. The `/data` volume (`brand-data`) keeps the blobs stored before WoW2 Files and, until the copy below, the
+signed in. The `/data` volume (`brand-data`) keeps the blobs stored before WoD Files and, until the copy below, the
 retired SQLite store. Wheelhouse deploys it as the `brand` service and site of `../deploy.yml`, signed in through
 Ocharo's Identity (client `brand`); the image needs `ConnectionStrings:Database`, `Identity:Client:*` and
 `Brand:OrganizationId` to boot, so it has no stand-alone local compose file. Details: `../deployment.md` § Brand and

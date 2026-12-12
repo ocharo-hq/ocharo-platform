@@ -4,19 +4,20 @@
 # context MUST be engineering/codebase/, which holds BOTH ocharo-brand.backend-services
 # and ocharo-brand.frontend-services.
 #
-#   docker build -f engineering/deployment/brand/Dockerfile -t ocharobrand engineering/codebase
+#   WOD_PACKAGES_TOKEN=... docker buildx build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+#     -f engineering/deployment/brand/Dockerfile -t ocharobrand engineering/codebase
 #
 # Wheelhouse runs it from deploy.yml with the target's settings: it stores in schema `brand` of the product database
 # and signs in through Ocharo's Identity, so a bare `docker run` without those settings refuses to boot. The `brand-data`
-# volume keeps the retired SQLite store until `import-sqlite` copies it, and the blobs stored before WoW2 Files.
+# volume keeps the retired SQLite store until `import-sqlite` copies it, and the blobs stored before WoD Files.
 
 # ---- Stage 1: build the Vue workspace ----
 FROM node:24.11.0-alpine AS spa
 WORKDIR /spa
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
-COPY ocharo-brand.frontend-services/package.json ocharo-brand.frontend-services/pnpm-workspace.yaml ocharo-brand.frontend-services/pnpm-lock.yaml ./
+COPY ocharo-brand.frontend-services/package.json ocharo-brand.frontend-services/pnpm-workspace.yaml ocharo-brand.frontend-services/pnpm-lock.yaml ocharo-brand.frontend-services/.npmrc ./
 COPY ocharo-brand.frontend-services/apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN pnpm install --frozen-lockfile
 # Copy authored inputs explicitly; host node_modules and generated output stay out.
 COPY ocharo-brand.frontend-services/apps/web/index.html ocharo-brand.frontend-services/apps/web/vite.config.ts ocharo-brand.frontend-services/apps/web/vitest.config.ts ocharo-brand.frontend-services/apps/web/tsconfig*.json ./apps/web/
 COPY ocharo-brand.frontend-services/apps/web/dev/ ./apps/web/dev/
@@ -38,7 +39,8 @@ COPY ocharo-brand.backend-services/ ./
 COPY --from=spa /spa/apps/web/dist ./OcharoBrand.Api/wwwroot
 ARG APP_VERSION
 ARG VCS_REF
-RUN dotnet publish OcharoBrand.Api/OcharoBrand.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish OcharoBrand.Api/OcharoBrand.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
 
 # ---- Stage 3: runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
@@ -47,7 +49,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install --yes --no-install-recommends curl libfontconfig1 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app ./
 
-# Brand's rows, sessions and Data Protection key ring live in PostgreSQL. The volume holds the blobs stored before WoW2
+# Brand's rows, sessions and Data Protection key ring live in PostgreSQL. The volume holds the blobs stored before WoD
 # Files and, until `import-sqlite` retires them, the SQLite store and file key ring the import reads.
 ENV Brand__DataRoot=/data \
     LegacySqlite__Path=/data/ocharo-brand.db \

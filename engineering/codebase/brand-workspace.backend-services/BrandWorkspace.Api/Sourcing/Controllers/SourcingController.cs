@@ -9,10 +9,10 @@ using BrandWorkspace.Application.Sourcing.Queries;
 using BrandWorkspace.Domain.Sourcing.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace BrandWorkspace.Api.Sourcing.Controllers;
 
@@ -341,7 +341,7 @@ public sealed class SourcingController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Opens a media item's original: a redirect to a WoW2 Files link once Files holds it, else its bytes; the desk
+    /// Opens a media item's original: a redirect to a WoD Files link once Files holds it, else its bytes; the desk
     /// loads it with img, video and plain links, membership still decides, and the answer stays no-store.
     /// </summary>
     [HttpGet("media/{mediaId:guid}/content")]

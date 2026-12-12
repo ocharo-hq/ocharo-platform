@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Foundation.Configuration;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace OcharoCatalogue.Api.Configurations;
 

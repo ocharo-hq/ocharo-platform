@@ -3,11 +3,11 @@ import { deskRouter } from './helpers/DeskRouter';
 import { computed, ref } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { DefaultRetryPolicy } from '@wow-two-beta/fe/foundation/resilience';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { FileUploadPicker } from '@wow-two-beta/fe/presentation/forms';
-import { createQueryClient, queryPlugin } from '@wow-two-beta/fe/query';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { DefaultRetryPolicy } from '@wod-sdk-beta/fe/foundation/resilience';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { FileUploadPicker } from '@wod-sdk-beta/fe/presentation/forms';
+import { createQueryClient, queryPlugin } from '@wod-sdk-beta/fe/query';
 
 import { confirmation, feedbackBus, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';

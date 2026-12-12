@@ -1,13 +1,13 @@
 using System.Net;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoEvents.Tests.E2E;
 
 /// <summary>
-/// The event image route: SCFD's stored copy of an event's image, served by Ocharo's own backend from WoW2 Files by a
+/// The event image route: SCFD's stored copy of an event's image, served by Ocharo's own backend from WoD Files by a
 /// read-only tenant key. The route reads the event through Events, takes the file id from <c>facts.images[index].fileRef</c>
 /// and answers 302 to a short-lived signed Files URL; it authorizes as the event read does and answers 404 for a miss. With
 /// Files unconfigured or failing, it answers 302 to the image's own https source link (404 for any other source), so a card

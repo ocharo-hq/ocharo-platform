@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using OcharoCatalogue.Application.Catalogue.Importing.Commands;
 using OcharoCatalogue.Application.Catalogue.Importing.Models;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoCatalogue.Api.Catalogue.Importing.Controllers;
 

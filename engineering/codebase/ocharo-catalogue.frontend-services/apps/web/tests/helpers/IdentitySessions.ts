@@ -1,4 +1,4 @@
-import { AuthStatus, type BffUser } from '@wow-two-beta/fe/auth';
+import { AuthStatus, type BffUser } from '@wod-sdk-beta/fe/auth';
 import { identityBridge } from '../../src/integration/common/IdentitySession';
 
 /** What `GET /api/identity/session` answers for an owner of the catalogue's organization, who edits and approves. */

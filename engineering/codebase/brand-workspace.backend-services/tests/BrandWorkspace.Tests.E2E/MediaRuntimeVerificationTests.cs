@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using BrandWorkspace.Api.Configurations;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;

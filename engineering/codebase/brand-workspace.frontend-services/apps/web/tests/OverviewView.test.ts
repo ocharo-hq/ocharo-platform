@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { memoryStorageBroker, type StorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { memoryStorageBroker, type StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 
 import { useOverviewView } from '@/application/common/hooks/UseOverviewView';
 

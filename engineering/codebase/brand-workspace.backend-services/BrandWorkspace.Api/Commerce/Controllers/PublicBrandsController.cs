@@ -3,9 +3,9 @@ using BrandWorkspace.Application.Commerce.Queries;
 using BrandWorkspace.Application.Files.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Web.SecureHeaders;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Web.SecureHeaders;
 
 namespace BrandWorkspace.Api.Commerce.Controllers;
 
@@ -49,7 +49,7 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
         return new PublicCatalogueGetQuery { Slug = slug, Locale = locale ?? "uz", Release = release };
     }
 
-    /// <summary>Opens a released edition's PDF or page artifact; with WoW2 Files it redirects to a link.</summary>
+    /// <summary>Opens a released edition's PDF or page artifact; with WoD Files it redirects to a link.</summary>
     [HttpGet("catalogue-editions/{editionId:guid}/{asset}")]
     public async Task<IActionResult> OpenEditionAsset(
         string slug,
@@ -73,7 +73,7 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
-    /// <summary>Opens a released brand's approved media; with WoW2 Files it redirects to a link.</summary>
+    /// <summary>Opens a released brand's approved media; with WoD Files it redirects to a link.</summary>
     [HttpGet("media/{sha256}")]
     public async Task<IActionResult> OpenMedia(
         string slug,

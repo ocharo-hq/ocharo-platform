@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { CheckSquare, CirclePlus, Copy, ImageOff, Square } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
-import { NumberInput, SearchInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
+import { NumberInput, SearchInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueSettings, useProductList, useCollections } from '../../application/catalogue';
 import { formatUzs, statusLabels } from '../../domain/catalogue/CatalogueRules';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
@@ -288,28 +288,28 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
                   class="mt-2 flex flex-wrap gap-1"
                   :aria-label="t('Collections')"
                 >
-                  <Badge v-for="id in product.collectionIds.slice(0, 2)" :key="id" size="sm">{{
+                  <InertPill v-for="id in product.collectionIds.slice(0, 2)" :key="id" size="sm">{{
                     collectionNames.get(id) ?? id
-                  }}</Badge
-                  ><Badge v-if="product.collectionIds.length > 2" size="sm"
-                    >+{{ product.collectionIds.length - 2 }}</Badge
+                  }}</InertPill
+                  ><InertPill v-if="product.collectionIds.length > 2" size="sm"
+                    >+{{ product.collectionIds.length - 2 }}</InertPill
                   >
                 </div>
                 <SkeletonStateSlot class="catalogue-value" :is-block="true"
                   ><div class="mt-3 flex flex-wrap gap-1.5 text-[10px]">
-                    <Badge
+                    <InertPill
                       size="sm"
                       :variant="product.localesApproved < (product.languagesTotal ?? 3) ? 'warning' : 'success'"
                       >{{ product.localesApproved }}/{{ product.languagesTotal ?? 3 }}
-                      {{ t('languages confirmed') }}</Badge
+                      {{ t('languages confirmed') }}</InertPill
                     >
-                    <Badge v-if="product.openIssues" size="sm" variant="warning"
-                      >{{ product.openIssues }} {{ t('open questions') }}</Badge
+                    <InertPill v-if="product.openIssues" size="sm" variant="warning"
+                      >{{ product.openIssues }} {{ t('open questions') }}</InertPill
                     >
-                    <Badge v-if="product.pricingStatus === 'draft'" size="sm">{{ t('Draft price') }}</Badge>
-                    <Badge v-if="product.availability !== 'unknown'" size="sm" variant="brand">{{
+                    <InertPill v-if="product.pricingStatus === 'draft'" size="sm">{{ t('Draft price') }}</InertPill>
+                    <InertPill v-if="product.availability !== 'unknown'" size="sm" variant="brand">{{
                       t(availabilityNames[product.availability] ?? product.availability)
-                    }}</Badge>
+                    }}</InertPill>
                   </div>
                 </SkeletonStateSlot>
               </div>

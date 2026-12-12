@@ -1,5 +1,5 @@
-import { ApiFailureFactory, type ApiClient, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory, type ApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueSettings, productDetail } from '../catalogue/CatalogueWire';
 import { catalogueHttp } from '../common/IdentitySession';
 import type { DesignSource } from '../../domain/design/CatalogueDesign';

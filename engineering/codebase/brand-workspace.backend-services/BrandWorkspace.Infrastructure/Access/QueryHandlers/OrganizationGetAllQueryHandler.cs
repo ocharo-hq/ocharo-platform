@@ -1,8 +1,8 @@
 using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Access.Queries;
 using BrandWorkspace.Application.Access.Repositories;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Infrastructure.Access.QueryHandlers;
 

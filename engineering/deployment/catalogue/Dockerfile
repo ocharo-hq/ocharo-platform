@@ -4,20 +4,21 @@
 # context MUST be engineering/codebase/, which holds BOTH ocharo-catalogue.backend-services
 # and ocharo-catalogue.frontend-services.
 #
-#   docker build -f engineering/deployment/catalogue/Dockerfile -t ocharocatalogue engineering/codebase
+#   WOD_PACKAGES_TOKEN=... docker buildx build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+#     -f engineering/deployment/catalogue/Dockerfile -t ocharocatalogue engineering/codebase
 #
 # Wheelhouse runs it from deploy.yml with the target's settings: it signs in through Ocharo's Identity and keeps its
 # state in schema `catalogue` of the product database (ConnectionStrings:Database), so a bare `docker run` without
-# those settings refuses to boot. The `catalogue-data` volume keeps the blobs stored before WoW2 Files and the retired
+# those settings refuses to boot. The `catalogue-data` volume keeps the blobs stored before WoD Files and the retired
 # SQLite store until `import-sqlite` copies it (catalogue.md § PostgreSQL move).
 
 # ---- Stage 1: build the Vue workspace ----
 FROM node:24.11.0-alpine AS spa
 WORKDIR /spa
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
-COPY ocharo-catalogue.frontend-services/package.json ocharo-catalogue.frontend-services/pnpm-workspace.yaml ocharo-catalogue.frontend-services/pnpm-lock.yaml ./
+COPY ocharo-catalogue.frontend-services/package.json ocharo-catalogue.frontend-services/pnpm-workspace.yaml ocharo-catalogue.frontend-services/pnpm-lock.yaml ocharo-catalogue.frontend-services/.npmrc ./
 COPY ocharo-catalogue.frontend-services/apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN pnpm install --frozen-lockfile
 # Copy authored inputs explicitly; host node_modules and generated output stay out.
 COPY ocharo-catalogue.frontend-services/apps/web/index.html ocharo-catalogue.frontend-services/apps/web/vite.config.ts ocharo-catalogue.frontend-services/apps/web/vitest.config.ts ocharo-catalogue.frontend-services/apps/web/tsconfig*.json ./apps/web/
 COPY ocharo-catalogue.frontend-services/apps/web/public/ ./apps/web/public/
@@ -38,7 +39,8 @@ COPY ocharo-catalogue.backend-services/ ./
 COPY --from=spa /spa/apps/web/dist ./OcharoCatalogue.Api/wwwroot
 ARG APP_VERSION
 ARG VCS_REF
-RUN dotnet publish OcharoCatalogue.Api/OcharoCatalogue.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish OcharoCatalogue.Api/OcharoCatalogue.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
 
 # ---- Stage 3: runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
@@ -47,7 +49,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install --yes --no-install-recommends curl libfontconfig1 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app ./
 
-# The data volume: blobs stored before WoW2 Files, and the retired SQLite store (/data/ocharo-catalogue.db) and file key
+# The data volume: blobs stored before WoD Files, and the retired SQLite store (/data/ocharo-catalogue.db) and file key
 # ring (/data/keys) that `import-sqlite` reads once, then leaves retired beside them.
 ENV Catalogue__DataRoot=/data
 RUN mkdir -p /data && chown app:app /data

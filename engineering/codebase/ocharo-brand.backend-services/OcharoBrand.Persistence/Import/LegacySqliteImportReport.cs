@@ -34,10 +34,10 @@ public sealed record LegacySqliteImportReport
     /// <summary>The releases the store holds; release 1 is the first public kit.</summary>
     public int Releases { get; init; }
 
-    /// <summary>The media rows whose bytes live in WoW2 Files under a recorded file id.</summary>
+    /// <summary>The media rows whose bytes live in WoD Files under a recorded file id.</summary>
     public int FileIds { get; init; }
 
-    /// <summary>The media rows with a local blob from before WoW2 Files.</summary>
+    /// <summary>The media rows with a local blob from before WoD Files.</summary>
     public int Blobs { get; init; }
 
     /// <summary>The local blobs whose bytes hash to their row's SHA-256.</summary>

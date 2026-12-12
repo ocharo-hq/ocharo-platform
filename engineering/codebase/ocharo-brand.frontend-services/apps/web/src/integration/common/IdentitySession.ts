@@ -5,8 +5,8 @@ import {
   type AuthStrategyHost,
   type BffStrategy,
   type BffUser,
-} from '@wow-two-beta/fe/auth';
-import { createApiClient, wowTwoEnvelope, type ApiClient } from '@wow-two-beta/fe/foundation/http';
+} from '@wod-sdk-beta/fe/auth';
+import { createApiClient, wodEnvelope, type ApiClient } from '@wod-sdk-beta/fe/foundation/http';
 
 /** The permissions Brand's API checks in the session's organization. */
 export const BrandPermission = { Edit: 'brand:edit', Approve: 'brand:approve' } as const;
@@ -53,7 +53,7 @@ export async function revalidateSession(): Promise<void> {
  * unsafe request, and the session's request scope, so a sign-out or an expiry cancels what the old session started.
  */
 export const brandHttp: ApiClient = createApiClient({
-  envelope: wowTwoEnvelope,
+  envelope: wodEnvelope,
   retry: false,
   scope: identityBridge.scope,
   onUnauthorized: identityBridge.onUnauthorized,

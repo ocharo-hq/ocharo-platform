@@ -5,17 +5,17 @@ using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Domain.Brand;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Files;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
 
 namespace OcharoBrand.Infrastructure.Brand;
 
-/// <summary>Stores originals in WoW2 Files once per SHA-256, and links to them for <see cref="MediaContent.LinkLifetime"/>;
+/// <summary>Stores originals in WoD Files once per SHA-256, and links to them for <see cref="MediaContent.LinkLifetime"/>;
 /// Files makes the WebP previews as variants. A file stored before Files reads from the local blob folder through
 /// <see cref="MediaStore"/> until the migration fills its id (research/files-adoption.md #23).</summary>
 /// <remarks>A person's request calls Files with their exchanged token, any other call with Brand's own; the Files

@@ -10,13 +10,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- wow-two backend SDK (kit): mediator, Result/DomainError, IKeyedEntity, web/problem-details. On nuget.org. -->
-    <PackageVersion Include="WoW2.Sdk.Beta.Be" Version="11.0.1-beta" />
+    <!-- WoD backend SDK (kit): mediator, Result/DomainError, IKeyedEntity, web/problem-details. On GitHub Packages. -->
+    <PackageVersion Include="WoD.Sdk.Beta.Be" Version="11.0.23-beta" />
     <!-- Sign-in through Ocharo's Identity instance: the BFF (session cookie, OIDC code flow with PKCE, X-Csrf-Token). -->
-    <PackageVersion Include="WoW2.Sdk.Beta.Be.Identity.Client" Version="11.0.0-beta" />
-    <!-- WoW2 Files: the contract (Infrastructure's store) and its HTTP client (the host's composition). -->
-    <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Abstractions" Version="11.0.0-beta" />
-    <PackageVersion Include="WoW2.Sdk.Beta.Be.Files.Client" Version="11.0.0-beta" />
+    <PackageVersion Include="WoD.Sdk.Beta.Be.Identity.Client" Version="11.0.12-beta" />
+    <!-- WoD Files: the contract (Infrastructure's store) and its HTTP client (the host's composition). -->
+    <PackageVersion Include="WoD.Sdk.Beta.Be.Files.Abstractions" Version="11.0.4-beta" />
+    <PackageVersion Include="WoD.Sdk.Beta.Be.Files.Client" Version="11.0.4-beta" />
   </ItemGroup>
 
   <ItemGroup>

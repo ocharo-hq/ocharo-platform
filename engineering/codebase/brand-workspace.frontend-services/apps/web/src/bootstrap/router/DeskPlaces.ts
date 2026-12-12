@@ -1,4 +1,4 @@
-import type { RouteHandle } from '@wow-two-beta/fe/router';
+import type { RouteHandle } from '@wod-sdk-beta/fe/router';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';

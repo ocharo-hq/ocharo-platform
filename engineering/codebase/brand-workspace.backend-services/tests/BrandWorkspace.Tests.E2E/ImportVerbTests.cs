@@ -4,7 +4,7 @@ using BrandWorkspace.Api.Configurations;
 using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
 using Microsoft.Extensions.Configuration;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;
@@ -12,7 +12,7 @@ namespace BrandWorkspace.Tests.E2E;
 /// <summary>
 /// The <c>import sourcing</c> verb, run as the image runs it, resolves <c>--actor</c> to a
 /// person Desk projected from Identity, by Identity user id or by email, and refuses anyone else; Desk's events live
-/// in WoW2 Events, so <c>import events</c> is gone (v0.3 Iteration 5).
+/// in WoD Events, so <c>import events</c> is gone (v0.3 Iteration 5).
 /// </summary>
 public sealed class ImportVerbTests(PreparationDatabaseFixture fixture) : IClassFixture<PreparationDatabaseFixture>
 {

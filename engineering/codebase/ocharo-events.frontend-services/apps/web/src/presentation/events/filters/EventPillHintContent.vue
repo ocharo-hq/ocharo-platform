@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Image as ImageIcon } from 'lucide-vue-next';
-import { interpolate, useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
+import { interpolate, useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import type { EventPillOption } from '@/domain/events/EventPillOption';

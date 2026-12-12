@@ -1,9 +1,9 @@
 import { ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { FileUploadPicker } from '@wow-two-beta/fe/presentation/forms';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { FileUploadPicker } from '@wod-sdk-beta/fe/presentation/forms';
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';

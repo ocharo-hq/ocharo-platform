@@ -4,7 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Publishing.Services;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
 using SkiaSharp;
 using UglyToad.PdfPig;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.Validators;
 

@@ -9,16 +9,16 @@ using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
 
-/// <summary>Stores originals in WoW2 Files once per SHA-256, and links to them for <see
+/// <summary>Stores originals in WoD Files once per SHA-256, and links to them for <see
 /// cref="MediaContent.LinkLifetime"/>;
 /// Files makes the WebP previews as variants. A file stored before Files reads from the local blob folder through
 /// <see cref="MediaStore"/> until the migration fills its id (research/files-adoption.md #24).</summary>
@@ -213,10 +213,10 @@ public sealed class FilesMediaStore(
         var refusal = error.Type switch
         {
             AppErrorType.Validation => CatalogueErrors.Invalid(error.Message),
-            AppErrorType.NotFound => CatalogueErrors.Missing("The file is gone from WoW2 Files."),
+            AppErrorType.NotFound => CatalogueErrors.Missing("The file is gone from WoD Files."),
             AppErrorType.ExternalUnavailable => CatalogueErrors.FilesUnavailable(
-                "WoW2 Files is unavailable; try again shortly."),
-            _ => CatalogueErrors.FilesRefused($"WoW2 Files refused the call: {error.Message}"),
+                "WoD Files is unavailable; try again shortly."),
+            _ => CatalogueErrors.FilesRefused($"WoD Files refused the call: {error.Message}"),
         };
         return refusal.ToException();
     }

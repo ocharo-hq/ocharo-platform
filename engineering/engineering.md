@@ -6,15 +6,15 @@
 
 | Area | Target | Implementation status |
 |---|---|---|
-| Backend | .NET 10, ASP.NET Core, Clean Architecture, backend beta SDK | Implemented and locally verified |
+| Backend | .NET 11, ASP.NET Core, Clean Architecture, backend beta SDK | Implemented and locally verified |
 | Frontend | Vue 3, strict TypeScript, Vite, Tailwind v4, Vue beta UI SDK | Implemented and locally verified |
 | Persistence | PostgreSQL, Npgsql, embedded SQL migrations through the backend SDK | Implemented and locally verified |
 | Execution | Independent worker, Hangfire PostgreSQL storage, technical probes | Implemented and locally verified |
 | Hosting | API serves built frontend; separate worker executable/image | Implemented and locally verified |
 | Source | Existing product template, adapted to current conventions | Audited source adapted additively |
 
-Toolchain pins: .NET SDK `10.0.300`, Node `24.11.0`, pnpm `10.33.2`. Published SDK inputs are
-`WoW2.Sdk.Beta.Be` `10.0.71-beta` and `@wow-two-beta/fe` `0.0.31`. Lockfiles record
+Toolchain pins: .NET SDK `11.0.100`, Node `24.11.0`, pnpm `10.33.2`. Published SDK inputs are
+`WoD.Sdk.Beta.Be` `11.0.23-beta` and `@wod-sdk-beta/fe` `0.0.97`. Lockfiles record
 resolved dependency graphs. Runtime and test proof remains in the verification record.
 
 ## Navigation

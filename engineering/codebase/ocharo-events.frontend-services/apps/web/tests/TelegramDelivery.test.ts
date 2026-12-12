@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { DigestsPanel } from '@wow-two-beta/fe-events/admin';
+import { DigestsPanel } from '@wod-sdk-beta/fe-events/admin';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { eventStatuses } from '@/domain/events/Events';

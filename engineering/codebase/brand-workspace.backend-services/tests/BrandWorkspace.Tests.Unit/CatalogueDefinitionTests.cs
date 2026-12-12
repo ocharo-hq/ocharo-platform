@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;

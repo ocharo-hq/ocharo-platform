@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -12,7 +12,7 @@ using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using BrandWorkspace.Infrastructure.DesignDocuments.Services;
 using BrandWorkspace.Persistence.DesignDocuments.Repositories;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;

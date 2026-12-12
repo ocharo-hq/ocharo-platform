@@ -1,8 +1,8 @@
 import { computed, shallowRef, watch } from 'vue';
 import { Temporal } from 'temporal-polyfill';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
-import { useEventsRequest, type EventsClient, type EventsResult } from '@wow-two-beta/fe-events/kit';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import type { TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
+import { useEventsRequest, type EventsClient, type EventsResult } from '@wod-sdk-beta/fe-events/kit';
 
 import { useAddressFilters } from '@/application/events/UseAddressFilters';
 import { useUiLocale } from '@/application/shared/UseUiLocale';

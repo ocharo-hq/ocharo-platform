@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
-import { useRunningVersion } from '@wow-two-beta/fe/foundation/net';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wow-two-beta/fe/presentation/layout';
-import { AppSwitcherKind, type AccountMenuVersion, type AppSwitcherItem } from '@wow-two-beta/fe/presentation/nav';
-import { AppErrorBoundary } from '@wow-two-beta/fe/router';
+import { useRunningVersion } from '@wod-sdk-beta/fe/foundation/net';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wod-sdk-beta/fe/presentation/layout';
+import { AppSwitcherKind, type AccountMenuVersion, type AppSwitcherItem } from '@wod-sdk-beta/fe/presentation/nav';
+import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { useBuildIdentity } from '../application/common/UseBuildIdentity';
 import { useIdentitySession } from '../application/common/UseIdentitySession';

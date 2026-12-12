@@ -3,15 +3,15 @@ using Microsoft.AspNetCore.Mvc;
 using OcharoCatalogue.Api.Catalogue.Publishing.Mappers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
-using WoW.Two.Sdk.Beta.Be.Web.SecureHeaders;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Web.SecureHeaders;
 
 namespace OcharoCatalogue.Api.Catalogue.Publishing.Controllers;
 
 /// <summary>Exposes published catalogue editions and their frozen artifacts over HTTP.</summary>
-/// <remarks>An artifact held in WoW2 Files answers a redirect to a short-lived Files link.</remarks>
+/// <remarks>An artifact held in WoD Files answers a redirect to a short-lived Files link.</remarks>
 [ApiController]
 [AllowAnonymous]
 [Route("api/public/catalogue/editions")]

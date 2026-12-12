@@ -1,7 +1,7 @@
 import {computed,ref} from 'vue';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {mount,flushPromises,type VueWrapper} from '@vue/test-utils';
-import {ResultExtensions} from '@wow-two-beta/fe/foundation/results';
+import {ResultExtensions} from '@wod-sdk-beta/fe/foundation/results';
 import CatalogueWebDesigner from '@/presentation/design/catalogue/CatalogueWebDesigner.vue';
 import {createCatalogue} from '@/domain/design/catalogue/CatalogueDocuments';
 import {initialCommerce} from '@/domain/common/models/Commerce';

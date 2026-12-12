@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
 using OcharoEvents.Application.Events.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace OcharoEvents.Api.Events.Models;
 
-/// <summary>Reads mirrored query values as WoW2 Events' own routes read them: enums by their camelCase wire names
+/// <summary>Reads mirrored query values as WoD Events' own routes read them: enums by their camelCase wire names
 /// (<c>high</c>, <c>movedOnline</c>), days as <c>yyyy-MM-dd</c>, instants as ISO 8601 with an offset (<c>2026-11-19T00:00:00Z</c>); an empty value is no filter.</summary>
 internal static class EventsQueryValues
 {

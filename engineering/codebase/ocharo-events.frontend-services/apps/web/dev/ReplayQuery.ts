@@ -10,8 +10,8 @@ import type {
   TrackingSort,
   TrackingSummaryModel,
   UpcomingDeadlineModel,
-} from '@wow-two-beta/fe-events/contracts';
-import { eventHarvestedAt } from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/contracts';
+import { eventHarvestedAt } from '@wod-sdk-beta/fe-events/kit';
 
 import { eventSourceType, sourceChannelKey, type EventSourceType } from '../src/domain/events/EventSourceLinks';
 

@@ -17,7 +17,7 @@ Ocharo logo: its vector masters and every file exported from them.
 
 Vector: editable paths, no embedded bitmap, one `.ink` class whose fill reads `--ocharo-ink` (default `#20211E`).
 Every icon, app file and raster below is exported from them
-([WoW2 logo system](../../../../../../../../../conventions/design/identity/logo-system.md#masters)).
+([WoD logo system](../../../../../../../../../conventions/design/identity/logo-system.md#masters)).
 
 | File | Size | Mark | Source |
 |---|---|---|---|

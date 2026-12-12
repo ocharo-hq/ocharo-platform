@@ -4,19 +4,20 @@
 # context MUST be engineering/codebase/, which holds BOTH ocharo-events.backend-services
 # and ocharo-events.frontend-services.
 #
-#   docker build -f engineering/deployment/events/Dockerfile -t ocharoevents engineering/codebase
+#   WOD_PACKAGES_TOKEN=... docker buildx build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+#     -f engineering/deployment/events/Dockerfile -t ocharoevents engineering/codebase
 #
 # Wheelhouse runs it from deploy.yml with the target's settings: it keeps its key ring in schema `ocharo_events` of the
-# product database, signs in through Ocharo's Identity and reads WoW2 Events, so a bare `docker run` without those
+# product database, signs in through Ocharo's Identity and reads WoD Events, so a bare `docker run` without those
 # settings refuses to boot. It has no volume.
 
 # ---- Stage 1: build the Vue workspace ----
 FROM node:24.11.0-alpine AS spa
 WORKDIR /spa
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
-COPY ocharo-events.frontend-services/package.json ocharo-events.frontend-services/pnpm-workspace.yaml ocharo-events.frontend-services/pnpm-lock.yaml ./
+COPY ocharo-events.frontend-services/package.json ocharo-events.frontend-services/pnpm-workspace.yaml ocharo-events.frontend-services/pnpm-lock.yaml ocharo-events.frontend-services/.npmrc ./
 COPY ocharo-events.frontend-services/apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN pnpm install --frozen-lockfile
 # Copy authored inputs explicitly; host node_modules and generated output stay out.
 COPY ocharo-events.frontend-services/apps/web/index.html ocharo-events.frontend-services/apps/web/vite.config.ts ocharo-events.frontend-services/apps/web/vitest.config.ts ocharo-events.frontend-services/apps/web/tsconfig*.json ./apps/web/
 COPY ocharo-events.frontend-services/apps/web/dev/ ./apps/web/dev/
@@ -38,7 +39,8 @@ COPY ocharo-events.backend-services/ ./
 COPY --from=spa /spa/apps/web/dist ./OcharoEvents.Api/wwwroot
 ARG APP_VERSION
 ARG VCS_REF
-RUN dotnet publish OcharoEvents.Api/OcharoEvents.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish OcharoEvents.Api/OcharoEvents.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false -p:BuildSpa=false
 
 # ---- Stage 3: runtime ----
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
@@ -47,7 +49,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install --yes --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app ./
 
-# Sessions and the Data Protection key ring live in PostgreSQL; the events themselves in WoW2 Events. Nothing is written
+# Sessions and the Data Protection key ring live in PostgreSQL; the events themselves in WoD Events. Nothing is written
 # to the container's disk.
 USER app
 EXPOSE 8080

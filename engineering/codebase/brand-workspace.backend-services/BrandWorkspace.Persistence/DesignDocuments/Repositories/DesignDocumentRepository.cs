@@ -5,10 +5,10 @@ using BrandWorkspace.Application.DesignDocuments.Repositories;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using Dapper;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace BrandWorkspace.Persistence.DesignDocuments.Repositories;
 

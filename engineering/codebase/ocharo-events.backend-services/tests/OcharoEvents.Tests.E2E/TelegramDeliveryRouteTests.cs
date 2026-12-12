@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace OcharoEvents.Tests.E2E;
 
 /// <summary>
-/// The organization's Telegram delivery (tasks-platform.md O17): WoW2 Events' digest routes, mirrored under the
+/// The organization's Telegram delivery (tasks-platform.md O17): WoD Events' digest routes, mirrored under the
 /// organization for the page's <c>fe-events</c> editor. An admin saves Ocharo's weekly digest, previews it and sends it
 /// now; a member without a Telegram link reads <c>not_linked</c>; members without <c>events:admin</c>, another organization
 /// and another catalog never reach Events.

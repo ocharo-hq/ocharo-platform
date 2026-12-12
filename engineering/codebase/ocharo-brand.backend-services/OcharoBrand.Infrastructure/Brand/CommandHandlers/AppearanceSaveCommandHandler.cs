@@ -5,9 +5,9 @@ using OcharoBrand.Domain.Brand;
 using OcharoBrand.Infrastructure.Brand.Mappers;
 using OcharoBrand.Infrastructure.Brand.Serializers;
 using OcharoBrand.Infrastructure.Brand.Validators;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand.CommandHandlers;
 

@@ -14,7 +14,7 @@ public sealed record LegacySqliteSettings
     /// <summary>The folder of the file key ring the import copies: the image's <c>/data/keys</c>.</summary>
     public string KeysPath { get; init; } = "App_Data/keys";
 
-    /// <summary>The local blob folder of files stored before WoW2 Files (<c>Brand:DataRoot</c>/<c>blobs</c>), whose bytes
+    /// <summary>The local blob folder of files stored before WoD Files (<c>Brand:DataRoot</c>/<c>blobs</c>), whose bytes
     /// the import checks against each media row's SHA-256; it moves nothing.</summary>
     public string BlobsPath { get; init; } = "App_Data/blobs";
 

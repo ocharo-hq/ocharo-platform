@@ -1,9 +1,9 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import { useAppInfiniteQuery, useAppQuery, useQueryCache } from '@wow-two-beta/fe/query';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { useAppInfiniteQuery, useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 
 import { notifyError, requestConfirmation } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';

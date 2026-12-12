@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createApiClient, wowTwoEnvelope } from '@wow-two-beta/fe/foundation/http';
+import { createApiClient, wodEnvelope } from '@wod-sdk-beta/fe/foundation/http';
 import { createBrandApi, describeFailure } from '../src/integration/brand';
 
 /** Brand's endpoints over the SDK client, as `brandHttp` builds it, on a mocked transport. */
 function brandApiOver(fetch: unknown) {
   return createBrandApi(
-    createApiClient({ envelope: wowTwoEnvelope, retry: false, fetch: fetch as typeof globalThis.fetch }),
+    createApiClient({ envelope: wodEnvelope, retry: false, fetch: fetch as typeof globalThis.fetch }),
   );
 }
 

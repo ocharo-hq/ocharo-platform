@@ -3,8 +3,8 @@ using BrandWorkspace.Application.Commerce.Repositories;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Infrastructure.Commerce.Services;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Infrastructure.Commerce.QueryHandlers;
 

@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand.Extensions;
 

@@ -1,6 +1,6 @@
 using BrandWorkspace.Application.DesignDocuments.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Application.DesignDocuments.Repositories;
 

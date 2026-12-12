@@ -6,7 +6,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Collections.Mappers;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Collections.FoundationServices;
 

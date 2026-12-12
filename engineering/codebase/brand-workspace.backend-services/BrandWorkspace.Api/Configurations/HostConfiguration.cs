@@ -1,7 +1,7 @@
 using BrandWorkspace.Api.Foundation;
 using BrandWorkspace.Api.Sourcing.Verbs;
 using BrandWorkspace.Infrastructure.Preparation.Services;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace BrandWorkspace.Api.Configurations;
 
@@ -52,7 +52,7 @@ public static partial class HostConfiguration
     /// <summary>
     /// Adds Desk's own verbs beside the be sdk's <c>migrate</c> and <c>config check</c>: <c>import sourcing</c>, which
     /// imports a bundle as a person Desk knows from Identity, and <c>media verify</c>, the image build's decoder probe.
-    /// Each runs on the built host without serving. Desk's events live in WoW2 Events, which imports them itself.
+    /// Each runs on the built host without serving. Desk's events live in WoD Events, which imports them itself.
     /// </summary>
     /// <param name="verbs">The service host's verbs.</param>
     public static ServiceVerbs AddDeskVerbs(this ServiceVerbs verbs)

@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue';
 import { RouterLink, RouterView } from 'vue-router';
 import { Settings } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { useColorMode } from '@wow-two-beta/fe/foundation/primitives';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { AppFrame } from '@wow-two-beta/fe/presentation/layout';
-import { Modal, ModalContent, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
-import { AppErrorBoundary } from '@wow-two-beta/fe/router';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { useColorMode } from '@wod-sdk-beta/fe/foundation/primitives';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
+import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
+import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import InterfacePreferences from '../presentation/common/InterfacePreferences.vue';

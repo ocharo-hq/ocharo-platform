@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowDown, ArrowLeft, ArrowUp, History, ImagePlus, RotateCcw, Save, Trash2, Upload } from 'lucide-vue-next';
-import { Modal, ModalContent } from '@wow-two-beta/fe/presentation/overlays';
+import { Modal, ModalContent } from '@wod-sdk-beta/fe/presentation/overlays';
 import ProductsPage from './ProductsPage.vue';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card, LabelText } from '@wow-two-beta/fe/presentation/display';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
 import {
   CheckboxField,
   CheckboxInput,
@@ -20,7 +20,7 @@ import {
   NumberInput,
   TextAreaInput,
   TextInput,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueSettings, useCatalogueStore, useProductEditor } from '../../application/catalogue';
 import type { MediaRole, MediaView } from '../../domain/catalogue/CatalogueModels';
 import { roleLabels } from '../../domain/catalogue/CatalogueRules';
@@ -231,10 +231,12 @@ async function onFiles(event: Event) {
                     {{ editor.detail.value.revision }}</span
                   >
                   <StatusBadge :status="editor.draft.value.status" />
-                  <Badge v-if="openIssues" variant="warning" size="sm">{{
+                  <InertPill v-if="openIssues" variant="warning" size="sm">{{
                     t('{count} open questions', { count: openIssues })
-                  }}</Badge>
-                  <Badge v-for="c in editor.detail.value?.collectionIds ?? []" :key="c" size="sm">{{ c }}</Badge>
+                  }}</InertPill>
+                  <InertPill v-for="c in editor.detail.value?.collectionIds ?? []" :key="c" size="sm">{{
+                    c
+                  }}</InertPill>
                 </p>
               </div>
             </div>
@@ -247,7 +249,7 @@ async function onFiles(event: Event) {
             >
               <div class="flex flex-wrap items-center gap-2">
                 <span class="mr-2 text-sm font-semibold">{{ t('Translation review') }}</span>
-                <Badge
+                <InertPill
                   v-for="review in reviews"
                   :key="review.code"
                   :variant="review.approved ? 'success' : 'warning'"
@@ -271,7 +273,7 @@ async function onFiles(event: Event) {
                   >
                     {{ review.label }} · {{ review.approved ? t('Confirmed') : t('Needs review') }}
                   </Button>
-                </Badge>
+                </InertPill>
               </div>
             </Card>
 

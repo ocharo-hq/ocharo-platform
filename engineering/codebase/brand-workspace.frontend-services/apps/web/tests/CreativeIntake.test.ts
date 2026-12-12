@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { readCreativeHandoff } from '@/domain/common/CreativeHandoff';
 import { useCommerce } from '@/application/common/hooks/UseCommerce';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';

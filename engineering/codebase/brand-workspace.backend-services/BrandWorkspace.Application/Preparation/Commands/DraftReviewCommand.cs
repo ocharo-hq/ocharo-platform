@@ -2,8 +2,8 @@ using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.Preparation.Enums;
 using BrandWorkspace.Domain.Preparation.Models;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Application.Preparation.Commands;
 

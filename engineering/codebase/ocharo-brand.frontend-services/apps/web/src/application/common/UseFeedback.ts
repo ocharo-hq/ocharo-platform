@@ -1,4 +1,4 @@
-import { createFeedbackBus } from '@wow-two-beta/fe/feedback';
+import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
 
 import { useUiLocale } from '../shared/UseUiLocale';
 

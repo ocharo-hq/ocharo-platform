@@ -10,7 +10,7 @@ using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Policies;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.FoundationServices;
 

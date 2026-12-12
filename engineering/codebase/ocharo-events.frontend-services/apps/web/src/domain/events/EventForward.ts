@@ -1,11 +1,11 @@
-import type { EventModel } from '@wow-two-beta/fe-events/contracts';
+import type { EventModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   eventTitle,
   formatEventDates,
   formatEventPlace,
   safeHttpUrl,
   type EventsLocale,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 interface EventLink {
   readonly url: string;

@@ -5,7 +5,7 @@ import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
 import { catalogueMetadata, eligibleCataloguePdf } from '@/domain/design/catalogue/CatalogueDocuments';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { useDesignPreflight } from '@/application/design/hooks/UseDesignPreflight';

@@ -3,9 +3,9 @@ using OcharoBrand.Api.Brand.Requests;
 using OcharoBrand.Application.Brand.Commands;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoBrand.Api.Brand.Controllers;
 

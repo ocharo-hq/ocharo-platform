@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using OcharoBrand.Application.Brand.Repositories;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Files;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files;
+using WoD.Sdk.Beta.Be.Files.Store;
 
 namespace OcharoBrand.Infrastructure.Brand;
 
@@ -23,7 +23,7 @@ public sealed class FilesMediaBackfill(IBrandRepository repository, IFileStoreBr
             var page = await files.ListAsync(new FileQuery { AppId = BrandFiles.AppId, Cursor = cursor, Limit = FilesConstants.MaxPageSize }, ct);
             if (page is Result<FilePage>.Failure failure)
             {
-                logger.LogWarning("Brand's file ids stay unfilled: WoW2 Files answered {Type}: {Message}", failure.Error.Type, failure.Error.Message);
+                logger.LogWarning("Brand's file ids stay unfilled: WoD Files answered {Type}: {Message}", failure.Error.Type, failure.Error.Message);
                 return;
             }
             var (items, next) = page is Result<FilePage>.Success success ? (success.Value.Items, success.Value.NextCursor) : ([], null);
@@ -37,6 +37,6 @@ public sealed class FilesMediaBackfill(IBrandRepository repository, IFileStoreBr
         while (cursor is not null && waiting.Count > 0);
 
         if (filled > 0 || waiting.Count > 0)
-            logger.LogInformation("Brand filled {Filled} file ids from WoW2 Files; {Waiting} still read from the local blob folder.", filled, waiting.Count);
+            logger.LogInformation("Brand filled {Filled} file ids from WoD Files; {Waiting} still read from the local blob folder.", filled, waiting.Count);
     }
 }

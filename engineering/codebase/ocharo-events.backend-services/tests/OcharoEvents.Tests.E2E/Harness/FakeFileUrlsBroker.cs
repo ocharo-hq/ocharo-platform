@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
 /// <summary>
-/// Stands in for WoW2 Files behind the event image route: each signed-URL request is recorded with the file and the spec
+/// Stands in for WoD Files behind the event image route: each signed-URL request is recorded with the file and the spec
 /// the route sent, and answers a link on a fake content host, so a test proves the route asks for the file the event named,
 /// never one the browser sent, and redirects to what Files answered. No call reaches a Files instance.
 /// </summary>

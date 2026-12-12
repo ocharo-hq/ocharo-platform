@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ToggleGroup } from '@wow-two-beta/fe/presentation/forms';
+import { ToggleGroup } from '@wod-sdk-beta/fe/presentation/forms';
 
 import type { EventPillChoiceFacet } from '@/domain/events/EventPillOption';
 
@@ -13,7 +13,7 @@ const model = defineModel<readonly string[]>({ required: true });
 
 <template>
   <ToggleGroup
-    type="multi"
+    is-multiple
     :is-attached="false"
     :aria-label="facet.label"
     :model-value="model"

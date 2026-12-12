@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace OcharoEvents.Tests.E2E;
 
 /// <summary>
-/// Access to the Events page's mirror of WoW2 Events (events-app.md #4, OE07): no session answers 401; a route organization
+/// Access to the Events page's mirror of WoD Events (events-app.md #4, OE07): no session answers 401; a route organization
 /// other than the session's, or one where the person lacks <c>events:read</c>, answers 404, so another organization's
 /// events are never disclosed; proposals and tracking need <c>events:track</c>. Runtime config, status, health and the
 /// session route stay anonymous.

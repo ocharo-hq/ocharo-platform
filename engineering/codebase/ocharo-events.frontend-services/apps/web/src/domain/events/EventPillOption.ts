@@ -1,5 +1,5 @@
 import type { Component } from 'vue';
-import type { EventsChoiceFacet, EventsFacetOption, EventsToggleFacet } from '@wow-two-beta/fe-events/kit';
+import type { EventsChoiceFacet, EventsFacetOption, EventsToggleFacet } from '@wod-sdk-beta/fe-events/kit';
 
 /**
  * The shapes of the region and kind pills once Ocharo has decorated the kit's neutral facets (`EventsFacet`, which carry no

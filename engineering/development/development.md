@@ -2,7 +2,7 @@
 
 *Last updated: 2026-10-19*
 
-Use shared wow-two conventions; repository documents carry only product-specific choices.
+Use shared WoD conventions; repository documents carry only product-specific choices.
 The initial bootstrap is one coordinated lane. Parallel business subsystems need an explicit vector
 ownership map before work divides; a frontend/backend split is not a business vector.
 
@@ -17,8 +17,9 @@ Execution: [version track](../planning/version-track/v0.1/v0.1.md).
 
 The repository `.nvmrc` pins Node `24.11.0`; the frontend pins pnpm through `packageManager`. Run `nvm use` at the
 repository root before entering either code directory. The backend `global.json` selects .NET SDK
-`10.0.300` with patch roll-forward. The default API build invokes the frontend package manager, so Node belongs on the backend
-build process's PATH too.
+`11.0.100` with feature roll-forward. The default API build invokes the frontend package manager, so Node belongs on the
+backend build process's PATH too. The `WoD.*` and `@wod-sdk-beta/*` packages come from GitHub Packages: every command that
+restores, installs or builds needs `WOD_PACKAGES_TOKEN` (a token with `read:packages`) in its environment, never in a file.
 
 From `engineering/codebase/brand-workspace.frontend-services/`:
 

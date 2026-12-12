@@ -6,13 +6,13 @@ using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Domain.Sourcing.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Infrastructure.Sourcing.Services;
 
 /// <summary>
-/// Enforces membership roles and validation for suppliers, contacts and shared media. With WoW2 Files, an original
+/// Enforces membership roles and validation for suppliers, contacts and shared media. With WoD Files, an original
 /// lands there once per organization and SHA-256 before its row is stored, and its 480 px variant serves as the
 /// thumbnail (research/files-adoption.md #10, #13).
 /// </summary>
@@ -293,10 +293,10 @@ public sealed class SourcingService(
         return Result<StoredContent>.Ok(new StoredContent("image/webp", null, bytes));
     }
 
-    /// <summary>Refuses a row whose bytes only WoW2 Files holds, in a run without it.</summary>
+    /// <summary>Refuses a row whose bytes only WoD Files holds, in a run without it.</summary>
     private static AppError Unavailable()
     {
-        return DeskErrors.Unavailable("This file is stored in WoW2 Files, which this run does not reach.");
+        return DeskErrors.Unavailable("This file is stored in WoD Files, which this run does not reach.");
     }
 
     private static void RequireEditor(OrganizationAccess access)

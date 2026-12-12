@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
 import { Check, ChevronDown } from 'lucide-vue-next';
-import { useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   CollapsibleGroup,
   CollapsibleGroupTrigger,
   CollapsibleGroupContent,
-} from '@wow-two-beta/fe/presentation/display';
-import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { EventsConstants } from '@wow-two-beta/fe-events/contracts';
-import type { EventsChoiceFacet } from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe/presentation/display';
+import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { EventsConstants } from '@wod-sdk-beta/fe-events/contracts';
+import type { EventsChoiceFacet } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { eventSourceTypeLabels, readSourceChannelKey, type EventSourceType } from '@/domain/events/EventSourceLinks';

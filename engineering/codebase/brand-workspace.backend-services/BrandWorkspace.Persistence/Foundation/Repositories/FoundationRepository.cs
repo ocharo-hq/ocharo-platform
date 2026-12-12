@@ -1,6 +1,6 @@
 using BrandWorkspace.Application.Foundation.Repositories;
 using Dapper;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 
 namespace BrandWorkspace.Persistence.Foundation.Repositories;
 

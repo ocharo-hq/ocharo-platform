@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { LabelText } from '@wow-two-beta/fe/presentation/display';
+import { LabelText } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
-import { useColorMode } from '@wow-two-beta/fe/foundation/primitives';
+import { useColorMode } from '@wod-sdk-beta/fe/foundation/primitives';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import CatalogueSelect from './CatalogueSelect.vue';
 import BuildIdentity from './BuildIdentity.vue';

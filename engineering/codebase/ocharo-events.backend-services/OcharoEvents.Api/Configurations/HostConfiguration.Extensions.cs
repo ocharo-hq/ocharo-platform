@@ -9,27 +9,27 @@ using OcharoEvents.Infrastructure.Preferences.Parsers;
 using OcharoEvents.Infrastructure.Preferences.Services;
 using OcharoEvents.Persistence;
 using OcharoEvents.Persistence.Preferences.Repositories;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Events.Client;
-using WoW.Two.Sdk.Beta.Be.Files.Client;
-using WoW.Two.Sdk.Beta.Be.Foundation.Configuration;
-using WoW.Two.Sdk.Beta.Be.Foundation.Options;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Observability.HealthChecks;
-using WoW.Two.Sdk.Beta.Be.Web.Json;
-using WoW.Two.Sdk.Beta.Be.Web.ProblemDetails;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Events.Client;
+using WoD.Sdk.Beta.Be.Files.Client;
+using WoD.Sdk.Beta.Be.Foundation.Configuration;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Observability.HealthChecks;
+using WoD.Sdk.Beta.Be.Web.Json;
+using WoD.Sdk.Beta.Be.Web.ProblemDetails;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace OcharoEvents.Api.Configurations;
 
 public static partial class HostConfiguration
 {
-    /// <summary>Holds the root URL of the WoW2 Events instance that serves the Events page.</summary>
+    /// <summary>Holds the root URL of the WoD Events instance that serves the Events page.</summary>
     private const string EventsBaseUrlKey = "Events:BaseUrl";
 
-    /// <summary>Holds the root URL of the WoW2 Files instance that keeps SCFD's copies of event images.</summary>
+    /// <summary>Holds the root URL of the WoD Files instance that keeps SCFD's copies of event images.</summary>
     private const string FilesBaseUrlKey = "Files:BaseUrl";
 
     /// <summary>Holds the read-only tenant API key of SCFD's Files tenant.</summary>
@@ -70,7 +70,7 @@ public static partial class HostConfiguration
     }
 
     /// <summary>
-    /// Registers the Events page's mirror of WoW2 Events through its published client, whose person flow exchanges the
+    /// Registers the Events page's mirror of WoD Events through its published client, whose person flow exchanges the
     /// signed-in person's BFF session token for one with Events' audience by this host's own Identity client
     /// (<c>Identity:Client</c>, client 11 <c>ocharo-events</c>). The service keeps no events store: a deployed run refuses
     /// to start without <see cref="EventsBaseUrlKey"/>, a local run without it answers 503 on the Events routes. Settings
@@ -83,7 +83,7 @@ public static partial class HostConfiguration
             .Validate<IConfiguration, IHostEnvironment>(
                 (events, configuration, environment) =>
                     !string.IsNullOrWhiteSpace(events.BaseUrl) || environment.IsLocalRun(configuration),
-                $"{EventsBaseUrlKey} is required: WoW2 Events serves the Events page, and this service keeps no events store.")
+                $"{EventsBaseUrlKey} is required: WoD Events serves the Events page, and this service keeps no events store.")
             .ValidateOnStart();
         builder.Services.AddEventsClient(_ => { });
         builder.Services.AddOptions<EventsClientOptions>().Configure<IConfiguration>((events, configuration) =>
@@ -102,13 +102,13 @@ public static partial class HostConfiguration
         builder.Services.AddHttpContextAccessor();
         // The Events page: the fe-events kit's routes, mirrored under the organization and passed through to Events.
         builder.Services.AddScoped<EventsApiService>();
-        // Telegram delivery: the organization's digests in WoW2 Events, through the same client and person flow.
+        // Telegram delivery: the organization's digests in WoD Events, through the same client and person flow.
         builder.Services.AddScoped<EventDigestsService>();
         return builder;
     }
 
     /// <summary>
-    /// Registers the event image route's reach to SCFD's stored copies: WoW2 Files over HTTP by a read-only tenant API key
+    /// Registers the event image route's reach to SCFD's stored copies: WoD Files over HTTP by a read-only tenant API key
     /// (<see cref="FilesBaseUrlKey"/> and <see cref="FilesApiKeyKey"/>). Both are optional: with either missing the client
     /// is left unconfigured, never resolved, and the route answers the image's source link. Settings read at resolve time,
     /// so a test host's settings decide.

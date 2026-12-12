@@ -1,7 +1,7 @@
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.Preparation.Enums;
 using BrandWorkspace.Domain.Preparation.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Application.Preparation.Repositories;
 
@@ -26,7 +26,7 @@ public interface IPreparationRepository
     Task<Result<MediaContent>> GetMediaContentAsync(Guid organizationId, Guid mediaId, CancellationToken token);
 
     /// <summary>
-    /// Reads an image's metadata and the WoW2 Files file holding its bytes, none while PostgreSQL alone holds them;
+    /// Reads an image's metadata and the WoD Files file holding its bytes, none while PostgreSQL alone holds them;
     /// not found when the organization lacks it.
     /// </summary>
     Task<Result<PreparationMediaFile>> GetMediaFileAsync(Guid organizationId, Guid mediaId, CancellationToken token);
@@ -78,7 +78,7 @@ public interface IPreparationRepository
     Task<Result<byte[]>> GetExportContentAsync(Guid organizationId, Guid exportId, CancellationToken token);
 
     /// <summary>
-    /// Reads the WoW2 Files file holding an export's ZIP, none while PostgreSQL alone holds it; not found when the
+    /// Reads the WoD Files file holding an export's ZIP, none while PostgreSQL alone holds it; not found when the
     /// organization lacks the export.
     /// </summary>
     Task<Result<ExportFileLookup>> GetExportFileAsync(Guid organizationId, Guid exportId, CancellationToken token);

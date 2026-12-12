@@ -1,6 +1,6 @@
 using BrandWorkspace.Application.Commerce.Models;
 using BrandWorkspace.Domain.Commerce.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Application.Commerce.Repositories;
 
@@ -87,7 +87,7 @@ public interface ICommerceRepository
     Task<CommerceBlob?> BlobAsync(Guid brandId, string sha256, CancellationToken token);
 
     /// <summary>
-    /// Reads the WoW2 Files file holding a brand's media; none when the brand lacks it or PostgreSQL alone holds it.
+    /// Reads the WoD Files file holding a brand's media; none when the brand lacks it or PostgreSQL alone holds it.
     /// </summary>
     Task<string?> MediaFileAsync(Guid brandId, string sha256, CancellationToken token);
 

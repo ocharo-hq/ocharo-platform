@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Card, LabelText } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
+import { Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 
 /** Reserves the identity editor's field groups while the first acknowledged draft loads. */
 defineOptions({ name: 'IdentityFormSkeleton' });

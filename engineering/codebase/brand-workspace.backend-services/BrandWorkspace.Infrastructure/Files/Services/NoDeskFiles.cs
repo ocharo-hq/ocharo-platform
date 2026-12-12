@@ -3,7 +3,7 @@ using BrandWorkspace.Application.Files.Services;
 
 namespace BrandWorkspace.Infrastructure.Files.Services;
 
-/// <summary>The store of a run without WoW2 Files: every byte stays in PostgreSQL.</summary>
+/// <summary>The store of a run without WoD Files: every byte stays in PostgreSQL.</summary>
 public sealed class NoDeskFiles : IDeskFileStore
 {
     public static readonly NoDeskFiles Instance = new();
@@ -27,5 +27,5 @@ public sealed class NoDeskFiles : IDeskFileStore
     public Task<byte[]> ReadAsync(string fileId, string sha256, CancellationToken token) => throw Disabled();
 
     private static InvalidOperationException Disabled() =>
-        new("WoW2 Files is not configured (Files:BaseUrl), yet a stored row names a Files file.");
+        new("WoD Files is not configured (Files:BaseUrl), yet a stored row names a Files file.");
 }

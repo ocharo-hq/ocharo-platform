@@ -1,6 +1,6 @@
-import { createApiClient, ApiFailureFactory, type ApiDecoder } from '@wow-two-beta/fe/foundation/http';
+import { createApiClient, ApiFailureFactory, type ApiDecoder } from '@wod-sdk-beta/fe/foundation/http';
 import type { SessionTransport } from '../common/WorkspaceApi';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { eachWithNulls, memberWithNulls, withNulls } from '@/integration/common/WireNulls';
 
 import {

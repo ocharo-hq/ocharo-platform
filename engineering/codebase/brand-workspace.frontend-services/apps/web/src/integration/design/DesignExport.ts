@@ -1,5 +1,5 @@
-import { createApiClient } from '@wow-two-beta/fe/foundation/http';
-import { AppErrorType, ResultExtensions, type AppError, type Result } from '@wow-two-beta/fe/foundation/results';
+import { createApiClient } from '@wod-sdk-beta/fe/foundation/http';
+import { AppErrorType, ResultExtensions, type AppError, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
 import { selectDesignPages } from '@/domain/design/DesignPageSelection';
 import { isSafeDesignSource, type DesignElement, type DesignPage, type DesignSnapshot } from '@/domain/common/models/EditorModels';

@@ -1,6 +1,6 @@
 using OcharoBrand.Application.Brand.Errors;
 using SkiaSharp;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Infrastructure.Brand;
 

@@ -2,7 +2,7 @@
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { useErrorToast } from "@/application/common/hooks/UseFeedback";
 import ContentSkeleton from "@/presentation/common/ContentSkeleton.vue";
-import { Button } from "@wow-two-beta/fe/presentation/actions";
+import { Button } from "@wod-sdk-beta/fe/presentation/actions";
 import { computed, onScopeDispose, ref, watch } from "vue";
 import { useCommerce } from "@/application/common/hooks/UseCommerce";
 import {

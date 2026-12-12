@@ -9,7 +9,7 @@ using SkiaSharp;
 namespace OcharoCatalogue.Tests.Harness;
 
 /// <summary>A fresh PostgreSQL database + real blob folder per test, wired exactly like the host; optionally on an in-memory
-/// WoW2 Files.</summary>
+/// WoD Files.</summary>
 public sealed class CatalogueHarness : IAsyncDisposable
 {
     public string Root { get; } = Path.Combine(Path.GetTempPath(), "ocharo-catalogue-tests", Guid.NewGuid().ToString("N"));
@@ -42,7 +42,7 @@ public sealed class CatalogueHarness : IAsyncDisposable
         Services = builder.Services.BuildServiceProvider();
     }
 
-    /// <summary>Creates a harness; with <paramref name="files"/>, Catalogue stores in that in-memory WoW2 Files.</summary>
+    /// <summary>Creates a harness; with <paramref name="files"/>, Catalogue stores in that in-memory WoD Files.</summary>
     /// <remarks>The database comes from the template, which holds every set at this build's level, so the store starts
     /// as a migrated, empty catalogue.</remarks>
     public static Task<CatalogueHarness> CreateAsync(

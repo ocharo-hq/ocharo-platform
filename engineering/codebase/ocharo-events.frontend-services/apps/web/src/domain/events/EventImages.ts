@@ -1,9 +1,9 @@
-import { EventsRoutes, type EventImage, type EventModel } from '@wow-two-beta/fe-events/contracts';
+import { EventsRoutes, type EventImage, type EventModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import { eventsApiPrefix } from './Events';
 
 /**
- * Event images: SCFD's stored copy of an image (`facts.images[].fileRef`) is served by this app's own backend from WoW2
+ * Event images: SCFD's stored copy of an image (`facts.images[].fileRef`) is served by this app's own backend from WoD
  * Files, never read from the browser by file id. The kit's card and detail take an `imageSrc` resolver: the address it
  * returns is the image they show, and when that address fails to load they fall back to the image's own source `url`, then
  * to the date tile (card) or no image (detail). An image without a `fileRef` resolves to `null`, so the kit shows its source

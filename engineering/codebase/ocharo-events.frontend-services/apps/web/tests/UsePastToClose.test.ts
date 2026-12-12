@@ -1,10 +1,10 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import type { TrackedEventModel, TrackingModel } from '@wow-two-beta/fe-events/contracts';
-import { toEventsFailure, type EventsClient } from '@wow-two-beta/fe-events/kit';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import type { TrackedEventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
+import { toEventsFailure, type EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import { usePastToClose } from '@/application/events/UsePastToClose';
 

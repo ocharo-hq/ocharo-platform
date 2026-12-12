@@ -6,7 +6,7 @@
 
   <ItemGroup>
     <!-- Kit: migration sets, snake_case naming, exception mapping. -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <!-- Read once, by the import of the retired SQLite store. -->

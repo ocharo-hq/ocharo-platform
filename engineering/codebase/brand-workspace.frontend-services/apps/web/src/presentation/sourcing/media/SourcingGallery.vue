@@ -2,7 +2,7 @@
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, reactive, ref, shallowRef, watch } from 'vue';
 import { FileText, Film, ImageIcon, MapPin, RefreshCw } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 
 import { notifyError, requestConfirmation, useErrorToast } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';

@@ -3,9 +3,9 @@ using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Application.Preferences.Queries;
 using OcharoEvents.Infrastructure.Mediation;
 using OcharoEvents.Infrastructure.Preferences.Services;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Infrastructure.Preferences.Handlers;
 

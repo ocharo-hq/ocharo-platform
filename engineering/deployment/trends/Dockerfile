@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
-# Build context: engineering/codebase.
+# Build context: engineering/codebase. The install and the publish take the BuildKit secret wod_packages_token.
 FROM node:24.11.0-alpine AS spa
 WORKDIR /spa
 RUN corepack enable && corepack prepare pnpm@10.33.2 --activate
-COPY ocharo-trends.frontend-services/package.json ocharo-trends.frontend-services/pnpm-workspace.yaml ocharo-trends.frontend-services/pnpm-lock.yaml ./
+COPY ocharo-trends.frontend-services/package.json ocharo-trends.frontend-services/pnpm-workspace.yaml ocharo-trends.frontend-services/pnpm-lock.yaml ocharo-trends.frontend-services/.npmrc ./
 COPY ocharo-trends.frontend-services/apps/web/package.json ./apps/web/
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN pnpm install --frozen-lockfile
 COPY ocharo-trends.frontend-services/apps/web/index.html ocharo-trends.frontend-services/apps/web/vite.config.ts ocharo-trends.frontend-services/apps/web/tsconfig*.json ./apps/web/
 COPY ocharo-trends.frontend-services/apps/web/src/ ./apps/web/src/
 ARG APP_VERSION
@@ -16,7 +16,8 @@ WORKDIR /src
 COPY ocharo-trends.backend-services/ ./
 COPY --from=spa /spa/apps/web/dist ./OcharoTrends.Api/wwwroot
 ARG APP_VERSION
-RUN dotnet publish OcharoTrends.Api/OcharoTrends.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish OcharoTrends.Api/OcharoTrends.Api.csproj -c Release -o /app -p:RestoreLockedMode=true -p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app

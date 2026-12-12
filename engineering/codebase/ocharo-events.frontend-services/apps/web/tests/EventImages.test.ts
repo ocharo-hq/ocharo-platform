@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EventModel } from '@wow-two-beta/fe-events/contracts';
+import type { EventModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import { eventImagePath, storedImageSrc } from '@/domain/events/EventImages';
 

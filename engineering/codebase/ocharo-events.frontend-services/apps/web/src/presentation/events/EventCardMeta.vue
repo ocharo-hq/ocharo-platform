@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Calendar, MapPin } from 'lucide-vue-next';
-import { eventsText } from '@wow-two-beta/fe-events/kit';
+import { eventsText } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 

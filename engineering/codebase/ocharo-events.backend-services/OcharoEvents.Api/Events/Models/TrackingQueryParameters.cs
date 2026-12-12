@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Events;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
-/// <summary>Holds the tracking list's filters as the <c>fe-events</c> client names them in the query, which are WoW2
+/// <summary>Holds the tracking list's filters as the <c>fe-events</c> client names them in the query, which are WoD
 /// Events' own (<see cref="TrackingQuery"/>'s properties in camelCase; lists as repeated keys, such as
 /// <c>excludeStages=skipped&amp;excludeStages=rejected</c>); the tracking facets read takes the same query.</summary>
 public sealed class TrackingQueryParameters

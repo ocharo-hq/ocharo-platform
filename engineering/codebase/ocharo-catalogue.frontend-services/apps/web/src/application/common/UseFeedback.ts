@@ -1,7 +1,7 @@
 import { h, readonly, shallowRef, watch, type Ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useUiLocale } from '../shared/UseUiLocale';
-import { createFeedbackBus, NoticeCategory } from '@wow-two-beta/fe/feedback';
+import { createFeedbackBus, NoticeCategory } from '@wod-sdk-beta/fe/feedback';
 
 interface Confirmation {
   message: string;

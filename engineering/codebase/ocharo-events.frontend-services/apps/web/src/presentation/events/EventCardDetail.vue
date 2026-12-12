@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ExternalLink } from 'lucide-vue-next';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { CoarseHitArea } from '@wow-two-beta/fe/foundation/styles';
-import type { EventCardDetailSlot } from '@wow-two-beta/fe-events/kit';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
+import type { EventCardDetailSlot } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { eventSourceLinks, eventSourceTypeLabels } from '@/domain/events/EventSourceLinks';

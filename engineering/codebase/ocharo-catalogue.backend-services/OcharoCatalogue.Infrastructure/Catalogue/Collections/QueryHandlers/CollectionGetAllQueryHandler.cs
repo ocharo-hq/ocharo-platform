@@ -2,8 +2,8 @@ using OcharoCatalogue.Application.Catalogue.Collections.Models;
 using OcharoCatalogue.Application.Catalogue.Collections.Queries;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Infrastructure.Catalogue.Collections.Mappers;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Collections.QueryHandlers;
 

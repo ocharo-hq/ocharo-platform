@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Build context: engineering/codebase/. No frontend is built for the worker.
+# Build context: engineering/codebase/. No frontend is built for the worker. The publish restores from
+# GitHub Packages, so the build takes the BuildKit secret wod_packages_token.
 FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
 ARG APP_VERSION
 ARG VCS_REF
@@ -9,7 +10,8 @@ COPY brand-workspace.backend-services/ ./
 # Shared domain projects are referenced by the adopted Commerce services.
 COPY ocharo-brand.backend-services/ /src/ocharo-brand.backend-services/
 COPY ocharo-catalogue.backend-services/ /src/ocharo-catalogue.backend-services/
-RUN dotnet publish BrandWorkspace.Worker/BrandWorkspace.Worker.csproj \
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish BrandWorkspace.Worker/BrandWorkspace.Worker.csproj \
     --configuration Release --output /app/publish \
     -p:BuildSpa=false -p:UseAppHost=false -p:RestoreLockedMode=true
 

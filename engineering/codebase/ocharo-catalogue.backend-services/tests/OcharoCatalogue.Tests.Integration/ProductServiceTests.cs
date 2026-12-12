@@ -1,6 +1,6 @@
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace OcharoCatalogue.Tests.Integration;
 

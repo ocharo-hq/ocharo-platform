@@ -6,7 +6,7 @@ The service's place in schema `ocharo_events` of the product database (PostgreSQ
 migration set (`Migrations/NNN-name/{Apply,Rollback}.sql`), the Data Protection key ring table
 (`PostgresXmlRepository`), each person's saved Events filters (`Preferences/Repositories/UserEventsFiltersRepository`, table
 `user_events_filters`) and `OcharoEventsDbContext`, which maps no table and serves the readiness check. Event rows live in
-WoW2 Events, never here.
+WoD Events, never here.
 
 Both tables are reached as the key ring reaches its own: hand-written SQL over the shared `NpgsqlDataSource`, no EF mapping,
 so the context stays the readiness probe's handle and a save is one `INSERT … ON CONFLICT (user_id, organization_id) DO

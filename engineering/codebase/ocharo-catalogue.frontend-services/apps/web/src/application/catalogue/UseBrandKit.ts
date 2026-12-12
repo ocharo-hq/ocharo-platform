@@ -1,6 +1,6 @@
 import { computed, toRaw } from 'vue';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { useAppQuery } from '@wow-two-beta/fe/query';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { useAppQuery } from '@wod-sdk-beta/fe/query';
 import { brandContactLines, type BrandKit } from '../../domain/catalogue/BrandKit';
 import { fetchBrandKit } from '../../integration/brand';
 import { useBrandApiUrl } from '../shared/UseOcharoApps';

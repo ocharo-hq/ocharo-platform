@@ -1,8 +1,8 @@
 import { computed, ref, toRaw } from 'vue';
-import { AuthStatus, BffSessionExtensions } from '@wow-two-beta/fe/auth';
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import { useAppQuery, useQueryCache } from '@wow-two-beta/fe/query';
+import { AuthStatus, BffSessionExtensions } from '@wod-sdk-beta/fe/auth';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 import type {
   BrandAppearance,
   BrandIdentity,

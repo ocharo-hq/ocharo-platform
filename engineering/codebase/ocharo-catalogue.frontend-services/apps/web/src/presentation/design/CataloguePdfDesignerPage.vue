@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, ref } from 'vue';
@@ -23,8 +23,8 @@ import type { CatalogueBinding, DesignElement, DesignPage } from '../../domain/d
 import CatalogueDesignerBar from './CatalogueDesignerBar.vue';
 import CatalogueSharedSettings from './CatalogueSharedSettings.vue';
 import DesignCanvas from './DesignCanvas.vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import {
   CheckboxField,
   ColorPicker,
@@ -33,7 +33,7 @@ import {
   SliderInput,
   TextAreaInput,
   TextInput,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
 defineOptions({ name: 'CataloguePdfDesignerPage' });
@@ -545,7 +545,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                     min="-180"
                     max="180"
                     v-bind="{ step: '1' }"
-                    @update:model-value="(value) => editElement({ rotation: Number(value) })"
+                    @update:model-value="(value) => editElement({ rotation: value })"
                   />
                 </Field>
                 <Field :label="t('Opacity')">
@@ -554,7 +554,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                     min="0"
                     max="1"
                     v-bind="{ step: '.05' }"
-                    @update:model-value="(value) => editElement({ opacity: Number(value) })"
+                    @update:model-value="(value) => editElement({ opacity: value })"
                   />
                 </Field>
                 <template v-if="element.type === 'text'"
@@ -648,7 +648,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                       min="1"
                       max="5"
                       v-bind="{ step: '.05' }"
-                      @update:model-value="(value) => editElement({ zoom: Number(value) })"
+                      @update:model-value="(value) => editElement({ zoom: value })"
                     />
                   </Field>
                   <Field :label="t('Horizontal crop')">
@@ -656,7 +656,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                       :model-value="element.cropX ?? 50"
                       min="0"
                       max="100"
-                      @update:model-value="(value) => editElement({ cropX: Number(value) })"
+                      @update:model-value="(value) => editElement({ cropX: value })"
                     />
                   </Field>
                   <Field :label="t('Vertical crop')">
@@ -664,7 +664,7 @@ const resultBusy = computed(() => editor.loading.value || refreshing.value);
                       :model-value="element.cropY ?? 50"
                       min="0"
                       max="100"
-                      @update:model-value="(value) => editElement({ cropY: Number(value) })"
+                      @update:model-value="(value) => editElement({ cropY: value })"
                     />
                   </Field>
                   <CatalogueSelect

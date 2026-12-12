@@ -1,5 +1,5 @@
 import type { DesignKind, DesignSnapshot } from '@/domain/common/models/EditorModels';
-import { createApiClient, type ApiClientOptions } from '@wow-two-beta/fe/foundation/http';
+import { createApiClient, type ApiClientOptions } from '@wod-sdk-beta/fe/foundation/http';
 
 import type { DraftInput } from '@/domain/common/models/Workspace';
 

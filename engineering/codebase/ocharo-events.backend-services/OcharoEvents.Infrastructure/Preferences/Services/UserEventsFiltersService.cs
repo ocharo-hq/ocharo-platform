@@ -2,7 +2,7 @@ using OcharoEvents.Application.Access.Models;
 using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Application.Preferences.Repositories;
 using OcharoEvents.Infrastructure.Preferences.Parsers;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Preferences.Services;
 

@@ -1,6 +1,6 @@
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
 
-/// <summary>Holds the names Catalogue's files carry in WoW2 Files, the same the migration manifest gives the files it
+/// <summary>Holds the names Catalogue's files carry in WoD Files, the same the migration manifest gives the files it
 /// moves.</summary>
 public static class CatalogueFiles
 {

@@ -3,7 +3,7 @@ using BrandWorkspace.Application.Files.Models;
 
 namespace BrandWorkspace.Application.Files.Services;
 
-/// <summary>Desk's media in WoW2 Files. A run with <c>Files:BaseUrl</c> unset has none (<see cref="NoDeskFiles"/>), and
+/// <summary>Desk's media in WoD Files. A run with <c>Files:BaseUrl</c> unset has none (<see cref="NoDeskFiles"/>), and
 /// stores and reads bytes in PostgreSQL as before.</summary>
 /// <remarks>
 /// A person's request calls Files with their exchanged token, anything else (the import CLI, the boot backfill,
@@ -13,7 +13,7 @@ namespace BrandWorkspace.Application.Files.Services;
 /// </remarks>
 public interface IDeskFileStore
 {
-    /// <summary>Tells whether this run stores media in WoW2 Files.</summary>
+    /// <summary>Tells whether this run stores media in WoD Files.</summary>
     bool IsEnabled { get; }
 
     /// <summary>

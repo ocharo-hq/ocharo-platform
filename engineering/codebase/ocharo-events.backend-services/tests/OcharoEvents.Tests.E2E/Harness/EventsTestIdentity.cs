@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
 namespace OcharoEvents.Tests.Harness;
 
@@ -47,7 +47,7 @@ internal static class EventsTestIdentity
         .ToDictionary(person => person.Subject, StringComparer.Ordinal);
 
     /// <summary>Settings that satisfy <c>Identity:Client</c> validation without any network call to the authority, point
-    /// WoW2 Events at a stand-in address the fake brokers answer for, and open <paramref name="database"/> (else a fresh
+    /// WoD Events at a stand-in address the fake brokers answer for, and open <paramref name="database"/> (else a fresh
     /// product database, migrated as the deploy step leaves it).</summary>
     public static Dictionary<string, string?> Settings(string? database = null) => new()
     {
@@ -57,7 +57,7 @@ internal static class EventsTestIdentity
         ["Identity:Client:CookieName"] = CookieName,
         ["Events:BaseUrl"] = EventsHost.EventsUrl,
         ["ConnectionStrings:Database"] = database ?? EventsTestDatabase.CreateAsync().GetAwaiter().GetResult(),
-        [WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke.MigrationConstants.OwnerInstanceConfigurationKey] = EventsTestDatabase.OwnerInstance,
+        [WoD.Sdk.Beta.Be.Data.Migrations.Bespoke.MigrationConstants.OwnerInstanceConfigurationKey] = EventsTestDatabase.OwnerInstance,
     };
 
     /// <summary>Replaces the BFF cookie scheme's handler with the header-driven test handler.</summary>

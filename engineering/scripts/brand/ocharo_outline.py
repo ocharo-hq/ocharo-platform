@@ -1,7 +1,7 @@
 """Outlines a raster ink at its native size for build-ocharo-svg.py: no upscaling.
 
 An alpha mask is contoured at 50% with marching squares (sub-pixel crossings), split at corners and fitted with cubic
-Beziers (Schneider). Copied from SCFD (wow-two-sdk-beta.harvest scripts/brand/scfd_outline.py).
+Beziers (Schneider). Copied from SCFD (wod-sdk-beta.scfd scripts/brand/scfd_outline.py).
 """
 import math
 import sys

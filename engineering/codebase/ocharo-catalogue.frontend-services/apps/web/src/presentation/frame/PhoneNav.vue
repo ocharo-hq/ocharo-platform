@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Ellipsis, X } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { BottomNavMenu, BottomNavMenuItem } from '@wow-two-beta/fe/presentation/nav';
-import { Modal, ModalContent, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/fe/presentation/nav';
+import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { CatalogueSections, type CatalogueSection } from '../../domain/shared/CatalogueSections';

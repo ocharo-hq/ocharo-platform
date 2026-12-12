@@ -1,9 +1,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DeviceClass } from '@wow-two-beta/fe/foundation/device';
-import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import type { EventsChoiceFacet, EventsFacet } from '@wow-two-beta/fe-events/kit';
+import { DeviceClass } from '@wod-sdk-beta/fe/foundation/device';
+import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import type { EventsChoiceFacet, EventsFacet } from '@wod-sdk-beta/fe-events/kit';
 
 import { calendarEventCap } from '@/application/events/UseEventsCalendar';
 import { forgetSavedFiltersWarning, savedFiltersDelay } from '@/application/events/UseSavedFilters';
@@ -399,7 +399,7 @@ describe('calendar filter card', () => {
     pills(label).find((button) => button.attributes('aria-label')?.startsWith(text))!;
   const labelled = (label: string) => pills(label).map((button) => button.attributes('aria-label'));
   const matchPill = () => card().get('[data-filter-summary-count] > span > span').text();
-  /** The kind dropdown (the SDK `ChipSelect`): its field, its panel's rows and the kinds chosen, by label. */
+  /** The kind dropdown (the SDK `PillSelect`): its field, its panel's rows and the kinds chosen, by label. */
   const kindField = () => card().get('[data-test="event-kind-select"]');
   const kindRows = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
   const kindRow = (label: string) => kindRows().find((row) => row.querySelector('.truncate')?.textContent === label)!;
@@ -407,7 +407,7 @@ describe('calendar filter card', () => {
   const kindsLabelled = () => kindRows().map((row) => row.textContent!.trim());
   const chosenKinds = () =>
     kindField()
-      .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+      .findAll('[data-pill-select-pills] > [data-pill-select-pill]')
       .map((chip) => chip.attributes('aria-label'));
   async function openKinds() {
     if (document.querySelector('[role="listbox"]')) return;
@@ -906,7 +906,7 @@ describe('calendar filter card', () => {
     (wrapper!.getComponent(EventRegionPills).props('facet') as EventPillChoiceFacet)
       .options as readonly EventPillOption[];
   const kindOptions = () =>
-    wrapper!.getComponent({ name: 'ChipSelect' }).props('options') as readonly EventPillOption[];
+    wrapper!.getComponent({ name: 'PillSelect' }).props('options') as readonly EventPillOption[];
 
   it('puts the region and kind icons in the fixed order', async () => {
     answers = [scoped];
@@ -944,7 +944,7 @@ describe('calendar filter card', () => {
       expect(tooltip.props('openDelay')).toBe(350);
       expect(tooltip.props('fadeDuration')).toBe(200);
     }
-    const select = wrapper!.getComponent({ name: 'ChipSelect' });
+    const select = wrapper!.getComponent({ name: 'PillSelect' });
     expect(select.props('hintOpenDelay')).toBe(350);
     expect(select.props('hintFadeDuration')).toBe(200);
     expect(regionOptions().map((option) => option.hint?.description)).toEqual([
@@ -991,11 +991,11 @@ describe('saved filters on the calendar', () => {
       .get(`[role="group"][aria-label="${label}"]`)
       .findAll('button')
       .find((button) => button.attributes('aria-label')?.startsWith(text))!;
-  /** The kind dropdown (the SDK `ChipSelect`): the kinds chosen by label, and a pick in its panel. */
+  /** The kind dropdown (the SDK `PillSelect`): the kinds chosen by label, and a pick in its panel. */
   const kindField = () => card().get('[data-test="event-kind-select"]');
   const chosenKinds = () =>
     kindField()
-      .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+      .findAll('[data-pill-select-pills] > [data-pill-select-pill]')
       .map((chip) => chip.attributes('aria-label'));
   async function toggleKind(label: string) {
     if (!document.querySelector('[role="listbox"]')) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useLocaleFormatters } from '@wow-two-beta/fe/foundation/i18n';
+import { useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
 import {
   MultiSelectPicker,
   MultiSelectPickerContent,
@@ -11,8 +11,8 @@ import {
   SelectPickerItem,
   SelectPickerTrigger,
   type SelectPickerOption,
-} from '@wow-two-beta/fe/presentation/forms';
-import { EventsFacetKind, type EventsChoiceFacet, type EventsFilterLabels } from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe/presentation/forms';
+import { EventsFacetKind, type EventsChoiceFacet, type EventsFilterLabels } from '@wod-sdk-beta/fe-events/kit';
 
 import EventFilterSelection from './EventFilterSelection.vue';
 import EventSourcePicker from './EventSourcePicker.vue';

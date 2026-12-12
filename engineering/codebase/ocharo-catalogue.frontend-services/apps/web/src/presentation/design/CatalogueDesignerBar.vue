@@ -7,9 +7,9 @@ import type { CatalogueDocumentControls } from '../../application/design/UseCata
 import { catalogueLanguages, type CatalogueLanguage } from '../../domain/catalogue/CatalogueLanguages';
 import { catalogueSettings, defaultCopy, refreshCatalogue } from '../../domain/design/CatalogueDesign';
 import { localizeOriginalCopy } from '../../domain/design/OriginalCatalogue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { Field, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { Field, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 defineOptions({ name: 'CatalogueDesignerBar' });
 const props = defineProps<{ editor: CatalogueDocumentControls; mode: 'web' | 'pdf' }>(),

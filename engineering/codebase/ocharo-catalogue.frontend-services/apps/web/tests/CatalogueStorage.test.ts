@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeUiLocale, useUiLocale } from '../src/application/shared/UseUiLocale';
-import { sessionStorageStorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { sessionStorageStorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 
 /** Where the operator's interface language was remembered before the interface became English only; no longer read. */
 const LocaleKey = 'ocharo.operator.locale';

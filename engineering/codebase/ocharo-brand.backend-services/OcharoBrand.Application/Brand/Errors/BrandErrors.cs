@@ -1,6 +1,6 @@
 using OcharoBrand.Application.Brand.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
 namespace OcharoBrand.Application.Brand.Errors;
 
@@ -30,15 +30,15 @@ public static class BrandErrors
     public static AppError ImageTypeUnsupported() =>
         Coded(AppErrorType.UnsupportedMediaType, "Only PNG, JPEG and WebP images are accepted.", BrandErrorCodes.ImageTypeUnsupported);
 
-    /// <summary>A stored file WoW2 Files no longer holds.</summary>
-    public static AppError FilesGone() => AppErrorFactory.NotFound("The file is gone from WoW2 Files.");
+    /// <summary>A stored file WoD Files no longer holds.</summary>
+    public static AppError FilesGone() => AppErrorFactory.NotFound("The file is gone from WoD Files.");
 
-    /// <summary>WoW2 Files out of reach.</summary>
-    public static AppError FilesUnavailable() => AppErrorFactory.ExternalUnavailable("WoW2 Files is unavailable; try again shortly.");
+    /// <summary>WoD Files out of reach.</summary>
+    public static AppError FilesUnavailable() => AppErrorFactory.ExternalUnavailable("WoD Files is unavailable; try again shortly.");
 
-    /// <summary>A WoW2 Files refusal Brand has no closer kind for.</summary>
+    /// <summary>A WoD Files refusal Brand has no closer kind for.</summary>
     public static AppError FilesRefused(string message) =>
-        Coded(AppErrorType.ExternalRejected, $"WoW2 Files refused the call: {message}", BrandErrorCodes.FilesRefused);
+        Coded(AppErrorType.ExternalRejected, $"WoD Files refused the call: {message}", BrandErrorCodes.FilesRefused);
 
     /// <summary>A private API request without a session.</summary>
     public static AppError SignInRequired() =>

@@ -1,5 +1,5 @@
-import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
 /** The public settings the Events API serves for this environment, as raw text keyed by their config names. */
 export type RuntimeConfigValues = Readonly<Record<string, string | undefined>>;

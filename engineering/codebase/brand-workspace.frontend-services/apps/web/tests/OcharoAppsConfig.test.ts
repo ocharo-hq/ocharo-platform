@@ -2,7 +2,7 @@ import { defineComponent, h } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConfigError, staticSource } from '@wow-two-beta/fe/foundation/config';
+import { ConfigError, staticSource } from '@wod-sdk-beta/fe/foundation/config';
 
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import {

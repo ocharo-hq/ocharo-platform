@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using System.Text.Json;
 using AwesomeAssertions;
 using BrandWorkspace.Application.Commerce.Models;

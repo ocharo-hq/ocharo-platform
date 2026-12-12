@@ -12,8 +12,8 @@ using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using OcharoCatalogue.Persistence;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
-using WoW.Two.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace OcharoCatalogue.Tests.E2E;
 

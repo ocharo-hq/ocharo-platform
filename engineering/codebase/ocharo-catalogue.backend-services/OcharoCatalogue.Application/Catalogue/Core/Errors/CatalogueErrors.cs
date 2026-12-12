@@ -1,5 +1,5 @@
 using OcharoCatalogue.Application.Catalogue.Core.Constants;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Application.Catalogue.Core.Errors;
 
@@ -56,14 +56,14 @@ public static class CatalogueErrors
         return AppError.Of(AppErrorType.UnsupportedMediaType, message);
     }
 
-    /// <summary>Creates the error of WoW2 Files being unreachable just now.</summary>
+    /// <summary>Creates the error of WoD Files being unreachable just now.</summary>
     /// <param name="message">What to do, as the person reads it.</param>
     public static AppError FilesUnavailable(string message)
     {
         return AppError.Of(AppErrorType.ExternalUnavailable, message);
     }
 
-    /// <summary>Creates the error of a call WoW2 Files refused.</summary>
+    /// <summary>Creates the error of a call WoD Files refused.</summary>
     /// <param name="message">The refusal, as the person reads it.</param>
     public static AppError FilesRefused(string message)
     {

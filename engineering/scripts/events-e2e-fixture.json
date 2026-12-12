@@ -11,7 +11,7 @@
     "contentProjection": "Smoke Test Young Designers Fashion Show. Designers show their collections in Tashkent. Entry by registration."
   },
   "envelope": {
-    "schema": "wow2.post.v1",
+    "schema": "wod.post.v1",
     "type": "event",
     "title": "Smoke Test Young Designers Fashion Show",
     "text": "Designers show their collections in Tashkent. Entry by registration.",

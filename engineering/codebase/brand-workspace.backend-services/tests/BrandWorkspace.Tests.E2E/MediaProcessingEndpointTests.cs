@@ -19,10 +19,10 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.Tokens;
 using SkiaSharp;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
-using WoW.Two.Sdk.Beta.Be.Identity.Signals;
-using WoW.Two.Sdk.Beta.Be.Identity.Testing;
-using WoW.Two.Sdk.Beta.Be.Media.BackgroundRemoval;
+using WoD.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Identity.Signals;
+using WoD.Sdk.Beta.Be.Identity.Testing;
+using WoD.Sdk.Beta.Be.Media.BackgroundRemoval;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { vi } from 'vitest';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 
 import { RefreshMinimumMs } from '../../src/application/brand/UseBrand';
 import type { DraftView } from '../../src/domain/brand/BrandModels';

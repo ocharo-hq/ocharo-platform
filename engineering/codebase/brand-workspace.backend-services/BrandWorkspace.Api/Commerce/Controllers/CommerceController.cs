@@ -7,10 +7,10 @@ using BrandWorkspace.Application.Commerce.Queries;
 using BrandWorkspace.Domain.Commerce.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace BrandWorkspace.Api.Commerce.Controllers;
 
@@ -73,7 +73,7 @@ public sealed class CommerceController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Takes a preparation image into the brand; with WoW2 Files the brand references its file instead of copying its
+    /// Takes a preparation image into the brand; with WoD Files the brand references its file instead of copying its
     /// bytes.
     /// </summary>
     [HttpPost("brands/{brandId:guid}/commerce/media")]

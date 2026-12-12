@@ -24,28 +24,28 @@ using OcharoCatalogue.Persistence;
 using OcharoCatalogue.Persistence.Catalogue;
 using OcharoCatalogue.Persistence.Import;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
-using WoW.Two.Sdk.Beta.Be.Data.EntityFrameworkCore;
-using WoW.Two.Sdk.Beta.Be.Data.Errors;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Files.Client;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Options;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Validation;
-using WoW.Two.Sdk.Beta.Be.Foundation.Validation;
-using WoW.Two.Sdk.Beta.Be.Observability.HealthChecks;
-using WoW.Two.Sdk.Beta.Be.Storage.Core;
-using WoW.Two.Sdk.Beta.Be.Storage.FileSystem;
-using WoW.Two.Sdk.Beta.Be.Web.Json;
-using WoW.Two.Sdk.Beta.Be.Web.ProblemDetails;
+using WoD.Sdk.Beta.Be.Data;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Data.Errors;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Files.Client;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Validation;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Observability.HealthChecks;
+using WoD.Sdk.Beta.Be.Storage.Core;
+using WoD.Sdk.Beta.Be.Storage.FileSystem;
+using WoD.Sdk.Beta.Be.Web.Json;
+using WoD.Sdk.Beta.Be.Web.ProblemDetails;
 
 namespace OcharoCatalogue.Api.Configurations;
 
 public static partial class HostConfiguration
 {
-    /// <summary>Holds the root URL of the WoW2 Files instance Catalogue stores its product images and release artifacts
+    /// <summary>Holds the root URL of the WoD Files instance Catalogue stores its product images and release artifacts
     /// in; unset, they stay in the local blob folder and the database.</summary>
     private const string FilesBaseUrlKey = "Files:BaseUrl";
 
@@ -186,7 +186,7 @@ public static partial class HostConfiguration
             .UseMiddleware<LegacyStoreGateMiddleware>();
     }
 
-    /// <summary>Registers the media and release-artifact stores: WoW2 Files over HTTP when <see
+    /// <summary>Registers the media and release-artifact stores: WoD Files over HTTP when <see
     /// cref="FilesBaseUrlKey"/> is
     /// set, by tokens of Catalogue's own Identity client (a person's exchanged within their session, Catalogue's own
     /// otherwise), else the local blob folder and the database. Both read at resolve time, so a test host's settings decide
@@ -222,7 +222,7 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Tells whether this run stores product images and release artifacts in WoW2 Files.</summary>
+    /// <summary>Tells whether this run stores product images and release artifacts in WoD Files.</summary>
     private static bool UsesFiles(IServiceProvider provider) =>
         provider.GetRequiredService<IConfiguration>()[FilesBaseUrlKey] is { Length: > 0 };
 
@@ -237,7 +237,7 @@ public static partial class HostConfiguration
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            logger.LogWarning(exception, "Catalogue's file ids stay unfilled: WoW2 Files could not be reached at boot.");
+            logger.LogWarning(exception, "Catalogue's file ids stay unfilled: WoD Files could not be reached at boot.");
         }
     }
 

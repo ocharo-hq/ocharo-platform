@@ -1,8 +1,8 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ApiFailureFactory } from '@wow-two-beta/fe/foundation/http';
-import type { TrackedEventModel, TrackingModel } from '@wow-two-beta/fe-events/contracts';
-import { toEventsFailure } from '@wow-two-beta/fe-events/kit';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import type { TrackedEventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
+import { toEventsFailure } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { ocharoWorkflow } from '@/domain/events/Events';

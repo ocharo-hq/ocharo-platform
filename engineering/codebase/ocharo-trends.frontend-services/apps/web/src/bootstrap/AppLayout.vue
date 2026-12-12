@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
-import { AppFrame, type AppFrameAccount } from '@wow-two-beta/fe/presentation/layout';
+import { AppFrame, type AppFrameAccount } from '@wod-sdk-beta/fe/presentation/layout';
 import { useReviewSession } from '../application/trends/UseTrends';
 
 const route = useRoute();

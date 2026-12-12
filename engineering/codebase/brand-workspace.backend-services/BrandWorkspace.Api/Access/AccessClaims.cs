@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using WoW.Two.Sdk.Beta.Be.Identity.Core.Organizations;
+using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
 namespace BrandWorkspace.Api.Access;
 

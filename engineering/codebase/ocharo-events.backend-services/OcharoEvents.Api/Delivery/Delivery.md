@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-19*
 
-The organization's Telegram delivery (tasks-platform.md O17): WoW2 Events' scheduled digests of the Events page's catalog,
+The organization's Telegram delivery (tasks-platform.md O17): WoD Events' scheduled digests of the Events page's catalog,
 mirrored under `api/organizations/{organizationId}/delivery/api/events/v1/catalogs/{catalog}/digests`, so the page's
 `fe-events` editor (`DigestsPanel`) calls them with the prefix `/api/organizations/{organizationId}/delivery`.
 

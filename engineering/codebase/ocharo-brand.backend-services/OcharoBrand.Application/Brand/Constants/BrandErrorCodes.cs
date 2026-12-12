@@ -12,7 +12,7 @@ public static class BrandErrorCodes
     /// <summary>An upload that is not a PNG, JPEG or WebP image.</summary>
     public const string ImageTypeUnsupported = "image_type_unsupported";
 
-    /// <summary>A WoW2 Files call refused for a reason Brand has no closer kind for.</summary>
+    /// <summary>A WoD Files call refused for a reason Brand has no closer kind for.</summary>
     public const string FilesRefused = "files_refused";
 
     /// <summary>A private API request without a session.</summary>

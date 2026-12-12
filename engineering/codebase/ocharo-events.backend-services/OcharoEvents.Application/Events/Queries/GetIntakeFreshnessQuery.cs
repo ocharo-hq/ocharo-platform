@@ -1,6 +1,6 @@
-using WoW.Two.Sdk.Beta.Be.Events.Intake;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Events.Intake;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Application.Events.Queries;
 

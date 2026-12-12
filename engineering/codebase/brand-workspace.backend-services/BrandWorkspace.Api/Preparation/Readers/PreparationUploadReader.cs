@@ -3,7 +3,7 @@ using BrandWorkspace.Api.Preparation.Models;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Infrastructure.Preparation.Services;
 using Microsoft.AspNetCore.Http.Features;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Api.Preparation.Readers;
 

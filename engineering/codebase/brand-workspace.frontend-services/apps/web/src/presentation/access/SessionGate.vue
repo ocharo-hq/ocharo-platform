@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { useAuth } from '@wow-two-beta/fe/auth';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { useAuth } from '@wod-sdk-beta/fe/auth';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { Session } from '@/domain/common/models/Workspace';

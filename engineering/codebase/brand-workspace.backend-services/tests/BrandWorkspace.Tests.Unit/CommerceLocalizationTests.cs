@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using System.Text.Json;
 using AwesomeAssertions;
 using BrandWorkspace.Application.Commerce.Models;

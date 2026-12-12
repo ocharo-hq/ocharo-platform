@@ -48,7 +48,7 @@ function forbidLayers(layers, additional = []) {
         message: `This layer cannot depend on ${layer}.`,
       })),
       ...additional,
-      { group: ['@wow-two-beta/fe/src/**', '@wow-two-beta/fe/dist/**'], message: 'Use SDK public subpaths.' },
+      { group: ['@wod-sdk-beta/fe/src/**', '@wod-sdk-beta/fe/dist/**'], message: 'Use SDK public subpaths.' },
     ],
   }];
 }
@@ -86,7 +86,7 @@ export default ts.config(
     files: ['src/domain/**/*.ts'],
     rules: {
       'no-restricted-imports': forbidLayers(['bootstrap', 'presentation', 'application', 'integration'], [
-        { group: ['vue', 'vue-router', '@tanstack/**', '@wow-two-beta/**'], message: 'Domain types have no runtime dependencies.' },
+        { group: ['vue', 'vue-router', '@tanstack/**', '@wod-sdk-beta/**'], message: 'Domain types have no runtime dependencies.' },
       ]),
     },
   },

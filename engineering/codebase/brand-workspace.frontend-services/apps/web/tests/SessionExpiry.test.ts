@@ -2,7 +2,7 @@ import { defineComponent, h, type Component } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthProvider } from '@wow-two-beta/fe/auth';
+import { AuthProvider } from '@wod-sdk-beta/fe/auth';
 
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { useAccess, type AccessControls } from '@/application/common/hooks/UseAccess';

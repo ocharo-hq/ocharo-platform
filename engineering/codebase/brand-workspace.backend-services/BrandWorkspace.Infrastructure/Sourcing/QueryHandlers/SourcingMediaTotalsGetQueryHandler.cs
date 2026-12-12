@@ -1,8 +1,8 @@
 using BrandWorkspace.Application.Sourcing.Queries;
 using BrandWorkspace.Domain.Sourcing.Models;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace BrandWorkspace.Infrastructure.Sourcing.QueryHandlers;
 

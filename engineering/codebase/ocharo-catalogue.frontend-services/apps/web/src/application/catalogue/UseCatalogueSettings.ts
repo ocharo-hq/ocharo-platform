@@ -1,5 +1,5 @@
 import { computed, toRaw } from 'vue';
-import { useAppQuery, useQueryCache } from '@wow-two-beta/fe/query';
+import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 import type { GarmentType, SettingsEnvelope } from '../../domain/catalogue/CatalogueModels';
 import type { UiLocale } from '../../domain/shared/UiMessages';
 import { catalogueApi, describeFailure } from '../../integration/catalogue';

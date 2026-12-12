@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowLeft, ArrowUpRight } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import type { GuideExample } from '../../../domain/trends/Trends';
 import { useGuides } from '../../../application/trends/UseTrends';
 import { storyboardImageUrl } from '../../../integration/trends/TrendsApi';

@@ -3,10 +3,10 @@ import { notifyError } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { onScopeDispose, ref, watch } from 'vue';
 
-import { AppErrorFactory, ResultExtensions } from '@wow-two-beta/fe/foundation/results';
-import { useAppForm } from '@wow-two-beta/fe/forms-engine/house';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Field, FileUploadPicker, TextAreaInput } from '@wow-two-beta/fe/presentation/forms';
+import { AppErrorFactory, ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Field, FileUploadPicker, TextAreaInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -74,12 +74,9 @@ function selectFile(files: readonly File[], rejected: readonly unknown[]): void 
       />
       <p v-if="selectedFile" class="break-all text-sm">{{ t("Selected:") }} {{ selectedFile.name }}</p>
       <p v-if="fileError" role="alert" class="form-error">{{ t(fileError) }}</p>
-      <form.Field v-slot="f" name="provenance" is-required
-        ><Field
-          :label="t('Source and provenance')"
-          :helper="t('Record the creator and source, and whether this is a photograph or a visualization.')"
-          ><TextAreaInput v-model="f.value" is-required :maxlength="2000" :rows="4" @blur="f.onBlur" /></Field
-      ></form.Field>
+      <Field :label="t('Source and provenance')" :helper="t('Record the creator and source, and whether this is a photograph or a visualization.')" is-required :field="form.field('provenance')" v-slot="{ field: f }">
+        <TextAreaInput v-model="f.value" is-required :maxlength="2000" :rows="4" @blur="f.onBlur" />
+      </Field>
       <p v-if="uploaded" role="status" class="text-sm text-success-soft-foreground">{{ t("Image added.") }}</p>
       <Button type="submit" :is-loading="form.state.isSubmitting" :is-disabled="access.busy.value || !selectedFile"
         >{{ t("Upload image") }}</Button

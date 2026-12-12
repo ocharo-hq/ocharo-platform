@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../../../../../../../conventions/deployment/descriptor/deploy.schema.json
 # What this product deploys: its sites, its services, how each builds, what changes it and which paths it serves.
-# Format and rules: wow-two-ws/conventions/deployment/descriptor/deploy-descriptor.md. Hostnames, secrets and
+# Format and rules: wod-ws/conventions/deployment/descriptor/deploy-descriptor.md. Hostnames, secrets and
 # environments live in Wheelhouse targets, never here. Paths are relative to engineering/.
 #
 # Ocharo Platform deploys Desk, its jobs worker, the private image worker, the adopted Brand and Catalogue pilots, the
@@ -8,8 +8,8 @@
 # primary repository of the one `ocharo` product (Wheelhouse decision 70): Studio, Marketing and Assets deploy beside it,
 # so service, site and volume names stay unique across them, and Desk's site is the product's front door.
 # Brand and Catalogue store in schemas `brand` and `catalogue` of the product database; each volume keeps blobs stored
-# before WoW2 Files and the retired SQLite store until `import-sqlite` (deployment.md § Brand and Catalogue pilots).
-# Events keeps no event rows (WoW2 Events holds them, research/events-app.md #2): only its key ring in schema
+# before WoD Files and the retired SQLite store until `import-sqlite` (deployment.md § Brand and Catalogue pilots).
+# Events keeps no event rows (WoD Events holds them, research/events-app.md #2): only its key ring in schema
 # `ocharo_events` and its sessions in `ocharo_events_cache`, and no volume.
 # Desk and jobs compile only the pilots' Domain projects.
 # dev runs as .NET Development and prod as Production (dotnetEnvironment). Desk's `migrate` item applies its schema before any
@@ -24,7 +24,7 @@ sites:
   desk: {}                              # Desk, public: a domain, or Wheelhouse's sslip.io host until one is bound
   brand: {}                             # Brand, signed in through Ocharo's Identity; its public feed stays anonymous
   catalogue: {}                         # Catalogue authoring, signed in; the published reader stays anonymous
-  events: {}                            # Events, signed in: the organization's trade events from WoW2 Events
+  events: {}                            # Events, signed in: the organization's trade events from WoD Events
   identity: {}                          # Ocharo's own Identity: sign-in and tokens for every Ocharo app
 # Before any service restarts (pipelines v0.12.0), Ocharo's Identity applies its `identity` migration set to Ocharo's
 # database, then Desk's image applies Desk's sets with the be sdk's `migrate` verb; Wheelhouse fills
@@ -101,7 +101,7 @@ services:
         # Revocation signals: each URL is typed once per environment on `identity`, so both ends always name the same value.
         Identity:Client:SignalUrl: { from: Identity:Server:Clients:0:SignalUrl }
         Identity:Resource:SignalUrl: { from: Identity:Server:Resources:0:SignalUrl }
-        # Media, exports, edition files and sourcing files live in WoW2 Files, tenant `ocharo` on the shared files host, reached
+        # Media, exports, edition files and sourcing files live in WoD Files, tenant `ocharo` on the shared files host, reached
         # with client 0: an operator's exchanged token within their session, Desk's own for the sourcing import, the boot
         # backfill and public routes; linked to the Uri this descriptor types for its Files resource. Rows stored before
         # Files keep their bytes until the migration and boot fill their ids (research/files-adoption.md #13, #32).
@@ -155,7 +155,7 @@ services:
     settings:
       keys:
         ImageWorker:Key: { secret: true, required: true }
-  # Ocharo's own Identity instance: WoW2's public platform image, pinned by tag (Renovate moves it), its schema in
+  # Ocharo's own Identity instance: WoD's public platform image, pinned by tag (Renovate moves it), its schema in
   # Ocharo's database. Wheelhouse makes every secret but the bot token on the first deploy of each environment, so no
   # key passes through a person (pipelines v0.14.0, Wheelhouse v0.11; descriptor § Generated and linked keys), and the
   # issuer follows the identity site's host. Ocharo people sign in by phone with a code from the environment's Telegram
@@ -164,7 +164,7 @@ services:
   # that tag); its config check refuses an unbound one, such as a stored value of the retired
   # Identity:SignUp:IsEnabled, which the first 0.5.x deploy needs deleted from each environment.
   identity:
-    image: ghcr.io/wow-two-sdk-beta/wow-two-sdk-beta.identity/identity:0.5.23
+    image: ghcr.io/wod-sdk-beta/wod-sdk-beta.identity/identity:0.5.39
     health: /health
     memory: 256m
     needs: [postgres]
@@ -205,11 +205,11 @@ services:
         Identity:Telegram:WebhookSecret: { secret: true, required: true, generate: { random: 32, encoding: hex } }
         # App notices (Identity 0.5.22, I01): services send a person a message through this bot by POST
         # /api/identity/v1/notices with a client-credentials token for this audience and identity.notices.send. The
-        # audience is resource 5's Uri, so it is typed once; WoW2 Events' digests (client 8) are the first sender
+        # audience is resource 5's Uri, so it is typed once; WoD Events' digests (client 8) are the first sender
         # (tasks-platform.md O17). /stop mutes every app's notices for a person, a bare /start lifts the mutes.
         Identity:Notices:Audience: { from: Identity:Server:Resources:5:Uri }
         # Member list (Identity 0.5.23): GET /api/identity/v1/organizations/{orgId}/members with a client-credentials token
-        # for this audience and identity.members.read; the route is on only while the audience is set. WoW2 Events (client 8)
+        # for this audience and identity.members.read; the route is on only while the audience is set. WoD Events (client 8)
         # resolves a digest recipient `role:member` through it at each run.
         Identity:Members:Audience: { from: Identity:Server:Resources:5:Uri }
         Identity:Otp:HashKey: { secret: true, required: true, generate: { random: 32 } }
@@ -265,7 +265,7 @@ services:
         Identity:Organizations:Roles:editor:7: { default: "files:write" }
         # A viewer reads every app's media as a member, and that read reaches Files with the viewer's own token.
         Identity:Organizations:Roles:viewer:0: { default: "files:read" }
-        # WoW2 Events reads only org_permission, through the `events` resource's namespace (events-integration #23,
+        # WoD Events reads only org_permission, through the `events` resource's namespace (events-integration #23,
         # research/events-adoption.md #4): owner and admin hold every Events right, review included; editors read and
         # track; viewers read. Billing grants none.
         Identity:Organizations:Roles:owner:15: { default: "events:read" }
@@ -396,10 +396,10 @@ services:
         Identity:Server:Clients:5:ExchangeResources:0: { default: files }
         Identity:Server:Clients:5:Scopes:0: { default: files.read }
         Identity:Server:Clients:5:Scopes:1: { default: files.write }
-        # Client 8, events: WoW2 Events pulls SCFD's deliveries as itself. Clients 8 and 10 belong to Events, another
+        # Client 8, events: WoD Events pulls SCFD's deliveries as itself. Clients 8 and 10 belong to Events, another
         # product; their generated secrets reach its target through Wheelhouse's owner link, never typed twice.
         Identity:Server:Clients:8:ClientId: { default: events }
-        Identity:Server:Clients:8:DisplayName: { default: WoW2 Events }
+        Identity:Server:Clients:8:DisplayName: { default: WoD Events }
         Identity:Server:Clients:8:ClientSecret: { secret: true, required: true, generate: { random: 32 } }
         Identity:Server:Clients:8:Grants:0: { default: client_credentials }
         Identity:Server:Clients:8:Resources:0: { default: harvest }
@@ -412,12 +412,12 @@ services:
         # Index 9 stays empty: client 9, harvest-operator, left on 2026-11-10 because no operator HTTP caller exists (SCFD
         # provisions through host verbs); Wheelhouse v0.15.1+ holds its stored secret instead of rendering it, and the
         # seeder deletes the client. Identity matches clients by ClientId, so client 10 keeps its index and typed keys.
-        # Client 10, events-console: WoW2 Events' review console signs reviewers in through its BFF; a reviewer needs
+        # Client 10, events-console: WoD Events' review console signs reviewers in through its BFF; a reviewer needs
         # `events:review` in the catalog's owner organization. Its URIs are owner keys typed per environment from Events'
         # Uri (`{Uri}api/identity/callback`, `{Uri}`, `{Uri}api/identity/signal`); its secret reaches the Events target
         # through Wheelhouse's owner link.
         Identity:Server:Clients:10:ClientId: { default: events-console }
-        Identity:Server:Clients:10:DisplayName: { default: WoW2 Events review }
+        Identity:Server:Clients:10:DisplayName: { default: WoD Events review }
         Identity:Server:Clients:10:PermissionNamespace: { default: events }
         Identity:Server:Clients:10:ClientSecret: { secret: true, required: true, generate: { random: 32 } }
         Identity:Server:Clients:10:RedirectUris:0: { type: url, required: true }
@@ -452,13 +452,13 @@ services:
         Identity:Server:Clients:11:Scopes:0: { default: events.read }
         Identity:Server:Clients:11:Scopes:1: { default: events.track }
         Identity:Server:Clients:11:Scopes:2: { default: events.admin }
-        # Client 12, harvest-console: WoW2 SCFD's console signs operators in through its BFF (wow-two-sdk-beta.harvest
+        # Client 12, harvest-console: WoD SCFD's console signs operators in through its BFF (wod-sdk-beta.harvest
         # S33). SCFD names its operators by `sub` and reads a client organization's `harvest:*` permissions. Its URIs are
         # owner keys typed per environment from SCFD's app site URL (`{Url}api/identity/callback`, `{Url}`). SCFD maps no
         # signal route, so the client has no SignalUrl. The secret is typed through `wow2` into both products' vaults,
         # since harvest is another product.
         Identity:Server:Clients:12:ClientId: { default: harvest-console }
-        Identity:Server:Clients:12:DisplayName: { default: WoW2 SCFD console }
+        Identity:Server:Clients:12:DisplayName: { default: WoD SCFD console }
         Identity:Server:Clients:12:PermissionNamespace: { default: harvest }
         Identity:Server:Clients:12:ClientSecret: { secret: true, required: true }
         Identity:Server:Clients:12:RedirectUris:0: { type: url, required: true }
@@ -482,7 +482,7 @@ services:
         Identity:Server:Resources:2:Scopes:3: { default: files.admin }
         Identity:Server:Resources:2:PermissionNamespace: { default: files }
         Identity:Server:Resources:2:SignalUrl: { type: url, required: true }
-        # WoW2 Events' audience, typed per environment as `https://events.{domain}/` with its slash; exchanged tokens carry
+        # WoD Events' audience, typed per environment as `https://events.{domain}/` with its slash; exchanged tokens carry
         # sid and org_id, so its signals go to `{Uri}signals/identity`.
         Identity:Server:Resources:3:Name: { default: events }
         Identity:Server:Resources:3:Uri: { type: url, required: true }
@@ -544,7 +544,7 @@ services:
         Identity:Client:SignalUrl: { from: Identity:Server:Clients:1:SignalUrl }
         Identity:Client:PostSignOutRedirectPath: { default: "/" }
         Brand:OrganizationId: { required: true }             # Ocharo's organization id in that environment's Identity
-        # Media live in WoW2 Files, tenant `ocharo` on the shared files host, reached with the same Identity client: a
+        # Media live in WoD Files, tenant `ocharo` on the shared files host, reached with the same Identity client: a
         # person's exchanged token within their session, Brand's own otherwise. Linked to the Uri this descriptor types
         # for its Files resource, as Desk's is, so nobody types it. Files stored before it read from the blobs below until
         # the migration.
@@ -563,7 +563,7 @@ services:
         OcharoApps:Blog: { from: { repository: marketing, key: Sites:blog:Url } }
         OcharoApps:Events: { from: Sites:events:Url }
     volumes:
-      # Blobs stored before WoW2 Files, and the retired SQLite store and file key ring until `import-sqlite`
+      # Blobs stored before WoD Files, and the retired SQLite store and file key ring until `import-sqlite`
       # (deployment/brand/brand.md § PostgreSQL move).
       brand-data: /data
     sites:
@@ -596,7 +596,7 @@ services:
         Identity:Client:SignalUrl: { from: Identity:Server:Clients:2:SignalUrl }
         Identity:Client:PostSignOutRedirectPath: { default: "/" }
         Catalogue:OrganizationId: { required: true }         # Ocharo's organization id in that environment's Identity
-        # Product images and released PDFs and page PNGs live in WoW2 Files like Brand's media, linked to the same Uri
+        # Product images and released PDFs and page PNGs live in WoD Files like Brand's media, linked to the same Uri
         # (Identity:Server:Resources:2); those stored before Files read from this volume until the migration
         # (research/files-adoption.md #24, #26).
         Files:BaseUrl: { from: Identity:Server:Resources:2:Uri }
@@ -614,7 +614,7 @@ services:
         OcharoApps:Blog: { from: { repository: marketing, key: Sites:blog:Url } }
         OcharoApps:Events: { from: Sites:events:Url }
     volumes:
-      # Blobs stored before WoW2 Files, and the retired SQLite store and file key ring until `import-sqlite`
+      # Blobs stored before WoD Files, and the retired SQLite store and file key ring until `import-sqlite`
       # (deployment/catalogue/catalogue.md § PostgreSQL move).
       catalogue-data: /data
     sites:
@@ -626,7 +626,7 @@ services:
       - codebase/ocharo-events.frontend-services/**
     health: /health                     # be sdk readiness over the PostgreSQL context
     needs: [postgres]
-    # No event rows: WoW2 Events holds the catalog and each organization's tracking (research/events-app.md #2). Sessions
+    # No event rows: WoD Events holds the catalog and each organization's tracking (research/events-app.md #2). Sessions
     # (schema `ocharo_events_cache`) and the Data Protection key ring (`ocharo_events.data_protection_keys`) live in the
     # product database, so a restart or deploy keeps everyone signed in; no volume.
     settings:
@@ -645,13 +645,13 @@ services:
         Identity:Client:CookieName: { default: __Host-ocharo-events }
         Identity:Client:SignalUrl: { from: Identity:Server:Clients:11:SignalUrl }
         Identity:Client:PostSignOutRedirectPath: { default: "/" }
-        # The page reads WoW2 Events, catalog `ocharo-fashion`, with the member's token exchanged within their session
+        # The page reads WoD Events, catalog `ocharo-fashion`, with the member's token exchanged within their session
         # (client 11's `ExchangeResources: events`); linked to the Uri this descriptor types for its Events resource. The
         # service keeps no events store, so a deployed boot refuses without it.
         Events:BaseUrl: { from: Identity:Server:Resources:3:Uri }
         Events:Catalog: { default: ocharo-fashion }
         # SCFD's stored copies of event images: the card shows them through the service's own image route, which asks
-        # WoW2 Files, tenant `scfd`, for a short-lived signed link with a read-only key (`files.read`; SCFD keeps its own
+        # WoD Files, tenant `scfd`, for a short-lived signed link with a read-only key (`files.read`; SCFD keeps its own
         # read+write key). Both are optional and typed by the owner, never linked: with either missing, or Files failing,
         # the route answers 302 to the image's own source link (https only; else 404), so a card keeps its source photo
         # until the copy is served. They wait for the Files `scfd` tenant's read-only key (SCFD images plan,

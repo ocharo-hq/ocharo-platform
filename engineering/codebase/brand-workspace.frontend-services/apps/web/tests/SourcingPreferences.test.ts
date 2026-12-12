@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { memoryStorageBroker, type StorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { memoryStorageBroker, type StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 import { defaultSourcingPreferences, orderedSourcingSections } from '@/domain/sourcing/models/SourcingPreferences';
 import { createSourcingPreferencesStorage } from '@/integration/sourcing/SourcingPreferencesStorage';
 import { createSourcingApi } from '@/integration/sourcing/SourcingApi';

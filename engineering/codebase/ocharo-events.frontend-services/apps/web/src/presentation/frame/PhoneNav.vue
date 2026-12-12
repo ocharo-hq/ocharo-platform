@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router';
-import { BottomNavMenu, BottomNavMenuItem } from '@wow-two-beta/fe/presentation/nav';
+import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/fe/presentation/nav';
 
 import { useEventsSections } from '../../application/events/UseEventsSections';
 import { useUiLocale } from '../../application/shared/UseUiLocale';

@@ -5,7 +5,7 @@ import {
   type AuthStrategyHost,
   type BffStrategy,
   type BffUser,
-} from '@wow-two-beta/fe/auth';
+} from '@wod-sdk-beta/fe/auth';
 
 /**
  * The permissions the Events API checks in the session's organization: reading, proposing or tracking events, and

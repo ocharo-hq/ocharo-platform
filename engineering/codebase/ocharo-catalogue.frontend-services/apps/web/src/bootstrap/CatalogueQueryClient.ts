@@ -1,5 +1,5 @@
-import { DefaultRetryPolicy } from '@wow-two-beta/fe/foundation/resilience';
-import { createQueryClient } from '@wow-two-beta/fe/query';
+import { DefaultRetryPolicy } from '@wod-sdk-beta/fe/foundation/resilience';
+import { createQueryClient } from '@wod-sdk-beta/fe/query';
 
 import { identityBridge } from '../integration/common/IdentitySession';
 

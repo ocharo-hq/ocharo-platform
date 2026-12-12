@@ -16,10 +16,10 @@ The Development host can serve the public side without an Identity client. Inter
 
 ## Deployable image
 
-Build the single API and SPA image from the Platform repository root.
+Build the single API and SPA image from the Platform repository root, with `WOD_PACKAGES_TOKEN` (a GitHub token that reads packages) set in the environment.
 
 ```sh
-docker build -f engineering/deployment/trends/Dockerfile -t ocharo-trends engineering/codebase
+docker build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN -f engineering/deployment/trends/Dockerfile -t ocharo-trends engineering/codebase
 ```
 
 The container takes its intake and public guides from configured JSON files, and storyboard images from `Trends__StoryboardPath`, mounted read-only at runtime. The selected guide snapshot is separate from intake and review data. An absent public snapshot serves an empty library. Set up the dedicated Ocharo Identity client and organization permission before activating a Wheelhouse deployment.

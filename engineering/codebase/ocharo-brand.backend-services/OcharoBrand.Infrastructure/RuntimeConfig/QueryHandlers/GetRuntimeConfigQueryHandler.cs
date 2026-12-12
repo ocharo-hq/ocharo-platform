@@ -1,8 +1,8 @@
 using OcharoBrand.Application.RuntimeConfig.Models;
 using OcharoBrand.Application.RuntimeConfig.Queries;
 using OcharoBrand.Infrastructure.RuntimeConfig.Settings;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.RuntimeConfig.QueryHandlers;
 

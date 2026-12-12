@@ -11,6 +11,7 @@ x-api-image: &api-image
   build:
     context: ../codebase
     dockerfile: ../deployment/Dockerfile
+    secrets: [wod_packages_token]
 
 services:
   postgres:
@@ -65,6 +66,7 @@ services:
     build:
       context: ../codebase
       dockerfile: ../deployment/Dockerfile.worker
+      secrets: [wod_packages_token]
     environment: *runtime-environment
     depends_on:
       postgres:
@@ -77,3 +79,8 @@ services:
 volumes:
   postgres-data:
   data-protection-keys:
+
+# GitHub Packages read token for the image builds, taken from the shell that runs compose.
+secrets:
+  wod_packages_token:
+    environment: WOD_PACKAGES_TOKEN

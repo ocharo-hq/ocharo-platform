@@ -126,7 +126,7 @@ describe('the links between the Feed and the Calendar', () => {
     ).toContain('National');
     const kinds = wrapper!
       .get('[data-test="event-kind-select"]')
-      .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+      .findAll('[data-pill-select-pills] > [data-pill-select-pill]')
       .map((chip) => chip.attributes('aria-label'));
     expect(kinds).toEqual(['Runway show', 'Market']);
 

@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, nextTick, reactive } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { PasswordInput } from '@wow-two-beta/fe/presentation/forms';
+import { PasswordInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { initializeUiLocale, provideUiLocale, useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { sdkUiMessages } from '@/domain/common/SdkUiMessages';

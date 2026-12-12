@@ -7,10 +7,10 @@ import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace'
 import { requestConfirmation, notifyError } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { formatDeskDate } from '@/domain/common/DeskDates';
-import {Modal,ModalContent,ModalTitle} from '@wow-two-beta/fe/presentation/overlays';
+import {Modal,ModalContent,ModalTitle} from '@wod-sdk-beta/fe/presentation/overlays';
 import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
-import {Button} from '@wow-two-beta/fe/presentation/actions';
-import {SkeletonState} from '@wow-two-beta/fe/presentation/feedback';
+import {Button} from '@wod-sdk-beta/fe/presentation/actions';
+import {SkeletonState} from '@wod-sdk-beta/fe/presentation/feedback';
 import { catalogueLocales, type CatalogueLocale } from '@/domain/common/models/Commerce';
 import { catalogueMetadata, catalogueSlug, createCatalogue, duplicateCatalogue } from '@/domain/design/catalogue/CatalogueDocuments';
 import { cloneSnapshot, validCatalogueSlug, type CatalogueMetadata, type DesignDocument, type DesignSummary } from '@/domain/common/models/EditorModels';

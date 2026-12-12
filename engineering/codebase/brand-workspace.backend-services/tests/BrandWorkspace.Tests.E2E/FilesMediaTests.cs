@@ -18,19 +18,19 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OcharoBrand.Domain.Brand;
 using SkiaSharp;
-using WoW.Two.Sdk.Beta.Be.Files.Client;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Http.Auth.OAuth2TokenExchange;
-using WoW.Two.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Files.Client;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Http.Auth.OAuth2TokenExchange;
+using WoD.Sdk.Beta.Be.Testing;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;
 
 /// <summary>
-/// Desk on WoW2 Files (<c>Files:BaseUrl</c> set, research/files-adoption.md #9–#15): each of the 4 kinds lands in Files
+/// Desk on WoD Files (<c>Files:BaseUrl</c> set, research/files-adoption.md #9–#15): each of the 4 kinds lands in Files
 /// once under its manifest reference, routes redirect to links or keep answering bytes as decided, rows stored before
 /// Files read their PostgreSQL bytes until the boot backfill fills their ids, and the commerce attach references the
 /// preparation file. Files itself is <see cref="TestFiles"/>; the database is real PostgreSQL. Files off is every other
@@ -493,7 +493,7 @@ public sealed class FilesMediaTests(PreparationDatabaseFixture fixture) : IClass
             "Fixture",
             Png(SKColors.Navy, 10, 10),
             Token);
-        var down = new TestFiles { Outage = AppErrorFactory.ExternalUnavailable("WoW2 Files is down.") };
+        var down = new TestFiles { Outage = AppErrorFactory.ExternalUnavailable("WoD Files is down.") };
         down.Add(
             Png(SKColors.Navy, 10, 10),
             "desk",
@@ -527,7 +527,7 @@ public sealed class FilesMediaTests(PreparationDatabaseFixture fixture) : IClass
         options.Identity.ClientId.Should().Be("desk");
         // The BFF's own source (internal to the SDK): a person's request exchanges the token of their session.
         real.Services.GetRequiredService<IOAuth2SubjectTokenSource>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Identity.Bff.Sessions.BffSubjectTokenSource");
+            .Should().Be("WoD.Sdk.Beta.Be.Identity.Bff.Sessions.BffSubjectTokenSource");
     }
 
     private WebApiTestHost<ApiAssemblyMarker> Host(TestFiles? files, Dictionary<string, string?>? settings = null)

@@ -4,15 +4,15 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OcharoBrand.Tests.Support;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
 
 namespace OcharoBrand.Tests.Harness;
 
 /// <summary>One Brand store (a product database, plus a temp blob folder and seed logos) that several hosts open in turn,
-/// either on <see cref="TestFiles"/> (<c>Files:BaseUrl</c> set) or local only, as a Brand moving onto WoW2 Files sees it.</summary>
+/// either on <see cref="TestFiles"/> (<c>Files:BaseUrl</c> set) or local only, as a Brand moving onto WoD Files sees it.</summary>
 internal sealed class FilesWorkspace : IAsyncDisposable
 {
     private readonly string logos;

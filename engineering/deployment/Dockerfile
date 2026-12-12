@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
 
-# Build context: engineering/codebase/.
+# Build context: engineering/codebase/. Every RUN that installs or restores takes the BuildKit secret
+# wod_packages_token (read:packages on GitHub Packages), so a local build passes it:
+#   WOD_PACKAGES_TOKEN=... docker buildx build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN ...
 FROM node:24.11.0-bookworm-slim AS spa
 ARG APP_VERSION
 ARG VCS_REF
 WORKDIR /src/brand-workspace.frontend-services
 COPY brand-workspace.frontend-services/ ./
-RUN npm install --global pnpm@10.33.2 && pnpm install --frozen-lockfile
+RUN npm install --global pnpm@10.33.2
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN pnpm install --frozen-lockfile
 RUN pnpm build
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0.100 AS build
@@ -18,7 +21,8 @@ COPY brand-workspace.backend-services/ ./
 COPY ocharo-brand.backend-services/ /src/ocharo-brand.backend-services/
 COPY ocharo-catalogue.backend-services/ /src/ocharo-catalogue.backend-services/
 COPY --from=spa /src/brand-workspace.backend-services/BrandWorkspace.Api/wwwroot/ ./BrandWorkspace.Api/wwwroot/
-RUN dotnet publish BrandWorkspace.Api/BrandWorkspace.Api.csproj \
+RUN --mount=type=secret,id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
+    dotnet publish BrandWorkspace.Api/BrandWorkspace.Api.csproj \
     --configuration Release --output /app/publish \
     -p:BuildSpa=false -p:UseAppHost=false -p:RestoreLockedMode=true
 

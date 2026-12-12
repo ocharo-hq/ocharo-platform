@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import { notifyError, requestConfirmation } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
@@ -69,9 +69,9 @@ async function remove(route: ContactRoute): Promise<void> {
         />
         <template v-else>
           <div class="flex flex-wrap items-center gap-2">
-            <Badge size="sm" variant="outline">{{ t(channelLabels[route.channel]) }}</Badge>
-            <Badge v-if="route.isPrimary" size="sm" variant="brand">{{ t("Primary") }}</Badge>
-            <Badge v-if="route.verified" size="sm" variant="success">{{ t("Verified") }}</Badge>
+            <InertPill size="sm" variant="outline">{{ t(channelLabels[route.channel]) }}</InertPill>
+            <InertPill v-if="route.isPrimary" size="sm" variant="brand">{{ t("Primary") }}</InertPill>
+            <InertPill v-if="route.verified" size="sm" variant="success">{{ t("Verified") }}</InertPill>
             <span v-else class="text-xs text-muted-foreground">{{ t("Not verified") }}</span>
           </div>
           <p class="min-w-0 break-all">

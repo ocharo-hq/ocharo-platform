@@ -3,10 +3,10 @@ import { useIdentitySession } from '../../application/common/UseIdentitySession'
 const { canEdit: sessionCanEdit } = useIdentitySession();
 import { onMounted, ref, watch } from 'vue';
 import { Download, Plus, Trash2, UploadCloud } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card, LabelText } from '@wow-two-beta/fe/presentation/display';
-import { CheckboxField, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueAdmin, useCatalogueSettings } from '../../application/catalogue';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import type { CatalogueSettings } from '../../domain/catalogue/CatalogueModels';

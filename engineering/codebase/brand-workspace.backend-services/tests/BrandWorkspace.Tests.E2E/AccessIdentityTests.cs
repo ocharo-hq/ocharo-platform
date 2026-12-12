@@ -4,7 +4,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.DependencyInjection;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;

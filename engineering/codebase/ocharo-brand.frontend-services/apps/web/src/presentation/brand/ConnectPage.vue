@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Card } from '@wow-two-beta/fe/presentation/display';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { useBrand } from '../../application/brand';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
 

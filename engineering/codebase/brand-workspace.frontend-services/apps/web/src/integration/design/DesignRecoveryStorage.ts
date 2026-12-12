@@ -1,5 +1,5 @@
-import { ResultExtensions, type AppError, type Result } from '@wow-two-beta/fe/foundation/results';
-import type { StorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { ResultExtensions, type AppError, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import type { StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 
 import { isRecoveryScope, validateRecovery, type DesignRecoveryRecord, type DesignRecoveryScope } from '@/domain/design/DesignRecovery';
 

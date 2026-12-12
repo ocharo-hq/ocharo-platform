@@ -15,7 +15,7 @@ using OcharoCatalogue.Infrastructure.Catalogue.Importing.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Settings.FoundationServices;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Importing.FoundationServices;
 

@@ -60,11 +60,11 @@ public interface IDesignRepository
     Task<CatalogueReleaseRecord?> ReleaseAsync(Guid releaseId, CancellationToken ct);
 
     /// <summary>
-    /// Saves a prepared release with its artifacts: rows whose bytes SQLite keeps, and files WoW2 Files holds.
+    /// Saves a prepared release with its artifacts: rows whose bytes SQLite keeps, and files WoD Files holds.
     /// </summary>
     /// <param name="release">The release row.</param>
     /// <param name="assets">The artifacts SQLite keeps.</param>
-    /// <param name="files">The artifacts WoW2 Files holds.</param>
+    /// <param name="files">The artifacts WoD Files holds.</param>
     /// <param name="ct">The token that cancels the write.</param>
     Task PrepareAsync(
         CatalogueReleaseRecord release,
@@ -122,7 +122,7 @@ public interface IDesignRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<CatalogueReleaseAssetRecord?> AssetAsync(string sha256, CancellationToken ct);
 
-    /// <summary>Finds the WoW2 Files id of a release artifact; null while SQLite holds its bytes alone.</summary>
+    /// <summary>Finds the WoD Files id of a release artifact; null while SQLite holds its bytes alone.</summary>
     /// <param name="sha256">The artifact's SHA-256.</param>
     /// <param name="ct">The token that cancels the read.</param>
     Task<CatalogueReleaseFileRecord?> ReleaseFileAsync(string sha256, CancellationToken ct);

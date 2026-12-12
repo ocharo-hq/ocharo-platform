@@ -13,12 +13,12 @@ importers:
       '@tanstack/vue-query':
         specifier: ^5.102.8
         version: 5.107.1(vue@3.5.45(typescript@5.9.3))
-      '@wow-two-beta/fe':
-        specifier: 0.0.75
-        version: 0.0.75(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
-      '@wow-two-beta/fe-events':
-        specifier: 0.0.25
-        version: 0.0.25(@wow-two-beta/fe@0.0.75(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
+      '@wod-sdk-beta/fe':
+        specifier: 0.0.97
+        version: 0.0.97(@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3)))(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
+      '@wod-sdk-beta/fe-events':
+        specifier: 0.0.28
+        version: 0.0.28(@wod-sdk-beta/fe@0.0.97(@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3)))(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
       lucide-vue-next:
         specifier: ^0.460.0
         version: 0.460.0(vue@3.5.45(typescript@5.9.3))
@@ -593,18 +593,46 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
+  '@tanstack/devtools-event-client@0.5.1':
+    resolution: {integrity: sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg==}
+    engines: {node: '>=18'}
+
+  '@tanstack/form-core@1.33.6':
+    resolution: {integrity: sha512-kyJN+qYVIxv4dXatQzKkay++NwEDkwS2hmZe80lRGxs4i+AbWKAucbKPndYgwSczbEoZms2VRqNeR+WnM4jucg==}
+
   '@tanstack/match-sorter-utils@9.2.6':
     resolution: {integrity: sha512-DIpUSOhPfQ7u/qfUi/Wgm0wBO56MyBYXGvnlI0NcauDRPqdBUlAZZjW2Dxm92m+k1UWVhKw8YJ4f47+75Aujyw==}
     engines: {node: '>=20'}
 
+  '@tanstack/pacer-lite@0.1.1':
+    resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
+    engines: {node: '>=18'}
+
   '@tanstack/query-core@5.107.1':
     resolution: {integrity: sha512-PSyAik11oQBEVOiVy5hjZWHmoUqOXqK1WYy4v55mcxozEfKaQgpUMsgnXhWjuESzSht8JfzqMS1m6M/9CpNgvg==}
+
+  '@tanstack/store@0.11.3':
+    resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
+
+  '@tanstack/vue-form@1.33.6':
+    resolution: {integrity: sha512-89D0NebwJKEGru7EtzyUYgHmBATeIVaeeZalE8h6mPkMojMVR10JWj+5W8hnMCCz9hop0GIxyL83uNuAnzI19Q==}
+    peerDependencies:
+      vue: ^3.4.0
 
   '@tanstack/vue-query@5.107.1':
     resolution: {integrity: sha512-O08F25JtbFDWJwEUjQNgSFRhkAXjlrAIUe0o06LfHC5agyNaxgzK9VUqjONu/BOUckARYdlXxSS7KIiKWeWlRw==}
     peerDependencies:
       '@vue/composition-api': ^1.1.2
       vue: ^2.6.0 || ^3.3.0
+    peerDependenciesMeta:
+      '@vue/composition-api':
+        optional: true
+
+  '@tanstack/vue-store@0.11.3':
+    resolution: {integrity: sha512-d+11FQg4uarMYealBx+jhPtcDSaqfwmx0V6iQjwPzpbpHQxUaKjxr0z2m0+VY32yQXbhlWdSJEWJPCLw6O5M/A==}
+    peerDependencies:
+      '@vue/composition-api': ^1.2.1
+      vue: ^2.5.0 || ^3.0.0
     peerDependenciesMeta:
       '@vue/composition-api':
         optional: true
@@ -785,14 +813,14 @@ packages:
       '@vue/server-renderer':
         optional: true
 
-  '@wow-two-beta/fe-events@0.0.25':
-    resolution: {integrity: sha512-Lfd3kxaeKfxQTqLlbEpuGJGnbS7UskTfbKMsQM7AmoWprk5VJ9NGxmi97r5rDmbfXl1ej5EKTSJyB5wq4GvFcg==}
+  '@wod-sdk-beta/fe-events@0.0.28':
+    resolution: {integrity: sha512-+kQg1xvAHk1MK7fBAbfe8gbYE0qyDO3RxHmHUfeXSZtzeAAVQ6yWHfSUOE6vPgIMakMjOXYJQ2FMaCd3db/WzA==, tarball: https://npm.pkg.github.com/download/@wod-sdk-beta/fe-events/0.0.28/ccb4e6f3c498a74a0b9d1817a4929551a35ef1af}
     peerDependencies:
-      '@wow-two-beta/fe': '>=0.0.56 <0.1.0'
+      '@wod-sdk-beta/fe': '>=0.0.89 <0.1.0'
       vue: ^3.5.0
 
-  '@wow-two-beta/fe@0.0.75':
-    resolution: {integrity: sha512-RxXj7ZhfJ+AExTxcf0mRe+ap5ntrUe7P+MiVg9ZG0M3aFFFq/OuUcuCHB0WIljSX9Jeu0aZzXawnUGIZa5/low==}
+  '@wod-sdk-beta/fe@0.0.97':
+    resolution: {integrity: sha512-tdVBRzJt/3qw+sZu35INxIkMh1VB2vWhZr3aM8yW3wH1ACirat/gqOzPlZHz74DvrQ0Y3VDXq5vvAImdAyNhRQ==, tarball: https://npm.pkg.github.com/download/@wod-sdk-beta/fe/0.0.97/d897c00c9dba31d67aa6443db45c100f65e4f868}
     engines: {node: '>=20.0.0'}
     peerDependencies:
       '@tanstack/vue-form': ^1.0.0
@@ -801,17 +829,6 @@ packages:
       tailwindcss: ^4.1.0
       vue: ^3.5.0
       vue-router: ^4.0.0
-    peerDependenciesMeta:
-      '@tanstack/vue-form':
-        optional: true
-      '@tanstack/vue-query':
-        optional: true
-      '@vue/test-utils':
-        optional: true
-      tailwindcss:
-        optional: true
-      vue-router:
-        optional: true
 
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
@@ -2016,17 +2033,43 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 6.4.6(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.33.0)
 
+  '@tanstack/devtools-event-client@0.5.1': {}
+
+  '@tanstack/form-core@1.33.6':
+    dependencies:
+      '@tanstack/devtools-event-client': 0.5.1
+      '@tanstack/pacer-lite': 0.1.1
+      '@tanstack/store': 0.11.3
+
   '@tanstack/match-sorter-utils@9.2.6':
     dependencies:
       remove-accents: 0.5.0
 
+  '@tanstack/pacer-lite@0.1.1': {}
+
   '@tanstack/query-core@5.107.1': {}
+
+  '@tanstack/store@0.11.3': {}
+
+  '@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3))':
+    dependencies:
+      '@tanstack/form-core': 1.33.6
+      '@tanstack/vue-store': 0.11.3(vue@3.5.45(typescript@5.9.3))
+      vue: 3.5.45(typescript@5.9.3)
+    transitivePeerDependencies:
+      - '@vue/composition-api'
 
   '@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3))':
     dependencies:
       '@tanstack/match-sorter-utils': 9.2.6
       '@tanstack/query-core': 5.107.1
       '@vue/devtools-api': 6.6.4
+      vue: 3.5.45(typescript@5.9.3)
+      vue-demi: 0.14.10(vue@3.5.45(typescript@5.9.3))
+
+  '@tanstack/vue-store@0.11.3(vue@3.5.45(typescript@5.9.3))':
+    dependencies:
+      '@tanstack/store': 0.11.3
       vue: 3.5.45(typescript@5.9.3)
       vue-demi: 0.14.10(vue@3.5.45(typescript@5.9.3))
 
@@ -2283,14 +2326,17 @@ snapshots:
     optionalDependencies:
       '@vue/server-renderer': 3.5.45
 
-  '@wow-two-beta/fe-events@0.0.25(@wow-two-beta/fe@0.0.75(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))':
+  '@wod-sdk-beta/fe-events@0.0.28(@wod-sdk-beta/fe@0.0.97(@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3)))(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))':
     dependencies:
-      '@wow-two-beta/fe': 0.0.75(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
+      '@wod-sdk-beta/fe': 0.0.97(@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3)))(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))
       vue: 3.5.45(typescript@5.9.3)
 
-  '@wow-two-beta/fe@0.0.75(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))':
+  '@wod-sdk-beta/fe@0.0.97(@tanstack/vue-form@1.33.6(vue@3.5.45(typescript@5.9.3)))(@tanstack/vue-query@5.107.1(vue@3.5.45(typescript@5.9.3)))(@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3)))(tailwindcss@4.3.5)(vue-router@4.6.4(vue@3.5.45(typescript@5.9.3)))(vue@3.5.45(typescript@5.9.3))':
     dependencies:
       '@floating-ui/vue': 1.1.11(vue@3.5.45(typescript@5.9.3))
+      '@tanstack/vue-form': 1.33.6(vue@3.5.45(typescript@5.9.3))
+      '@tanstack/vue-query': 5.107.1(vue@3.5.45(typescript@5.9.3))
+      '@vue/test-utils': 2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3))
       bignumber.js: 11.1.5
       clsx: 2.1.1
       lossless-json: 4.3.1
@@ -2298,12 +2344,9 @@ snapshots:
       marked: 18.2.0
       tailwind-merge: 3.7.0
       tailwind-variants: 3.3.1(tailwind-merge@3.7.0)(tailwindcss@4.3.5)
+      tailwindcss: 4.3.5
       temporal-polyfill: 1.0.8
       vue: 3.5.45(typescript@5.9.3)
-    optionalDependencies:
-      '@tanstack/vue-query': 5.107.1(vue@3.5.45(typescript@5.9.3))
-      '@vue/test-utils': 2.5.1(@vue/compiler-dom@3.5.45)(@vue/server-renderer@3.5.45)(vue@3.5.45(typescript@5.9.3))
-      tailwindcss: 4.3.5
       vue-router: 4.6.4(vue@3.5.45(typescript@5.9.3))
     transitivePeerDependencies:
       - '@vue/composition-api'

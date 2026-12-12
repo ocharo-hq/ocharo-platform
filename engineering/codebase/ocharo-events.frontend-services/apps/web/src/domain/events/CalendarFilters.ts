@@ -1,5 +1,5 @@
-import { EventsConstants, type LocalizedText, type TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
-import { eventsText, isEventWhenValue, pickText } from '@wow-two-beta/fe-events/kit';
+import { EventsConstants, type LocalizedText, type TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
+import { eventsText, isEventWhenValue, pickText } from '@wod-sdk-beta/fe-events/kit';
 
 import {
   filterQueryKeys,

@@ -6,9 +6,9 @@
 
   <ItemGroup>
     <!-- Kit: local blob storage (IBlobRepository). -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be" />
-    <!-- WoW2 Files' brokers, behind the media store. -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be.Files.Abstractions" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <!-- WoD Files' brokers, behind the media store. -->
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Abstractions" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 

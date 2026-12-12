@@ -1,7 +1,7 @@
 import { computed, ref, toValue, type MaybeRefOrGetter } from 'vue';
 import { notifyError } from '@/application/common/hooks/UseFeedback';
 
-import { useAppQuery, useQueryCache } from '@wow-two-beta/fe/query';
+import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 
 import type { DraftInput, WorkspaceLocation } from '@/domain/common/models/Workspace';
 

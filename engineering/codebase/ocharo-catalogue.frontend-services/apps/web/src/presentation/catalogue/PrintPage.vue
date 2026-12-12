@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import CatalogueSelect from '../common/CatalogueSelect.vue';
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { Printer } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { CheckboxField, SegmentedPicker, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { CheckboxField, ToggleGroup, ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrandKit, useCatalogueSettings, usePublicCatalogue } from '../../application/catalogue';
 import type { LocaleCode, PublicProduct } from '../../domain/catalogue/CatalogueModels';
 import { formatUzs, locales } from '../../domain/catalogue/CatalogueRules';
@@ -141,10 +141,15 @@ onMounted(() => feed.load(locale.value));
             ...(feed.catalogue.value?.collections ?? []).map((item) => ({ value: item.id, label: item.name })),
           ]"
         />
-        <SegmentedPicker :model-value="mode" :aria-label="t('Catalogue sheet')" @update:model-value="chooseMode">
+        <ToggleGroup
+          variant="segmented"
+          :model-value="mode"
+          :aria-label="t('Catalogue sheet')"
+          @update:model-value="chooseMode"
+        >
           <ToggleInput value="lookbook">{{ t('Lookbook') }}</ToggleInput>
           <ToggleInput value="order">{{ t('Order sheet') }}</ToggleInput>
-        </SegmentedPicker>
+        </ToggleGroup>
         <CheckboxField v-if="mode === 'lookbook'" v-model="showPrices" :label="t('Prices')" />
         <RefreshButton :busy="resultBusy" @refresh="refresh" /><Button
           :is-disabled="resultBusy || !feed.loaded.value"

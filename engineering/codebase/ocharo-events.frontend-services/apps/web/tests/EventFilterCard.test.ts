@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref, type MaybeRefOrGetter } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
-import { DeviceClass, TailwindBreakpoints, provideDeviceTargets } from '@wow-two-beta/fe/foundation/device';
+import { DeviceClass, TailwindBreakpoints, provideDeviceTargets } from '@wod-sdk-beta/fe/foundation/device';
 import {
   EventsFacetKind,
   EventsFacetPlacement,
   eventsFilterLabels,
   type EventsFacet,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
 import { pillHintOpenDelay } from '@/domain/events/EventPillHints';
@@ -145,7 +145,7 @@ const count = () => card().get('[data-filter-summary-count]');
 /** The count's wide words, as a reader of the full strip sees them. */
 const matchText = () => count().get(':scope > span > span').text();
 const clearButton = () => card().get('[data-filter-summary-clear]');
-/** The kind dropdown's field: the SDK `ChipSelect`'s combobox button. */
+/** The kind dropdown's field: the SDK `PillSelect`'s combobox button. */
 const kindField = () => card().get('[data-test="event-kind-select"]');
 /** Opens a panel the way a pointer does, which reports a click count. */
 async function open(button: HTMLElement): Promise<void> {
@@ -399,7 +399,7 @@ describe('the region pills', () => {
 });
 
 describe('the kind dropdown', () => {
-  it('is one combobox named Kind, an SDK ChipSelect, and not a row of pills or a native select', async () => {
+  it('is one combobox named Kind, an SDK PillSelect, and not a row of pills or a native select', async () => {
     await mountCard();
 
     expect(kindField().element.tagName).toBe('BUTTON');
@@ -460,7 +460,7 @@ describe('the kind dropdown', () => {
   it('shows the chosen kinds as icon-only chips named by their labels', async () => {
     await mountCard({}, { kind: ['runway', 'trade-fair'] });
 
-    const chips = kindField().findAll('[data-chip-select-chips] > [data-chip-select-chip]');
+    const chips = kindField().findAll('[data-pill-select-pills] > [data-pill-select-pill]');
     expect(chips.map((chip) => chip.attributes('aria-label'))).toEqual(['Trade fair', 'Runway show']);
     expect(kindField().classes()).toEqual(expect.arrayContaining(['ps-1', 'pe-2.5']));
     expect(chips.every((chip) => chip.find('svg').exists() && chip.text() === '')).toBe(true);
@@ -473,7 +473,7 @@ describe('the kind dropdown', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await mountCard({}, { kind: ['runway'] });
 
-    const chip = kindField().get('[data-chip-select-chips] > [data-chip-select-chip]').element;
+    const chip = kindField().get('[data-pill-select-pills] > [data-pill-select-pill]').element;
     chip.dispatchEvent(new PointerEvent('pointerenter'));
     await vi.advanceTimersByTimeAsync(pillHintOpenDelay - 1);
     expect(document.querySelector('[role="tooltip"]')).toBeNull();

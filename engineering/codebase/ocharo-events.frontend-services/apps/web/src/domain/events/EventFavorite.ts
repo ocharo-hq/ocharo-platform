@@ -1,4 +1,4 @@
-import type { TrackingModel } from '@wow-two-beta/fe-events/contracts';
+import type { TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import { ocharoFavoritesStage } from './Events';
 

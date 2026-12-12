@@ -5,9 +5,9 @@ using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Domain.Brand;
 using OcharoBrand.Infrastructure.Brand.Serializers;
 using OcharoBrand.Infrastructure.Brand.Validators;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand.CommandHandlers;
 
@@ -32,7 +32,7 @@ public sealed class LogoUploadCommandHandler(IBrandRepository repository, IMedia
 
         var version = new LogoVersion(Guid.NewGuid().ToString("N")[..12], request.Slot, stored.Sha256, SafeName(request.FileName), stored.ContentType,
             stored.ByteLength, stored.Width, stored.Height,
-            // A file in WoW2 Files always has its preview: Files makes it as a variant.
+            // A file in WoD Files always has its preview: Files makes it as a variant.
             stored.PreviewPath is not null || stored.FileId is not null, request.Status, note, request.SourcePath, time.GetUtcNow());
         await repository.SaveLogoVersionAsync(new LogoVersionRecord
         {

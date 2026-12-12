@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { localIsoDate, type EventsClient } from '@wow-two-beta/fe-events/kit';
+import { localIsoDate, type EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import {
   eventsApiPrefix,
@@ -16,7 +16,7 @@ import { createOcharoEventsClient } from '@/integration/events/EventsClient';
 import type { EventsAccess } from './UseEventsAccess';
 
 /**
- * The Events page's `fe-events` client over this app's mirror of WoW2 Events for the organization (OE07). It only reads
+ * The Events page's `fe-events` client over this app's mirror of WoD Events for the organization (OE07). It only reads
  * the workflow: a screen that asks for it (the event's tracking form) gets the stored one with Ocharo's labels filling
  * what it lacks and the current Favorites label (`workflowForPage`). The deploy writes the stored workflow
  * (`engineering/deployment/deployment.md`).

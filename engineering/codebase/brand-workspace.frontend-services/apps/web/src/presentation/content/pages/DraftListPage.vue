@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { DeskDateFormat, formatDeskDate } from '@/domain/common/DeskDates';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -56,9 +56,9 @@ defineProps<{ access: AccessControls; workspace: WorkspaceControls }>();
         ></span
       >
       <span class="flex flex-wrap items-center gap-3"
-        ><Badge
+        ><InertPill
           :variant="draft.status === 'approved' ? 'success' : draft.status === 'in-review' ? 'warning' : 'neutral'"
-          >{{ t(draft.status === 'in-review' ? 'In review' : draft.status === 'approved' ? 'Approved' : 'Draft') }}</Badge
+          >{{ t(draft.status === 'in-review' ? 'In review' : draft.status === 'approved' ? 'Approved' : 'Draft') }}</InertPill
         ><time class="text-xs text-muted-foreground" :datetime="draft.updatedAtUtc">{{
           formatDeskDate(draft.updatedAtUtc, uiLocale, DeskDateFormat.Date)
         }}</time></span

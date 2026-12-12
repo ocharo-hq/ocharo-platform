@@ -1,9 +1,9 @@
 using OcharoEvents.Application.Events.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoEvents.Infrastructure.Events.Services;
 
-/// <summary>Refuses a mirrored call this service does not serve before it reaches WoW2 Events: Events unconfigured (503),
+/// <summary>Refuses a mirrored call this service does not serve before it reaches WoD Events: Events unconfigured (503),
 /// or a catalog other than the Events page's own (404).</summary>
 public static class EventsCatalogGuard
 {
@@ -15,7 +15,7 @@ public static class EventsCatalogGuard
     {
         ArgumentNullException.ThrowIfNull(options);
         if (string.IsNullOrWhiteSpace(options.BaseUrl))
-            return OcharoEventsErrors.Unavailable("WoW2 Events is not configured for this service (Events:BaseUrl).");
+            return OcharoEventsErrors.Unavailable("WoD Events is not configured for this service (Events:BaseUrl).");
         return catalog is null || string.Equals(catalog, options.Catalog, StringComparison.Ordinal)
             ? null
             : OcharoEventsErrors.NotFound("The catalog was not found.");

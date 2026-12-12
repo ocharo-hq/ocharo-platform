@@ -6,17 +6,17 @@ using BrandWorkspace.Application.Files.Services;
 using BrandWorkspace.Application.Files.Repositories;
 using BrandWorkspace.Application.Preparation.Models;
 using Microsoft.Extensions.Logging;
-using WoW.Two.Sdk.Beta.Be.Files;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Infrastructure.Files.Services;
 
-/// <summary>Desk's media in WoW2 Files, through the be sdk's Files brokers (research/files-adoption.md #13).</summary>
+/// <summary>Desk's media in WoD Files, through the be sdk's Files brokers (research/files-adoption.md #13).</summary>
 public sealed class FilesDeskStore(
     IFileUploadsBroker uploads,
     IFileReferencesBroker references,
@@ -48,7 +48,7 @@ public sealed class FilesDeskStore(
         }
         // An idempotency key answers with its first upload; other bytes under the same reference are never adopted.
         if (!string.Equals(file.Sha256, sha, StringComparison.Ordinal))
-            throw DeskErrors.Conflict("WoW2 Files holds other bytes under this reference.").ToException();
+            throw DeskErrors.Conflict("WoD Files holds other bytes under this reference.").ToException();
         Unwrap(await references.AttachAsync(
             file.Id,
             new FileReference(reference.RecordType, reference.RecordId),
@@ -102,10 +102,10 @@ public sealed class FilesDeskStore(
     private static AppException Refusal(AppError error) => error.Type switch
     {
         AppErrorType.Validation => DeskErrors.Invalid(error.Message).ToException(),
-        AppErrorType.NotFound or AppErrorType.FileNotFound => DeskErrors.NotFound("The file is gone from WoW2 Files.")
+        AppErrorType.NotFound or AppErrorType.FileNotFound => DeskErrors.NotFound("The file is gone from WoD Files.")
             .ToException(),
-        AppErrorType.ExternalUnavailable => DeskErrors.Unavailable("WoW2 Files is unavailable; try again shortly.")
+        AppErrorType.ExternalUnavailable => DeskErrors.Unavailable("WoD Files is unavailable; try again shortly.")
             .ToException(),
-        _ => DeskErrors.Upstream($"WoW2 Files refused the call: {error.Message}").ToException(),
+        _ => DeskErrors.Upstream($"WoD Files refused the call: {error.Message}").ToException(),
     };
 }

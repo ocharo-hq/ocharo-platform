@@ -4,16 +4,16 @@ using OcharoEvents.Api.Access.Filters;
 using OcharoEvents.Application.Delivery.Commands;
 using OcharoEvents.Application.Delivery.Queries;
 using OcharoEvents.Application.Events.Errors;
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Delivery.Controllers;
 
 /// <summary>
-/// Exposes the organization's Telegram delivery to its admins: WoW2 Events' digest routes, mirrored under the organization
+/// Exposes the organization's Telegram delivery to its admins: WoD Events' digest routes, mirrored under the organization
 /// so the page's <c>fe-events</c> client reaches them with <c>{prefix}/api/events/v1/catalogs/{catalog}/digests…</c>, its
 /// prefix being <c>/api/organizations/{organizationId}/delivery</c> (tasks-platform.md O17). A person without
 /// <c>events:admin</c> in the organization answers 403; another organization, or a catalog other than the page's, 404.

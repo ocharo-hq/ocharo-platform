@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
@@ -10,16 +10,10 @@ import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Check, Save } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import {
-  CheckboxField,
-  SegmentedPicker,
-  TextAreaInput,
-  TextInput,
-  ToggleInput,
-} from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, ToggleGroup, TextAreaInput, TextInput, ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueSettings, useCopyGrid } from '../../application/catalogue';
 import type { LocaleCode } from '../../domain/catalogue/CatalogueModels';
 import { locales } from '../../domain/catalogue/CatalogueRules';
@@ -111,9 +105,14 @@ onMounted(() => grid.load());
       </div>
     </div>
     <Card radius="2xl" padding="lg" class="mt-6 flex flex-wrap items-center gap-3">
-      <SegmentedPicker :model-value="field" :aria-label="t('Copy field')" @update:model-value="chooseField">
+      <ToggleGroup
+        variant="segmented"
+        :model-value="field"
+        :aria-label="t('Copy field')"
+        @update:model-value="chooseField"
+      >
         <ToggleInput v-for="f in fields" :key="f.key" :value="f.key">{{ f.label }}</ToggleInput>
-      </SegmentedPicker>
+      </ToggleGroup>
       <CheckboxField v-model="onlyMissing" :label="t('Only missing or unapproved')" />
     </Card>
     <div class="catalogue-result-region">

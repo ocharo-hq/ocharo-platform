@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DeadlineKind, EventWhen, TrackedEventModel, TrackingQuery } from '@wow-two-beta/fe-events/contracts';
+import type { DeadlineKind, EventWhen, TrackedEventModel, TrackingQuery } from '@wod-sdk-beta/fe-events/contracts';
 
 import {
   buildFacets,

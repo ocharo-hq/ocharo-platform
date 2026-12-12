@@ -2,9 +2,9 @@ using Microsoft.Extensions.Logging;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
-using WoW.Two.Sdk.Beta.Be.Files;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 
@@ -47,7 +47,7 @@ public sealed class FilesMediaBackfillService(
             if (page is Result<FilePage>.Failure failure)
             {
                 logger.LogWarning(
-                    "Catalogue's file ids stay unfilled: WoW2 Files answered {Type}: {Message}",
+                    "Catalogue's file ids stay unfilled: WoD Files answered {Type}: {Message}",
                     failure.Error.Type,
                     failure.Error.Message);
                 return;
@@ -87,7 +87,7 @@ public sealed class FilesMediaBackfillService(
         if (filled > 0 || waiting.Count > 0 || artifacts.Count > 0)
         {
             logger.LogInformation(
-                "Catalogue filled {Filled} file ids from WoW2 Files; {Waiting} images still read from the local "
+                "Catalogue filled {Filled} file ids from WoD Files; {Waiting} images still read from the local "
                 + "blob folder, {Artifacts} release artifacts from SQLite.",
                 filled,
                 waiting.Count,

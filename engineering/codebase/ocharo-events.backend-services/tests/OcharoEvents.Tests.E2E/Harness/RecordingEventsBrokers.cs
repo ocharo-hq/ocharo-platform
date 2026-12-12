@@ -1,18 +1,18 @@
-using WoW.Two.Sdk.Beta.Be.Events.Calendar;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Intake;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events.Calendar;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Intake;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Events.Workflows;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
 /// <summary>
-/// Stands in for WoW2 Events behind the Events page's mirror (OE07): each broker call is recorded with what the mirror
+/// Stands in for WoD Events behind the Events page's mirror (OE07): each broker call is recorded with what the mirror
 /// passed (the catalog, the query, the spec) and answers the canned model a test set, so a test proves a route reaches
 /// Events once, with the kit's filters and cursor unchanged. The mirror keeps no rule of its own to fake: Events' rules
-/// are proven by its own conformance suites (<c>WoW2.Sdk.Beta.Be.Events.Testing</c>).
+/// are proven by its own conformance suites (<c>WoD.Sdk.Beta.Be.Events.Testing</c>).
 /// </summary>
 internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEventsBroker, IEventWorkflowsBroker, IEventCalendarBroker,
     IEventIntakeBroker

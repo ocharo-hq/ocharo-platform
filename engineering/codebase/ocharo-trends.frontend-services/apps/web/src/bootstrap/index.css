@@ -1,7 +1,7 @@
 @import 'tailwindcss';
-@import '@wow-two-beta/fe/styles.css';
-@import '@wow-two-beta/fe/themes.css';
-@source '../../node_modules/@wow-two-beta/fe/dist';
+@import '@wod-sdk-beta/fe/styles.css';
+@import '@wod-sdk-beta/fe/themes.css';
+@source '../../node_modules/@wod-sdk-beta/fe/dist';
 
 @theme {
   --font-sans: 'Avenir Next', 'Segoe UI', sans-serif;

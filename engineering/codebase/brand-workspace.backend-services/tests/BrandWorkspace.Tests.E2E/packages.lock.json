@@ -18,25 +18,26 @@
           "Microsoft.TestPlatform.TestHost": "17.12.0"
         }
       },
-      "WoW2.Sdk.Beta.Be.Identity.Testing": {
+      "WoD.Sdk.Beta.Be.Identity.Testing": {
         "type": "Direct",
-        "requested": "[11.0.0-beta, )",
-        "resolved": "11.0.0-beta",
-        "contentHash": "WS8/Yo9SERvm2roF+z+sAkQTjvfDW2jsNR7TYnJcTTjV6wuD2o2j3R121hwY5n3xYtMGNaqd6hG2H4kJ2mAzgw==",
+        "requested": "[11.0.12-beta, )",
+        "resolved": "11.0.12-beta",
+        "contentHash": "4keOUGcqy5/q7qbRu9oNWnTHDNHB2DXmIxK3kpOI6k0f1F2XXysd4WWlWtlWh3Nvs9evj3qEjWFkcfN6negjFQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Authentication.JwtBearer": "11.0.0",
+          "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.IdentityModel.JsonWebTokens": "8.19.2",
           "Microsoft.IdentityModel.Tokens": "8.19.2",
-          "WoW2.Sdk.Beta.Be.Identity.Abstractions": "11.0.0-beta",
-          "WoW2.Sdk.Beta.Be.Identity.Auth": "11.0.0-beta",
-          "WoW2.Sdk.Beta.Be.Testing": "11.0.1-beta"
+          "WoD.Sdk.Beta.Be.Identity.Abstractions": "11.0.12-beta",
+          "WoD.Sdk.Beta.Be.Identity.Auth": "11.0.12-beta",
+          "WoD.Sdk.Beta.Be.Testing": "11.0.23-beta"
         }
       },
-      "WoW2.Sdk.Beta.Be.Testing": {
+      "WoD.Sdk.Beta.Be.Testing": {
         "type": "Direct",
-        "requested": "[11.0.1-beta, )",
-        "resolved": "11.0.1-beta",
-        "contentHash": "XJGnj8x2Kl+fYSXghA+5S+iWJY9UWA+8wZ1m+JZycTcyBHAgChQ9uCMswAgPABUn74vFDQPUX2Up+Sxp/b1i8g==",
+        "requested": "[11.0.23-beta, )",
+        "resolved": "11.0.23-beta",
+        "contentHash": "Ha1FVsFoxITah+DBeZZJZoaq4dfKpDnYlyboXlbno0qhvYCzikLR0ZuzqQrvAf+TsZuBn4YwOo+re+nZyvUFmA==",
         "dependencies": {
           "AwesomeAssertions": "9.0.0",
           "Azure.Identity": "1.21.0",
@@ -76,6 +77,7 @@
           "Verify.Http": "6.4.0",
           "Verify.Xunit": "28.5.0",
           "WireMock.Net": "1.6.10",
+          "WoD.Sdk.Beta.Be.Data.Abstractions": "11.0.23-beta",
           "YamlDotNet": "16.3.0",
           "xunit": "2.9.2"
         }
@@ -106,11 +108,6 @@
         "type": "Transitive",
         "resolved": "5.0.0",
         "contentHash": "jVPRvLw0xIUFto2cMrKgRYADWIHbEEfzZHGiU/swwNgl1zo28Q1zfSa3VUC3C0s9DyhFDPSaF4dEDQRyTZUcyQ=="
-      },
-      "Ardalis.Result": {
-        "type": "Transitive",
-        "resolved": "10.1.0",
-        "contentHash": "+WgsXh+JRm0d8BZPlBUc5w0+FTda4vbWRa/IF2q4zDoRsU5BXr8w4rTbYEklZIMNgQQZTcNouR/QfBV5I/4XYQ=="
       },
       "Argon": {
         "type": "Transitive",
@@ -181,15 +178,6 @@
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.11"
         }
       },
-      "AspNetCore.HealthChecks.Elasticsearch": {
-        "type": "Transitive",
-        "resolved": "8.0.1",
-        "contentHash": "79LkowiUhTJ7v/7tkKUBdcJWvAMiruDnNIAs6fno9pD1MjM5os0tpUy5WXwkUijhGaX+ZOE5N/5W2MZ6wlakEw==",
-        "dependencies": {
-          "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.0",
-          "NEST": "7.17.5"
-        }
-      },
       "AspNetCore.HealthChecks.Kafka": {
         "type": "Transitive",
         "resolved": "8.0.1",
@@ -199,15 +187,6 @@
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.0"
         }
       },
-      "AspNetCore.HealthChecks.MongoDb": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "WAmROqEXlVzjgCdEa9Zor2l6T29jsnKMJQPGbTnkrgpyqPcjwOomuh91CiAebmeWJ/CKenVX+fV/VFffnskgvw==",
-        "dependencies": {
-          "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.11",
-          "MongoDB.Driver": "3.0.0"
-        }
-      },
       "AspNetCore.HealthChecks.MySql": {
         "type": "Transitive",
         "resolved": "8.0.1",
@@ -215,15 +194,6 @@
         "dependencies": {
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.0",
           "MySqlConnector": "2.3.1"
-        }
-      },
-      "AspNetCore.HealthChecks.Network": {
-        "type": "Transitive",
-        "resolved": "8.0.1",
-        "contentHash": "rgMSkewp74q8gXnsAjyVs7LB7V3nd2zkDfbHHWiR44DMs1pfsdisxDrd29CH/MJ/YVfTbYLVMDKRxYtP4WdQ3g==",
-        "dependencies": {
-          "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.0",
-          "SSH.NET": "2023.0.0"
         }
       },
       "AspNetCore.HealthChecks.NpgSql": {
@@ -260,51 +230,6 @@
         "dependencies": {
           "Microsoft.Data.SqlClient": "5.2.0",
           "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.0"
-        }
-      },
-      "AspNetCore.HealthChecks.UI": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "r/bGIiFDm/Bv+S/OCcE1/YzM4Zul1nEKGRA42xcGqxaYmaQf1T+gFEReNNA+5nHXuXt5TRuBuVag1emXuwqe6w==",
-        "dependencies": {
-          "AspNetCore.HealthChecks.UI.Data": "9.0.0",
-          "KubernetesClient": "15.0.1",
-          "Microsoft.EntityFrameworkCore.Design": "8.0.11",
-          "Microsoft.Extensions.Http": "8.0.0"
-        }
-      },
-      "AspNetCore.HealthChecks.UI.Client": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "1Ub3Wvvbz7CMuFNWgLEc9qqQibiMoovDML/WHrwr5J83RPgtI20giCR92s/ipLgu7IIuqw+W/y7WpIeHqAICxg==",
-        "dependencies": {
-          "AspNetCore.HealthChecks.UI.Core": "9.0.0"
-        }
-      },
-      "AspNetCore.HealthChecks.UI.Core": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "TVriy4hgYnhfqz6NAzv8qe62Q8wf82iKUL6WV9selqeFZTq1ILi39Sic6sFQegRysvAVcnxKP/vY8z9Fk8x6XQ==",
-        "dependencies": {
-          "Microsoft.Extensions.Diagnostics.HealthChecks": "8.0.11"
-        }
-      },
-      "AspNetCore.HealthChecks.UI.Data": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "bZkXUdiqXOkmhe3XHF+OIgPQKR8OXS8/+iDWegmxSXtbaIYwsT5+B0URT+P4OPvhj5tR2goMMZe5KwJBVHr+1g==",
-        "dependencies": {
-          "AspNetCore.HealthChecks.UI.Core": "9.0.0",
-          "Microsoft.EntityFrameworkCore": "8.0.0"
-        }
-      },
-      "AspNetCore.HealthChecks.UI.InMemory.Storage": {
-        "type": "Transitive",
-        "resolved": "9.0.0",
-        "contentHash": "xuq+HBH8Ckz9r5d+yP1pk7cgIbPLBqCGfYu0MxtvbtsxIo7cv5nQoUCJsdgqN5/a4ndVUJZco6GjWFk6r4xN1w==",
-        "dependencies": {
-          "AspNetCore.HealthChecks.UI.Data": "9.0.0",
-          "Microsoft.EntityFrameworkCore.InMemory": "8.0.11"
         }
       },
       "AspNetCore.HealthChecks.Uris": {
@@ -476,11 +401,6 @@
         "resolved": "2.1.66",
         "contentHash": "/q77jUgDOS+bzkmk3Vy9SiWMaetTw+NOoPAV0xPBsGVAyljd5S6P+4RUW7R3ZUGGr9lDRyPKgAMj2UAOwvqZYw=="
       },
-      "Datadog.Trace": {
-        "type": "Transitive",
-        "resolved": "3.53.0",
-        "contentHash": "yIzbYsaKfBGT9LKGOChZeAfktgfZeulPaO220V/oRfF3IwHLidnsfahNW5qw68QlPDaJXSqLlYe2qTLyJlS1Vg=="
-      },
       "dbup-core": {
         "type": "Transitive",
         "resolved": "6.1.1",
@@ -522,14 +442,6 @@
           "dbup-core": "6.0.15"
         }
       },
-      "Destructurama.Attributed": {
-        "type": "Transitive",
-        "resolved": "4.0.0",
-        "contentHash": "9WIua/bMOe3QnYhdRFd1EzNSDgnP8jsebBzKOI6pp1Wl/lfC1pxBcEqrFaeEqH5rxSaNScE1FX6bTWuX3PFbDg==",
-        "dependencies": {
-          "Serilog": "3.1.1"
-        }
-      },
       "DiffEngine": {
         "type": "Transitive",
         "resolved": "15.6.0",
@@ -538,11 +450,6 @@
           "EmptyFiles": "8.6.0",
           "System.Management": "8.0.0"
         }
-      },
-      "DnsClient": {
-        "type": "Transitive",
-        "resolved": "1.6.1",
-        "contentHash": "4H/f2uYJOZ+YObZjpY9ABrKZI+JNw3uizp6oMzTXwDw6F+2qIPhpRl/1t68O/6e98+vqNiYGu+lswmwdYUy3gg=="
       },
       "Docker.DotNet.Enhanced": {
         "type": "Transitive",
@@ -573,57 +480,6 @@
           "System.IO.Packaging": "8.0.1"
         }
       },
-      "EFCore.BulkExtensions": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "R4v8JD3Q4Ckk0QMF86zguz5MWL5fGoyoDrSOnmE+9vxaww56KBhWvXxEF4X3vcKNhJXmfSr/WmiQm4zIvIj90w==",
-        "dependencies": {
-          "EFCore.BulkExtensions.PostgreSql": "11.0.0",
-          "EFCore.BulkExtensions.SqlServer": "11.0.0",
-          "EFCore.BulkExtensions.Sqlite": "11.0.0"
-        }
-      },
-      "EFCore.BulkExtensions.Core": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "gDAAmxmbicm/WVQt6JAP4I0HHHBocFsM9XhagdujlBSZOg2nrYFowY2jmpB+3Cj1QFiluakaV0NCNfD1drVjFQ==",
-        "dependencies": {
-          "MedallionTopologicalSort": "1.0.0",
-          "Microsoft.EntityFrameworkCore": "11.0.0",
-          "Microsoft.EntityFrameworkCore.Relational": "11.0.0",
-          "NetTopologySuite": "2.6.0"
-        }
-      },
-      "EFCore.BulkExtensions.PostgreSql": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "ciJw0LVtaDsmAdwseZAFfutNRO+E6m1keg20+ZXQSk8VtQSZeBBFNSX54dWOIat6CfjkpSSH8wpKwRazuyIRKA==",
-        "dependencies": {
-          "EFCore.BulkExtensions.Core": "11.0.0",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "11.0.0"
-        }
-      },
-      "EFCore.BulkExtensions.Sqlite": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "UpXM/mrAX+XQcEjNhhYzGLPRU1vMIwuyoTJ0H4/Ra+rG3DAblnrzjdlIJbJPSjD82Jhg6HGzJGx55tuT3WdFRQ==",
-        "dependencies": {
-          "EFCore.BulkExtensions.Core": "11.0.0",
-          "Microsoft.EntityFrameworkCore.Sqlite.Core": "11.0.0",
-          "NetTopologySuite.IO.SpatiaLite": "2.0.0"
-        }
-      },
-      "EFCore.BulkExtensions.SqlServer": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "p6Mu84Z4XKxlL8COCXvBO/n64V4Kz3bYMC26WmtGdHxSOUmRQQc1KCltEKdfv3EbKPX+xddWAROgokQBue3p9g==",
-        "dependencies": {
-          "EFCore.BulkExtensions.Core": "11.0.0",
-          "Microsoft.Data.SqlClient": "7.1.2",
-          "Microsoft.EntityFrameworkCore.SqlServer.HierarchyId": "11.0.0",
-          "NetTopologySuite.IO.SqlServerBytes": "2.1.0"
-        }
-      },
       "EFCore.NamingConventions": {
         "type": "Transitive",
         "resolved": "11.0.0",
@@ -632,11 +488,6 @@
           "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)"
         }
-      },
-      "Elasticsearch.Net": {
-        "type": "Transitive",
-        "resolved": "7.17.5",
-        "contentHash": "orChsQi1Ceho/NyIylNOn6y4vuGcsbCfMZnCueNN0fzqYEGQmQdPfcVmsR5+3fwpXTgxCdjTUVmqOwvHpCSB+Q=="
       },
       "EmptyFiles": {
         "type": "Transitive",
@@ -671,11 +522,6 @@
         "resolved": "3.2.2",
         "contentHash": "gMBLJlBeW5X4prp6San9Qo8sSxvLd3KJUOfIQxmLtOpNWVmNdfVgDR75gYTqblejg/Ci8eDqy0bUucxUcYyukA=="
       },
-      "ErrorOr": {
-        "type": "Transitive",
-        "resolved": "2.0.1",
-        "contentHash": "aje9lUVEAsusPFmaRcVM5EUqWBofd7hYtb9N8+ycgPYrtOzyFajMpzRgIO4uuiCllNLBc3x48+cpA+4v4koUDQ=="
-      },
       "ExcelNumberFormat": {
         "type": "Transitive",
         "resolved": "1.1.0",
@@ -708,11 +554,6 @@
         "dependencies": {
           "FluentValidation": "12.2.0"
         }
-      },
-      "Fractions": {
-        "type": "Transitive",
-        "resolved": "7.3.0",
-        "contentHash": "2bETFWLBc8b7Ut2SVi+bxhGVwiSpknHYGBh2PADyGWONLkTxT7bKyDRhF8ao+XUv90tq8Fl7GTPxSI5bacIRJw=="
       },
       "Google.Protobuf": {
         "type": "Transitive",
@@ -904,11 +745,6 @@
         "type": "Transitive",
         "resolved": "8.3.1.3",
         "contentHash": "bx8CE8Js+XGX8PUxAHCBDEORt5aaBYtMN4Hr9QFs57Xithh6yjUyYqksizH6eRDhJkwsGI+SXWmPmMm8lZC9Pw=="
-      },
-      "Hellang.Middleware.ProblemDetails": {
-        "type": "Transitive",
-        "resolved": "6.5.1",
-        "contentHash": "LgceF4mPguB/q3NWs6T3bitOFnYIANSRvfhASMgVb8ks7fSqY8jbdBHoVEuUDmxg3T7+kF21qSE0jQv9hdpLng=="
       },
       "Humanizer": {
         "type": "Transitive",
@@ -1404,15 +1240,6 @@
         "resolved": "0.7.0",
         "contentHash": "PfDwSKmStUbl8aD6bCKL9tQG4s+EoyCM9lFHVAMyOd3qcb0aDejthswlcQSS/I9FHpOJbAZ9ru3m7gQcexjVKA=="
       },
-      "KubernetesClient": {
-        "type": "Transitive",
-        "resolved": "19.0.2",
-        "contentHash": "0m8FuzCDBygaXMbsb7qVapNZzTm4ftM7ECp/waTRh/XOUQziRF2rKJCRmsvYbBXgJkQvU+FBbkoa40hexzDC+g==",
-        "dependencies": {
-          "Fractions": "7.3.0",
-          "YamlDotNet": "16.3.0"
-        }
-      },
       "librdkafka.redist": {
         "type": "Transitive",
         "resolved": "2.6.1",
@@ -1435,11 +1262,6 @@
         "type": "Transitive",
         "resolved": "5.2.0",
         "contentHash": "UJ6zwjzV8YZ4YbELCUsK+9lEut5Ea6ks3p8CXEK9hQm8GxhJYrKsVxXcVvZsJ2Nzij1e89dXYrqUH7MCoWdhqg=="
-      },
-      "MedallionTopologicalSort": {
-        "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "dcAqM8TcyZQ/T466CvqNMUUn/G0FQE+4R7l62ngXH7hLFP9yA7yoP/ySsLgiXx3pGUQC3J+cUvXmJOOR/eC+oQ=="
       },
       "MessagePack": {
         "type": "Transitive",
@@ -1568,8 +1390,8 @@
       },
       "Microsoft.Bcl.Cryptography": {
         "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.Bcl.HashCode": {
         "type": "Transitive",
@@ -1581,73 +1403,25 @@
         "resolved": "8.0.1",
         "contentHash": "C7kWHJnMRY7EvJev2S8+yJHZ1y7A4ZlLbA4NE+O23BDIAN5mHeqND1m+SKv1ChRS5YlCDW7yAMUe7lttRsJaAA=="
       },
-      "Microsoft.Build.Framework": {
-        "type": "Transitive",
-        "resolved": "18.9.6",
-        "contentHash": "P5y8IAhu6UyN6FtzfN4sCNZEQGyV6S4kSTBYldtzB9bzvgdCBBKjsS6epH5aJVFM0q1yJqa8RaTzr1iEJBwIMA==",
-        "dependencies": {
-          "Microsoft.NET.StringTools": "18.9.6"
-        }
-      },
       "Microsoft.CodeAnalysis.Analyzers": {
         "type": "Transitive",
-        "resolved": "5.9.0-1.26328.17",
-        "contentHash": "HP9NNk8ZjOSI2hgOyXnQg+kv7/X837Vr2nAlXiGAtqtYnYKjRRa1UmQFr8KFs5ynGYKqfbb8zB9APoWjiAGdMg=="
+        "resolved": "3.3.4",
+        "contentHash": "AxkxcPR+rheX0SmvpLVIGLhOUXAKG56a64kV9VQZ4y9gR9ZmPXnqZvHJnmwLSwzrEP6junUF11vuc+aqo5r68g=="
       },
       "Microsoft.CodeAnalysis.Common": {
         "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "IYaIaUWdIx539AReKZOBEqTskFusZfCh/wFSPilDvCn5Say8MegLw2LONcSIcVy+v3Gzv53qYBspgvBGSErfbQ==",
+        "resolved": "4.8.0",
+        "contentHash": "/jR+e/9aT+BApoQJABlVCKnnggGQbvGh7BKq2/wI1LamxC+LbzhcLj4Vj7gXCofl1n4E521YfF9w0WcASGg/KA==",
         "dependencies": {
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17"
+          "Microsoft.CodeAnalysis.Analyzers": "3.3.4"
         }
       },
       "Microsoft.CodeAnalysis.CSharp": {
         "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "7JGDA0UT1+h7k9ZcA3rF4eFC8+QPq1xyYaXxag4p8r/zzPurEJxvdi7aM+MRL/SfP7XADXpWF/pl/eUYXOq/ww==",
+        "resolved": "4.8.0",
+        "contentHash": "+3+qfdb/aaGD8PZRCrsdobbzGs1m9u119SkkJt8e/mk3xLJz/udLtS2T6nY27OTXxBBw10HzAbC8Z9w08VyP/g==",
         "dependencies": {
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17",
-          "Microsoft.CodeAnalysis.Common": "[5.9.0]"
-        }
-      },
-      "Microsoft.CodeAnalysis.CSharp.Workspaces": {
-        "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "D2zqK/k16fto0yMz0hcXMTkzOxEwMDJyA1mu/KXF9Befwz4zub3MpHQD8FeRxJtVSSsC3dQFYBw7zu7r/pfO7g==",
-        "dependencies": {
-          "Humanizer.Core": "2.14.1",
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17",
-          "Microsoft.CodeAnalysis.CSharp": "[5.9.0]",
-          "Microsoft.CodeAnalysis.Common": "[5.9.0]",
-          "Microsoft.CodeAnalysis.Workspaces.Common": "[5.9.0]",
-          "System.Composition": "10.0.1"
-        }
-      },
-      "Microsoft.CodeAnalysis.Workspaces.Common": {
-        "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "1A6jz50NG4nOEW8tX5+h+MyHqjWL0mPGwrUdwu+OlTfyknLo0GfxSqj4zEks8uVUdHdo9v8Ir9dHxACf8iYNEA==",
-        "dependencies": {
-          "Humanizer.Core": "2.14.1",
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17",
-          "Microsoft.CodeAnalysis.Common": "[5.9.0]",
-          "System.Composition": "10.0.1"
-        }
-      },
-      "Microsoft.CodeAnalysis.Workspaces.MSBuild": {
-        "type": "Transitive",
-        "resolved": "5.9.0",
-        "contentHash": "BBux6hhD4wXt4lYN2oaY+jV4PnIj5plyqohijgSZtxJQqsvsldPEdii2q9lGrJbNjKEALnldDHz1rmGKG0PeeA==",
-        "dependencies": {
-          "Humanizer.Core": "2.14.1",
-          "Microsoft.Build.Framework": "17.11.48",
-          "Microsoft.CodeAnalysis.Analyzers": "5.9.0-1.26328.17",
-          "Microsoft.CodeAnalysis.Workspaces.Common": "[5.9.0]",
-          "Microsoft.Extensions.DependencyInjection": "10.0.1",
-          "Microsoft.Extensions.Logging": "10.0.1",
-          "Microsoft.VisualStudio.SolutionPersistence": "1.0.52",
-          "System.Composition": "10.0.1"
+          "Microsoft.CodeAnalysis.Common": "[4.8.0]"
         }
       },
       "Microsoft.CodeCoverage": {
@@ -1657,39 +1431,39 @@
       },
       "Microsoft.Data.SqlClient": {
         "type": "Transitive",
-        "resolved": "7.1.2",
-        "contentHash": "guqzpThPuZhyrNAKLyNRB0NtuR87gw5iZbF5QniyKZXtESAP3kcPEN9bwJ0ZVYXjfXbSCIv15S0kRh9YTrz0sQ==",
+        "resolved": "7.1.1",
+        "contentHash": "Moz4+bba/OdEM9I4jXWggduJ4sqoNcgVAQyXG/dNnGGvnS/YDr2fTjP83fg5YX3drgRki6fRAhR94P8dAZgZtQ==",
         "dependencies": {
-          "Microsoft.Bcl.Cryptography": "9.0.21",
-          "Microsoft.Data.SqlClient.Extensions.Abstractions": "[7.1.2, 8.0.0)",
-          "Microsoft.Data.SqlClient.Internal.Logging": "[7.1.2, 8.0.0)",
-          "Microsoft.Data.SqlClient.SNI.runtime": "[7.1.2, 8.0.0)",
-          "Microsoft.Extensions.Caching.Memory": "9.0.21",
+          "Microsoft.Bcl.Cryptography": "9.0.18",
+          "Microsoft.Data.SqlClient.Extensions.Abstractions": "[7.1.1, 8.0.0)",
+          "Microsoft.Data.SqlClient.Internal.Logging": "[7.1.1, 8.0.0)",
+          "Microsoft.Data.SqlClient.SNI.runtime": "[7.1.0, 8.0.0)",
+          "Microsoft.Extensions.Caching.Memory": "9.0.18",
           "Microsoft.IdentityModel.JsonWebTokens": "8.16.0",
           "Microsoft.IdentityModel.Protocols.OpenIdConnect": "8.16.0",
           "Microsoft.SqlServer.Server": "[1.0.0, 2.0.0)",
-          "System.Configuration.ConfigurationManager": "9.0.21",
-          "System.Security.Cryptography.Pkcs": "9.0.21",
-          "System.Threading.RateLimiting": "9.0.21"
+          "System.Configuration.ConfigurationManager": "9.0.18",
+          "System.Security.Cryptography.Pkcs": "9.0.18",
+          "System.Threading.RateLimiting": "9.0.18"
         }
       },
       "Microsoft.Data.SqlClient.Extensions.Abstractions": {
         "type": "Transitive",
-        "resolved": "7.1.2",
-        "contentHash": "UaHg/zJIaJRF+Qu6ywK9s66CL3digE+X640sfjUsF8TCY5gGapNXgHgm+HJ5VWnKgQF1ksHygRRKc8aV6orlJQ==",
+        "resolved": "7.1.1",
+        "contentHash": "qP/zUOCJwfKqWNC9o+TWqltfNbLnZi1APNpJZgj0yeEJhoI+h+eoQLX+331yZHNOlDxdafZLP5arW/yrS1jAAw==",
         "dependencies": {
-          "Microsoft.Data.SqlClient.Internal.Logging": "[7.1.2, 8.0.0)"
+          "Microsoft.Data.SqlClient.Internal.Logging": "[7.1.1, 8.0.0)"
         }
       },
       "Microsoft.Data.SqlClient.Internal.Logging": {
         "type": "Transitive",
-        "resolved": "7.1.2",
-        "contentHash": "Ed+xxBVIUJPJNQGg6EnmIOsULBMl/xBXFouVGzc23/PpJx2EGuZtVu00pTOoaPXJB/J9pNnVOshpjKn63Xnvgw=="
+        "resolved": "7.1.1",
+        "contentHash": "bVqbATLnHQngue7U9K7GRnzvfdDa7IyiBU2vijfU2vBMBSZrAnQp/wXqNSfaVonckSaMXUk07wfujTqy9IVMdw=="
       },
       "Microsoft.Data.SqlClient.SNI.runtime": {
         "type": "Transitive",
-        "resolved": "7.1.2",
-        "contentHash": "t5AECn7LT/VuS56mCQ+ps9LQy9ZJ23nIGoOfBpXfC35E4/sM4D9fbE0KnCqqKHemtwuFhe/QuTnneGChs5ez4Q=="
+        "resolved": "7.1.0",
+        "contentHash": "rWunOb6Dby0lcI82PohARcRbF+4x4wNKxnKRSHXhuwZMu8/cCS68DCfhceq4bv1gUEfoL5dWXHYnfxVvLQUN+Q=="
       },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
@@ -1730,33 +1504,6 @@
           "Microsoft.Extensions.Caching.Memory": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
           "Newtonsoft.Json": "13.0.4"
-        }
-      },
-      "Microsoft.EntityFrameworkCore.Design": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "Es5nsrAhEtzFa0ExUIcfB5LVtC6eBKy8t1zMf/XjVbKc1Pc01POdiRFrkPYO59F5sA5RBVGqnK0inAYaVKFmdg==",
-        "dependencies": {
-          "Humanizer.Core": "3.0.10",
-          "Microsoft.Build.Framework": "18.9.6",
-          "Microsoft.CodeAnalysis.CSharp": "5.9.0",
-          "Microsoft.CodeAnalysis.CSharp.Workspaces": "5.9.0",
-          "Microsoft.CodeAnalysis.Workspaces.MSBuild": "5.9.0",
-          "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0-a)",
-          "Microsoft.Extensions.Caching.Memory": "11.0.0",
-          "Microsoft.Extensions.DependencyModel": "11.0.0",
-          "Microsoft.Extensions.Logging": "11.0.0",
-          "Mono.TextTemplating": "3.0.0"
-        }
-      },
-      "Microsoft.EntityFrameworkCore.InMemory": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "5S6FD3sP3sJuiUy4iBUvhwEv5xdpj5If/kh/kns/1hIbtUeDQZFB3McZaRU+YToVwoFPy2k7pcU4Bg5+8QEO9Q==",
-        "dependencies": {
-          "Microsoft.EntityFrameworkCore": "[11.0.0, 12.0.0-a)",
-          "Microsoft.Extensions.Caching.Memory": "11.0.0",
-          "Microsoft.Extensions.Logging": "11.0.0"
         }
       },
       "Microsoft.EntityFrameworkCore.Relational": {
@@ -1804,28 +1551,6 @@
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0-a)",
           "Microsoft.Extensions.Caching.Memory": "11.0.0",
           "Microsoft.Extensions.Logging": "11.0.0",
-          "System.Security.Cryptography.Pkcs": "10.0.13"
-        }
-      },
-      "Microsoft.EntityFrameworkCore.SqlServer.Abstractions": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "VMHZONdTg4ehUWzEEynAI/Df8z/PbSnHaTY9ka8e8x0zccJywoL2XX5qdP8jPCCPuLni23NbJpyy7zTHWnDj7A==",
-        "dependencies": {
-          "Microsoft.SqlServer.Types": "170.1000.7"
-        }
-      },
-      "Microsoft.EntityFrameworkCore.SqlServer.HierarchyId": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "xXbGHgsq1Wk8LSKAhllEtsFVoNHkBgt/I5EOg9k+nyH2mBaHhohZWAk44/5X20jPGSjVBLARZlBLcuGW60RU1w==",
-        "dependencies": {
-          "Microsoft.Data.SqlClient": "7.1.1",
-          "Microsoft.EntityFrameworkCore.SqlServer": "[11.0.0, 12.0.0-a)",
-          "Microsoft.EntityFrameworkCore.SqlServer.Abstractions": "[11.0.0, 12.0.0-a)",
-          "Microsoft.Extensions.Caching.Memory": "11.0.0",
-          "Microsoft.Extensions.Logging": "11.0.0",
-          "Microsoft.SqlServer.Types": "170.1000.7",
           "System.Security.Cryptography.Pkcs": "10.0.13"
         }
       },
@@ -2232,8 +1957,8 @@
       },
       "Microsoft.NET.StringTools": {
         "type": "Transitive",
-        "resolved": "18.9.6",
-        "contentHash": "CNZfh4P65tHm1Wh/uuIbYfvHlPnb0dJ9SCaIZbXRzOMn+8JEorSqSdXdGRsrDbKBDJfNG6nmgleYhnfL2pd1oQ=="
+        "resolved": "17.11.4",
+        "contentHash": "mudqUHhNpeqIdJoUx2YDWZO/I9uEDYVowan89R6wsomfnUJQk6HteoQTlNjZDixhT2B4IXMkMtgZtoceIjLRmA=="
       },
       "Microsoft.OpenApi": {
         "type": "Transitive",
@@ -2254,14 +1979,6 @@
         "resolved": "1.0.0",
         "contentHash": "N4KeF3cpcm1PUHym1RmakkzfkEv3GRMyofVv40uXsQhCQeglr2OHNcUk2WOG51AKpGO8ynGpo9M/kFXSzghwug=="
       },
-      "Microsoft.SqlServer.Types": {
-        "type": "Transitive",
-        "resolved": "170.1000.7",
-        "contentHash": "sHpJ8rg9WvBc9q8FZrWGEgcfp/7ZERVhkL8ry9lMzjzhtrdP663RaDpMqG7EyBPxvSrSqI+biDOLqTPLlne1Dg==",
-        "dependencies": {
-          "Microsoft.SqlServer.Server": "1.0.0"
-        }
-      },
       "Microsoft.TestPlatform.ObjectModel": {
         "type": "Transitive",
         "resolved": "17.12.0",
@@ -2275,11 +1992,6 @@
           "Microsoft.TestPlatform.ObjectModel": "17.12.0",
           "Newtonsoft.Json": "13.0.1"
         }
-      },
-      "Microsoft.VisualStudio.SolutionPersistence": {
-        "type": "Transitive",
-        "resolved": "1.0.52",
-        "contentHash": "oNv2JtYXhpdJrX63nibx1JT3uCESOBQ1LAk7Dtz/sr0+laW0KRM6eKp4CZ3MHDR2siIkKsY8MmUkeP5DKkQQ5w=="
       },
       "Microsoft.Win32.SystemEvents": {
         "type": "Transitive",
@@ -2324,31 +2036,6 @@
           "Microsoft.Extensions.AI.Abstractions": "10.8.3"
         }
       },
-      "MongoDB.Bson": {
-        "type": "Transitive",
-        "resolved": "3.0.0",
-        "contentHash": "qnPRJ58HXDh7C4oxTf6YB7BJhlCGJIa6TMXhzImw6zk44lrAomQXTB6AtoQ5lNJbkyrgQcT7+smsKFMnXmLXhw=="
-      },
-      "MongoDB.Driver": {
-        "type": "Transitive",
-        "resolved": "3.0.0",
-        "contentHash": "udcP8rOhyuhLDn3sGVdNUgQSXfKGPaIP4w09XVKf4xdy66YSXinhkIuQSuOeZVHdTFsG2PpUbRx2wyFm7E0EMg==",
-        "dependencies": {
-          "DnsClient": "1.6.1",
-          "MongoDB.Bson": "3.0.0",
-          "SharpCompress": "0.30.1",
-          "Snappier": "1.0.0",
-          "ZstdSharp.Port": "0.7.3"
-        }
-      },
-      "Mono.TextTemplating": {
-        "type": "Transitive",
-        "resolved": "3.0.0",
-        "contentHash": "YqueG52R/Xej4VVbKuRIodjiAhV0HR/XVbLbNrJhCZnzjnSjgMJ/dCdV0akQQxavX6hp/LC6rqLGLcXeQYU7XA==",
-        "dependencies": {
-          "System.CodeDom": "6.0.0"
-        }
-      },
       "MySqlConnector": {
         "type": "Transitive",
         "resolved": "2.6.2",
@@ -2372,39 +2059,10 @@
           "NATS.Client.Core": "2.5.5"
         }
       },
-      "NEST": {
-        "type": "Transitive",
-        "resolved": "7.17.5",
-        "contentHash": "bo9UyuIoVRx4IUQiuC8ZrlZuvAXKIccernC7UUKukQCEmRq2eVIk+gubHlnMQljrP51q0mN4cjgy9vv5uZPkoA==",
-        "dependencies": {
-          "Elasticsearch.Net": "7.17.5"
-        }
-      },
       "NetEscapades.AspNetCore.SecurityHeaders": {
         "type": "Transitive",
         "resolved": "1.0.0",
         "contentHash": "dZtPGIt7b2PfdQL/E62daQ9jlHaGGVOvVFt4Xe3oqcETL/GwCGGE1BSOc2V32BLz1/qyU68ZIDYR9B7WSn3oxA=="
-      },
-      "NetTopologySuite": {
-        "type": "Transitive",
-        "resolved": "2.6.0",
-        "contentHash": "1B1OTacTd4QtFyBeuIOcThwSSLUdRZU3bSFIwM8vk36XiZlBMi3K36u74e4OqwwHRHUuJC1PhbDx4hyI266X1Q=="
-      },
-      "NetTopologySuite.IO.SpatiaLite": {
-        "type": "Transitive",
-        "resolved": "2.0.0",
-        "contentHash": "nT8ep51zgrTPEtRG+Cxeoi585uFlzmCmJz+xl35ima1xWCk4KuRuLtCEswy8RQkApmeaawAAfsTsa83sgmT4xw==",
-        "dependencies": {
-          "NetTopologySuite": "[2.0.0, 3.0.0-A)"
-        }
-      },
-      "NetTopologySuite.IO.SqlServerBytes": {
-        "type": "Transitive",
-        "resolved": "2.1.0",
-        "contentHash": "R4BcV19f2l6EjHSjh/EHwLhYQHrOov9vig1EW5oBm0iqlZOgaIJm5tBnlbFnYlvdYOPuf5p0Qtf8PCVwH77Wbg==",
-        "dependencies": {
-          "NetTopologySuite": "[2.0.0, 3.0.0-A)"
-        }
       },
       "Newtonsoft.Json": {
         "type": "Transitive",
@@ -2474,11 +2132,6 @@
           "Microsoft.Extensions.AI": "10.8.0",
           "Microsoft.Extensions.AI.Abstractions": "10.8.0"
         }
-      },
-      "OneOf": {
-        "type": "Transitive",
-        "resolved": "3.0.271",
-        "contentHash": "pqpqeK8xQGggExhr4tesVgJkjdn+9HQAO0QgrYV2hFjE3y90okzk1kQMntMiUOGfV7FrCUfKPaVvPBD4IANqKg=="
       },
       "OpenFeature": {
         "type": "Transitive",
@@ -2872,11 +2525,6 @@
           "Serilog": "4.0.0"
         }
       },
-      "SharpCompress": {
-        "type": "Transitive",
-        "resolved": "0.50.4",
-        "contentHash": "/hxjUR7DEX6mky8/LQXyrnrKioOL6D6veAID1EZpro+q4s02x5dHEYBV3qjEN6lDYYilDoQQ76BcmQj+lRx51w=="
-      },
       "SharpYaml": {
         "type": "Transitive",
         "resolved": "2.1.1",
@@ -2925,11 +2573,6 @@
         "type": "Transitive",
         "resolved": "4.152.1",
         "contentHash": "MLDP6XT8CHLHF6gZlpW06iswGNBlL/JB2+SKuSLz0Y0k1zzsfofNyUY6J6FC32A4/F67E9S8MwovRBL+ELw0lw=="
-      },
-      "Snappier": {
-        "type": "Transitive",
-        "resolved": "1.3.1",
-        "contentHash": "DOdDQiO8YZ5rBtVLY+6CmR1yp9WYoJRgEEktPBrR0tEj9QO2djA/zv0O3DX0OZpEAfosbY8pytQ9tQUogwQsEA=="
       },
       "Springcomp.GPLEX.Runtime": {
         "type": "Transitive",
@@ -3001,11 +2644,6 @@
         "type": "Transitive",
         "resolved": "0.1.1",
         "contentHash": "Qecz9CHwt32dAU7MYWINU6QCRZ1B0/anPxzyEJGos9osyMhjrv6C+OZIl3Wl3kLtllu9cGaptTD6nOhW1rMlZw=="
-      },
-      "StronglyTypedId": {
-        "type": "Transitive",
-        "resolved": "1.0.0-beta08",
-        "contentHash": "OH6JM8O+zhukeyOhtkh6Ya1Fj/bSvvR4wTCPeP3/R93hlV+oaTAmPn05yvuPCF3RwCRuA6FYAsleNEpQmwB1pw=="
       },
       "Svg.Animation": {
         "type": "Transitive",
@@ -3079,61 +2717,13 @@
         "resolved": "2.0.9",
         "contentHash": "SW0WhEk4NFVZ4lOnsLrHQOV/7s0eTidezNybHQWXfqhuXWB17X3RXbrifeWBbUx1iu+NcYchVSufmW7svjUEnA=="
       },
-      "System.Composition": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "DJkqaWQfho/ReTzKcZD3zJJ6K4GcS154k+T0UCPMBNIOZ2U/lNpyiiWZ6Etw0onWyTH1K+yhICsdmwA5xy2aPQ==",
-        "dependencies": {
-          "System.Composition.AttributedModel": "10.0.1",
-          "System.Composition.Convention": "10.0.1",
-          "System.Composition.Hosting": "10.0.1",
-          "System.Composition.Runtime": "10.0.1",
-          "System.Composition.TypedParts": "10.0.1"
-        }
-      },
-      "System.Composition.AttributedModel": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "mRxYvpCVPAeuLEk0c0kxWJVjbW1/HUoxCgYotOj9eDeQiYcTDOMdCQApsTrHYMN3pHBA8WoF00KGolG632Etaw=="
-      },
-      "System.Composition.Convention": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "dYynUByfVBzYDheNPGxS8UN8AvG/4tXf/coSs1odHOyoh4etv1kad/FrLWLMq4f8NO49NV20Xu+0/y613woTUA==",
-        "dependencies": {
-          "System.Composition.AttributedModel": "10.0.1"
-        }
-      },
-      "System.Composition.Hosting": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "4UGmyBdKWEN1nkqspJlji/nV7XIVm6KGlOC2So0mtM/gKvaNgLz+tUkcbY+6Zpr7dr6ohX1S5yl0RLID5otRHw==",
-        "dependencies": {
-          "System.Composition.Runtime": "10.0.1"
-        }
-      },
-      "System.Composition.Runtime": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "TVfys1gnUIhmXuYfFzyez0fOkDyELe9UwlxYeVlq6FmqmWmt1ouF0OQJ+6ozkHbkaop7uBUaXw7Qb+/o0m+nMg=="
-      },
-      "System.Composition.TypedParts": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "koSfjkdQZfgQr3SyiSIBboDn+GiR0vZ3x9Uek9FJbXK0w5AiATV8KrnMEP8B8OAlO+Y3zQf0CPCNzwH+VIYDKg==",
-        "dependencies": {
-          "System.Composition.AttributedModel": "10.0.1",
-          "System.Composition.Hosting": "10.0.1",
-          "System.Composition.Runtime": "10.0.1"
-        }
-      },
       "System.Configuration.ConfigurationManager": {
         "type": "Transitive",
-        "resolved": "9.0.21",
-        "contentHash": "q9yXPb2WrT/TtIXdIjM2OBCQIQO2lc1NmgWKdRlZZGHYNED5GKkk3UlGbcYFaqLRGw8Y2glC0A3//hvvnAE1ag==",
+        "resolved": "9.0.18",
+        "contentHash": "/1q0MHB2xKyTFRC5tk+oL3Ahi+QK0UPI6Qk6Xc5z5BW6otR2T9wwWmEW/LZX98cq7UOmu+7sZ5HNwuq61zrNtg==",
         "dependencies": {
-          "System.Diagnostics.EventLog": "9.0.21",
-          "System.Security.Cryptography.ProtectedData": "9.0.21"
+          "System.Diagnostics.EventLog": "9.0.18",
+          "System.Security.Cryptography.ProtectedData": "9.0.18"
         }
       },
       "System.Diagnostics.EventLog": {
@@ -3198,13 +2788,13 @@
       },
       "System.Security.Cryptography.ProtectedData": {
         "type": "Transitive",
-        "resolved": "9.0.21",
-        "contentHash": "zyXIA630BG8DQnWzzS6WATjnnzXdelvJaW9U/qajt+09JV7Xvu8YuvQdwLldmPF4W5jYS76811eGcDdXxGYmfw=="
+        "resolved": "9.0.18",
+        "contentHash": "1/iz9Eex1TBMYdAk+m3igaMvL+nk+rY1EqL6u93an/j1ghxmB24vGOKXkVFy3NSPA39s1H/+SNoK257tHoXoLA=="
       },
       "System.Threading.RateLimiting": {
         "type": "Transitive",
-        "resolved": "9.0.21",
-        "contentHash": "tvq1DkIPvMiZeuS0LX31wuqdQc34oB1xnT9teTAV7puRGbljJpu1kSUe+GK/QkNOmrtQo+h0hZms4hh5jerhbQ=="
+        "resolved": "9.0.18",
+        "contentHash": "pxuHw/tQXaHMRXEaKzzgpoGO8VeTPIzHbnp0KclXp6js5wPHn7VaqSCa8yRTAsZDcZ2XuIEnXGM2MbRDJFLBog=="
       },
       "Testcontainers": {
         "type": "Transitive",
@@ -3320,11 +2910,6 @@
           "xunit.extensibility.execution": "2.9.2"
         }
       },
-      "Vogen": {
-        "type": "Transitive",
-        "resolved": "7.0.0",
-        "contentHash": "DkbH9Wvh/o9j1vgVBtjuwlrKX5BEculkWzoP1lYJIsI7if3LiiYXaSIVjX2J0Gn53wyjWfyMcNfPiEY9kq6xDw=="
-      },
       "WireMock.Net": {
         "type": "Transitive",
         "resolved": "1.6.10",
@@ -3379,34 +2964,38 @@
         "resolved": "1.6.10",
         "contentHash": "Z3Al7whqDoxq8iQlutw9jIPuPWYlpHbmj5KjvD9UEo1oR8zEk4140QGtGynKRgNonZp0kMfsumZUzF6R7WHExw=="
       },
-      "WoW2.Sdk.Beta.Be.Abstractions": {
+      "WoD.Sdk.Beta.Be.Abstractions": {
         "type": "Transitive",
-        "resolved": "11.0.1-beta",
-        "contentHash": "v8zOf8iJYtPcv6FFH4PUMMRyxqiHaD42G1ebns4cEvvB7kKQeBoXvC/AQxXd0UbrPQmLjgigxwjqon73IL6Rbg=="
+        "resolved": "11.0.23-beta",
+        "contentHash": "1kQzK1wJfPu8k3AMjI8TXugAVNADwmLdImvP75Qbowgeva9T948n5RxKQ43xsICcura7/jmBKJ5IcqtbkkR4Yg=="
       },
-      "WoW2.Sdk.Beta.Be.Data.Abstractions": {
+      "WoD.Sdk.Beta.Be.Data.Abstractions": {
         "type": "Transitive",
-        "resolved": "11.0.1-beta",
-        "contentHash": "W52DGLRq4O3tQz+beLKNTxrIu+x6AHwveG/2GiUhUA58F6arW6qlGNNQhP59s9uPsUCEQRelycr+aZtyYeo0sQ=="
-      },
-      "WoW2.Sdk.Beta.Be.Identity.Abstractions": {
-        "type": "Transitive",
-        "resolved": "11.0.0-beta",
-        "contentHash": "ZCJOnMx130nOnfHadXcc2LIVB9JJpVRmBXdrr+rTz1esBMngnOn5UQ7Qje7HY5aiZf26qE23uIZ+U5jLeQTpcg==",
+        "resolved": "11.0.23-beta",
+        "contentHash": "P9s4B/AF55/zVeUBevmGUFZSemJ5kIFTuK2kNkq3uOIWleHbo+BYIH/aAPMwBpXv1Penr+Lu0AnQf16lqagk5Q==",
         "dependencies": {
-          "WoW2.Sdk.Beta.Be.Abstractions": "11.0.1-beta"
+          "WoD.Sdk.Beta.Be.Abstractions": "11.0.23-beta"
         }
       },
-      "WoW2.Sdk.Beta.Be.Identity.Auth": {
+      "WoD.Sdk.Beta.Be.Identity.Abstractions": {
         "type": "Transitive",
-        "resolved": "11.0.0-beta",
-        "contentHash": "7XlOgkTz0IpQTJE8JUru7T75scYMXcJsVq7GILee12ZqUlaEhplkS9LnUVZEnxElO6JCinsy5ikeanGh4+GL/A==",
+        "resolved": "11.0.12-beta",
+        "contentHash": "98Szl4fMR0kQnCH+SwbTg9eF0thD/GVMrbbPj+luJbl4Js6tPki2SNwrStsy8Kp4XF1ReoAV4/jh5ZjuAjzfhQ==",
+        "dependencies": {
+          "WoD.Sdk.Beta.Be.Abstractions": "11.0.23-beta"
+        }
+      },
+      "WoD.Sdk.Beta.Be.Identity.Auth": {
+        "type": "Transitive",
+        "resolved": "11.0.12-beta",
+        "contentHash": "3iqfd6EZP5Zw/0q1vTdj0FAwJOKFJcqf0KRxrviThZFmSD11nmKcunpiqXIwtzHccfLt1KmXSkQBtB1vX/xAog==",
         "dependencies": {
           "Microsoft.AspNetCore.Authentication.JwtBearer": "11.0.0",
+          "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.IdentityModel.JsonWebTokens": "8.19.2",
           "Microsoft.IdentityModel.Tokens": "8.19.2",
-          "WoW2.Sdk.Beta.Be": "11.0.1-beta",
-          "WoW2.Sdk.Beta.Be.Identity.Abstractions": "11.0.0-beta"
+          "WoD.Sdk.Beta.Be": "11.0.23-beta",
+          "WoD.Sdk.Beta.Be.Identity.Abstractions": "11.0.12-beta"
         }
       },
       "XPath2": {
@@ -3468,11 +3057,6 @@
         "resolved": "16.3.0",
         "contentHash": "SgMOdxbz8X65z8hraIs6hOEdnkH6hESTAIUa7viEngHOYaH+6q5XJmwr1+yb9vJpNQ19hCQY69xbFsLtXpobQA=="
       },
-      "ZstdSharp.Port": {
-        "type": "Transitive",
-        "resolved": "0.7.3",
-        "contentHash": "U9Ix4l4cl58Kzz1rJzj5hoVTjmbx1qGMwzAcbv1j/d3NzrFaESIurQyg+ow4mivCgkE3S413y+U9k4WdnEIkRA=="
-      },
       "ZXing.Net": {
         "type": "Transitive",
         "resolved": "0.16.11",
@@ -3485,16 +3069,16 @@
           "BrandWorkspace.Domain": "[0.0.0, )",
           "BrandWorkspace.Infrastructure": "[0.0.0, )",
           "BrandWorkspace.Persistence": "[0.0.0, )",
-          "WoW2.Sdk.Beta.Be": "[11.0.1-beta, )",
-          "WoW2.Sdk.Beta.Be.Files.Client": "[11.0.0-beta, )",
-          "WoW2.Sdk.Beta.Be.Identity.Client": "[11.0.0-beta, )"
+          "WoD.Sdk.Beta.Be": "[11.0.23-beta, )",
+          "WoD.Sdk.Beta.Be.Files.Client": "[11.0.4-beta, )",
+          "WoD.Sdk.Beta.Be.Identity.Client": "[11.0.12-beta, )"
         }
       },
       "brandworkspace.application": {
         "type": "Project",
         "dependencies": {
           "BrandWorkspace.Domain": "[0.0.0, )",
-          "WoW2.Sdk.Beta.Be": "[11.0.1-beta, )"
+          "WoD.Sdk.Beta.Be": "[11.0.23-beta, )"
         }
       },
       "brandworkspace.domain": {
@@ -3512,8 +3096,8 @@
           "Microsoft.Data.Sqlite": "[11.0.0, )",
           "SkiaSharp": "[4.152.1, )",
           "SkiaSharp.NativeAssets.Linux": "[4.152.1, )",
-          "WoW2.Sdk.Beta.Be": "[11.0.1-beta, )",
-          "WoW2.Sdk.Beta.Be.Files.Abstractions": "[11.0.0-beta, )"
+          "WoD.Sdk.Beta.Be": "[11.0.23-beta, )",
+          "WoD.Sdk.Beta.Be.Files.Abstractions": "[11.0.4-beta, )"
         }
       },
       "brandworkspace.persistence": {
@@ -3521,7 +3105,7 @@
         "dependencies": {
           "BrandWorkspace.Application": "[0.0.0, )",
           "BrandWorkspace.Domain": "[0.0.0, )",
-          "WoW2.Sdk.Beta.Be": "[11.0.1-beta, )"
+          "WoD.Sdk.Beta.Be": "[11.0.23-beta, )"
         }
       },
       "brandworkspace.worker": {
@@ -3532,7 +3116,7 @@
           "BrandWorkspace.Infrastructure": "[0.0.0, )",
           "BrandWorkspace.Persistence": "[0.0.0, )",
           "Microsoft.Extensions.Hosting": "[11.0.0, )",
-          "WoW2.Sdk.Beta.Be": "[11.0.1-beta, )"
+          "WoD.Sdk.Beta.Be": "[11.0.23-beta, )"
         }
       },
       "ocharobrand.domain": {
@@ -3592,35 +3176,28 @@
         "resolved": "4.152.1",
         "contentHash": "1bB3eedb+4ZcyWigUzxXCE7LrNOlmyAs1crGCnX8UEHKl0nHOmzDt3E0d53IIgiguS88RKeCPy1ArDXK5FoDCw=="
       },
-      "WoW2.Sdk.Beta.Be": {
+      "WoD.Sdk.Beta.Be": {
         "type": "CentralTransitive",
-        "requested": "[11.0.1-beta, )",
-        "resolved": "11.0.1-beta",
-        "contentHash": "Z3449mREphmnQ4R6SQMfeETxMw7FWvBOIjNrR9Wd0rsqpQAXsgOmHpe4MEoHTCO57Dev2ANoZeDy4fFSHeDa2A==",
+        "requested": "[11.0.23-beta, )",
+        "resolved": "11.0.23-beta",
+        "contentHash": "JXKhBoFNFEI8Av6uAy04aKZADnUBVytzwuRO3KINl82IF37ealXVfObyHEU81zaA7CPoXQe0OpHYZ9X4BCISkQ==",
         "dependencies": {
           "AWSSDK.S3": "3.7.421.10",
           "AWSSDK.SQS": "3.7.400.71",
           "AWSSDK.SimpleEmailV2": "3.7.402",
           "Ardalis.GuardClauses": "5.0.0",
-          "Ardalis.Result": "10.1.0",
           "Asp.Versioning.Http": "8.1.0",
           "Asp.Versioning.Mvc": "8.1.0",
           "Asp.Versioning.Mvc.ApiExplorer": "8.1.0",
           "AspNetCore.HealthChecks.Aws.S3": "8.0.1",
           "AspNetCore.HealthChecks.Aws.Sqs": "8.0.1",
           "AspNetCore.HealthChecks.AzureServiceBus": "9.0.0",
-          "AspNetCore.HealthChecks.Elasticsearch": "8.0.1",
           "AspNetCore.HealthChecks.Kafka": "8.0.1",
-          "AspNetCore.HealthChecks.MongoDb": "9.0.0",
           "AspNetCore.HealthChecks.MySql": "8.0.1",
-          "AspNetCore.HealthChecks.Network": "8.0.1",
           "AspNetCore.HealthChecks.Npgsql": "8.0.2",
           "AspNetCore.HealthChecks.RabbitMQ": "8.0.2",
           "AspNetCore.HealthChecks.Redis": "8.0.1",
           "AspNetCore.HealthChecks.SqlServer": "8.0.2",
-          "AspNetCore.HealthChecks.UI": "9.0.0",
-          "AspNetCore.HealthChecks.UI.Client": "9.0.0",
-          "AspNetCore.HealthChecks.UI.InMemory.Storage": "9.0.0",
           "AspNetCore.HealthChecks.Uris": "8.0.1",
           "Azure.Messaging.ServiceBus": "7.18.2",
           "Azure.Monitor.OpenTelemetry.AspNetCore": "1.3.0-beta.2",
@@ -3630,14 +3207,10 @@
           "Cronos": "0.10.0",
           "CsvHelper": "33.0.1",
           "Dapper": "2.1.66",
-          "Datadog.Trace": "3.53.0",
-          "Destructurama.Attributed": "4.0.0",
           "DocumentFormat.OpenXml": "3.1.1",
-          "EFCore.BulkExtensions": "11.0.0",
           "EFCore.NamingConventions": "11.0.0",
           "EntityFrameworkCore.Projectables": "6.0.5",
           "EntityFrameworkCore.Triggered": "3.2.2",
-          "ErrorOr": "2.0.1",
           "FastCloner": "3.5.6",
           "FluentValidation": "12.2.0",
           "FluentValidation.DependencyInjectionExtensions": "12.2.0",
@@ -3645,9 +3218,7 @@
           "Hangfire.Core": "1.8.17",
           "Hangfire.InMemory": "1.0.0",
           "Hangfire.PostgreSql": "1.20.10",
-          "Hellang.Middleware.ProblemDetails": "6.5.1",
           "Humanizer.Core": "3.0.10",
-          "KubernetesClient": "19.0.2",
           "MailKit": "4.18.0",
           "Markdig": "1.4.0",
           "MaxMind.Db": "5.2.0",
@@ -3658,8 +3229,6 @@
           "Microsoft.Data.Sqlite": "11.0.0",
           "Microsoft.EntityFrameworkCore": "11.0.0",
           "Microsoft.EntityFrameworkCore.Cosmos": "11.0.0",
-          "Microsoft.EntityFrameworkCore.Design": "11.0.0",
-          "Microsoft.EntityFrameworkCore.InMemory": "11.0.0",
           "Microsoft.EntityFrameworkCore.Relational": "11.0.0",
           "Microsoft.EntityFrameworkCore.SqlServer": "11.0.0",
           "Microsoft.EntityFrameworkCore.Sqlite": "11.0.0",
@@ -3685,7 +3254,6 @@
           "Npgsql": "11.0.0",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "11.0.0",
           "OllamaSharp": "5.5.0",
-          "OneOf": "3.0.271",
           "OpenFeature": "2.2.0",
           "OpenTelemetry": "1.15.3",
           "OpenTelemetry.Api": "1.15.3",
@@ -3707,7 +3275,6 @@
           "Refit": "8.0.0",
           "Refit.HttpClientFactory": "8.0.0",
           "SQLitePCLRaw.bundle_e_sqlite3": "3.0.5",
-          "SSH.NET": "2026.0.0",
           "SendGrid": "9.29.3",
           "Serilog": "4.2.0",
           "Serilog.AspNetCore": "9.0.0",
@@ -3718,18 +3285,14 @@
           "Serilog.Sinks.Async": "2.1.0",
           "Serilog.Sinks.Console": "6.0.0",
           "Serilog.Sinks.File": "6.0.0",
-          "SharpCompress": "0.50.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.2",
-          "Snappier": "1.3.1",
           "StackExchange.Redis": "2.8.16",
-          "StronglyTypedId": "1.0.0-beta08",
           "Svg.Skia": "5.1.1",
           "System.CommandLine": "2.0.9",
           "System.Drawing.Common": "6.0.0",
           "TimeZoneConverter": "7.0.0",
-          "Vogen": "7.0.0",
-          "WoW2.Sdk.Beta.Be.Abstractions": "11.0.1-beta",
-          "WoW2.Sdk.Beta.Be.Data.Abstractions": "11.0.1-beta",
+          "WoD.Sdk.Beta.Be.Abstractions": "11.0.23-beta",
+          "WoD.Sdk.Beta.Be.Data.Abstractions": "11.0.23-beta",
           "YamlDotNet": "16.3.0",
           "ZXing.Net": "0.16.11",
           "dbup-core": "6.1.1",
@@ -3739,34 +3302,35 @@
           "dbup-sqlserver": "6.0.16"
         }
       },
-      "WoW2.Sdk.Beta.Be.Files.Abstractions": {
+      "WoD.Sdk.Beta.Be.Files.Abstractions": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0-beta, )",
-        "resolved": "11.0.0-beta",
-        "contentHash": "7lBOFemZiuamy1uIsmb23mQWNhtJ8rIxK7kb9NS9Bl1Ifs0B+hAaWQbmh3m4pYP3vjhJT/ayFDPYJdFAFI/cKw==",
+        "requested": "[11.0.4-beta, )",
+        "resolved": "11.0.4-beta",
+        "contentHash": "+YDnL9V96+gzRM5F4siaxoH9YMBTcP/8t2IgOiKM5DR2aQ7Iq9pKaK7rkxNuJdPAqnwK4ikAFw1uqZoU8Q7Xjw==",
         "dependencies": {
-          "WoW2.Sdk.Beta.Be.Abstractions": "11.0.1-beta"
+          "WoD.Sdk.Beta.Be.Abstractions": "11.0.10-beta"
         }
       },
-      "WoW2.Sdk.Beta.Be.Files.Client": {
+      "WoD.Sdk.Beta.Be.Files.Client": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0-beta, )",
-        "resolved": "11.0.0-beta",
-        "contentHash": "WpUbWcPdGbYkgU/ZW0z5FFDmJEEovQNAq+k66Ne088Cyxz91nfuRlSjgcxyi4qBbrfsqIf2Gsh39JTDDmILUoA==",
+        "requested": "[11.0.4-beta, )",
+        "resolved": "11.0.4-beta",
+        "contentHash": "/KERolTI94PKXTgmhHZqHpEx9q+89gfBLxMQt2Boxr5skkT/0sX+ttO//X7/I71XpT/uNqMYQUnASEI5Et/wOA==",
         "dependencies": {
-          "WoW2.Sdk.Beta.Be": "11.0.1-beta",
-          "WoW2.Sdk.Beta.Be.Files.Abstractions": "11.0.0-beta"
+          "WoD.Sdk.Beta.Be": "11.0.10-beta",
+          "WoD.Sdk.Beta.Be.Files.Abstractions": "11.0.4-beta"
         }
       },
-      "WoW2.Sdk.Beta.Be.Identity.Client": {
+      "WoD.Sdk.Beta.Be.Identity.Client": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0-beta, )",
-        "resolved": "11.0.0-beta",
-        "contentHash": "TJPb9GHiThl/k8DJ+JihQWnjZVAXqdnk5GyXQeJdaTkVKgCDgzi1LdOelYB+Gb1Io+rSwiF7CgTTn4IiD0+UEw==",
+        "requested": "[11.0.12-beta, )",
+        "resolved": "11.0.12-beta",
+        "contentHash": "Dv1Sb7sQmAAvgVQeF5wJxu05MkSD0c5nQ8Ov50nOrfAAY0fFK0FhtOWvN55MyQEtudWgiZcPr470O5p/MldtgQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "11.0.0",
-          "WoW2.Sdk.Beta.Be": "11.0.1-beta",
-          "WoW2.Sdk.Beta.Be.Identity.Auth": "11.0.0-beta"
+          "Microsoft.Bcl.Cryptography": "10.0.16",
+          "WoD.Sdk.Beta.Be": "11.0.23-beta",
+          "WoD.Sdk.Beta.Be.Identity.Auth": "11.0.12-beta"
         }
       }
     }

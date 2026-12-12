@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, toRaw, watch } from 'vue';
 import { Plus, Save, Trash2 } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card, LabelText } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
-import { ColorInput, ColorPicker, Field, TextAreaInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
+import { ColorInput, ColorPicker, Field, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 import type { BrandIdentity } from '../../domain/brand/BrandModels';

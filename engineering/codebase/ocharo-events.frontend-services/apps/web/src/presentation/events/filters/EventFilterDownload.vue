@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Download } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 

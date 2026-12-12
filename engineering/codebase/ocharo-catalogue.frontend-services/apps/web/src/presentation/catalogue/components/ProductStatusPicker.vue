@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Archive, CircleCheck, FilePenLine } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { SegmentedPicker, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { ToggleGroup, ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useUiLocale } from '../../../application/shared/UseUiLocale';
 import type { ProductStatus } from '../../../domain/catalogue/CatalogueModels';
 
@@ -22,7 +22,7 @@ function select(value: string | readonly string[] | null) {
 </script>
 
 <template>
-  <SegmentedPicker :model-value="model" :aria-label="t('Status')" @update:model-value="select">
+  <ToggleGroup variant="segmented" :model-value="model" :aria-label="t('Status')" @update:model-value="select">
     <ToggleInput
       v-for="option in options"
       :key="option.value"
@@ -34,5 +34,5 @@ function select(value: string | readonly string[] | null) {
       <Icon :icon="option.icon" :size="16" />
       <span v-if="model === option.value">{{ t(option.label) }}</span>
     </ToggleInput>
-  </SegmentedPicker>
+  </ToggleGroup>
 </template>

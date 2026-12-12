@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { staticSource } from '@wow-two-beta/fe/foundation/config';
+import { staticSource } from '@wod-sdk-beta/fe/foundation/config';
 
 import { resolveOcharoAppsConfig, runtimeConfigSource } from '../src/application/shared/UseOcharoApps';
 import { ocharoApps } from '../src/domain/shared/OcharoApps';

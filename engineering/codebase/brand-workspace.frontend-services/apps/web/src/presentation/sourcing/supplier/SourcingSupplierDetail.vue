@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { RefreshCw } from 'lucide-vue-next';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { failureMessage } from '@/application/common/hooks/UseAccess';
 import { useErrorToast } from '@/application/common/hooks/UseFeedback';
 import { orderedSourcingSections, type SourcingPreferences } from '@/domain/sourcing/models/SourcingPreferences';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
@@ -93,7 +93,7 @@ async function reload(): Promise<void> {
           <label v-if="sourcing.canEdit.value && !editing" class="flex items-center gap-2 text-sm text-muted-foreground">{{ t("Stage") }}
             <DeskSelect class="w-auto" :model-value="supplier.stage" :disabled="access.busy.value || stageSaving" @update:model-value="changeStage" :label="t('Stage')" :options="[...(supplierStages).map(stage => ({ value: stage, label: (t(stageLabels[stage])) }))]" />
           </label>
-          <Badge v-else variant="brand">{{ t(stageLabels[supplier.stage]) }}</Badge>
+          <InertPill v-else variant="brand">{{ t(stageLabels[supplier.stage]) }}</InertPill>
           <Button v-if="sourcing.canEdit.value && !editing" size="sm" variant="outline" :is-disabled="access.busy.value" @click="editing = true">{{ t("Edit details") }}</Button>
         </div>
       </div>

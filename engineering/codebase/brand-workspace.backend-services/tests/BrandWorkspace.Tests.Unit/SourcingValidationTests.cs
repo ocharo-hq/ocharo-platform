@@ -1,4 +1,4 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using AwesomeAssertions;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Infrastructure.Sourcing.Services;

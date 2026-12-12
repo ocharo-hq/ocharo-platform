@@ -120,14 +120,14 @@ are created by operators; no Ocharo identity or real account is seeded by the ap
 
 - A sibling venture repository owns the general platform; Studio keeps its creative scope.
 - Content & Publishing is the first platform module; Ocharo is the first organization.
-- Reusable capabilities belong in wow-two libraries; apparel semantics stay optional.
+- Reusable capabilities belong in WoD libraries; apparel semantics stay optional.
 - The developer created the first commit before full template scaffolding began.
 - Native commit permission is checked for each task; documentation never grants it.
 
 ## Applied implementation defaults
 
-Current shared conventions require .NET 10 and Vue 3 with strict TypeScript, Vite, Tailwind v4,
-and `@wow-two-beta/fe`. The inspected template's React starter is not an exception.
+Current shared conventions require .NET 11 and Vue 3 with strict TypeScript, Vite, Tailwind v4,
+and `@wod-sdk-beta/fe`. The inspected template's React starter is not an exception.
 Use a modular backend serving the frontend and a separate worker process. PostgreSQL is the target
 shared API/worker store. Executed verification and its limits are recorded separately below.
 

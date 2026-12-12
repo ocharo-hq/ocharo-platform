@@ -6,18 +6,18 @@ using OcharoEvents.Api.Events.Models;
 using OcharoEvents.Application.Events.Commands;
 using OcharoEvents.Application.Events.Errors;
 using OcharoEvents.Application.Events.Queries;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Events.Workflows;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Events.Controllers;
 
 /// <summary>
-/// Exposes the Events page's reads and writes: WoW2 Events' tracking (list, facets, summary), event, proposal, workflow,
+/// Exposes the Events page's reads and writes: WoD Events' tracking (list, facets, summary), event, proposal, workflow,
 /// calendar and intake freshness routes, mirrored under the organization so the page's <c>fe-events</c> client reaches
 /// them with <c>{prefix}/api/events/v1/…</c>, its prefix being <c>/api/organizations/{organizationId}/events-api</c> (OE07),
 /// as the digest routes are mirrored for the Telegram delivery page. Each route passes its query or body to Events as the
@@ -139,7 +139,7 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
         return Answer(await sender.SendAsync(new GetEventQuery(catalog, id), cancellationToken));
     }
 
-    /// <summary>Redirects to an event's image: SCFD's stored copy, as a short-lived signed WoW2 Files URL, else the image's own
+    /// <summary>Redirects to an event's image: SCFD's stored copy, as a short-lived signed WoD Files URL, else the image's own
     /// source link. The route reads the event and takes the file id from <c>facts.images[index].fileRef</c>, never from the
     /// browser. Files left unconfigured, failing or slow answers 302 to the image's <c>url</c> instead (only an absolute https
     /// link), so a card keeps the source photo until the copy is served. 404 when the index is out of range, the image has no

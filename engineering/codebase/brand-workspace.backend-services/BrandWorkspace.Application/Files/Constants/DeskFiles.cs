@@ -1,7 +1,7 @@
 namespace BrandWorkspace.Application.Files.Constants;
 
 /// <summary>
-/// The names Desk's files carry in WoW2 Files: the same app and references the migration manifest
+/// The names Desk's files carry in WoD Files: the same app and references the migration manifest
 /// (<c>engineering/deployment/files-migration.yml</c>, wave 3) gives the files it moves, so imports and new uploads
 /// share one policy and the boot backfill finds both (research/files-adoption.md #13, #20, #21).
 /// </summary>

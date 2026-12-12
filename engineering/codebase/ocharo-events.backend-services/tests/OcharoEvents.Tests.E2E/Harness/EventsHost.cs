@@ -4,24 +4,24 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog.Core;
-using WoW.Two.Sdk.Beta.Be.Events.Calendar;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Events.Intake;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Events.Calendar;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Events.Intake;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Events.Workflows;
+using WoD.Sdk.Beta.Be.Files.Urls;
 
 namespace OcharoEvents.Tests.Harness;
 
 /// <summary>An isolated Events host with its own product database, signed in through <see cref="EventsTestIdentity"/>;
 /// with a <see cref="RecordingEventsBrokers"/>, the brokers the Events page's mirror reaches record each call and answer
-/// what the test set, with a <see cref="FakeDigestsBroker"/> WoW2 Events' digests answer from memory, and with a
-/// <see cref="FakeFileUrlsBroker"/> WoW2 Files' signed URLs answer from a fake content host. <c>settings</c> apply last, so
+/// what the test set, with a <see cref="FakeDigestsBroker"/> WoD Events' digests answer from memory, and with a
+/// <see cref="FakeFileUrlsBroker"/> WoD Files' signed URLs answer from a fake content host. <c>settings</c> apply last, so
 /// a test may change or clear (null) any default.</summary>
 internal sealed class EventsHost : IAsyncDisposable
 {
-    /// <summary>The WoW2 Events address the test hosts are configured with; the fake brokers answer for it.</summary>
+    /// <summary>The WoD Events address the test hosts are configured with; the fake brokers answer for it.</summary>
     public const string EventsUrl = "https://events.example.test/";
 
     private EventsHost(WebApplicationFactory<Program> factory) => Factory = factory;

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Flag, Star } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import type { TrackingModel } from '@wow-two-beta/fe-events/contracts';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import type { TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { eventFavorite } from '@/domain/events/EventFavorite';

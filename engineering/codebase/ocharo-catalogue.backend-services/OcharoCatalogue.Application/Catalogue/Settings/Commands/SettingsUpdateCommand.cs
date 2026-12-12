@@ -1,7 +1,7 @@
 using OcharoCatalogue.Application.Catalogue.Settings.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Application.Catalogue.Settings.Commands;
 

@@ -27,7 +27,7 @@ public static class LegacyBrandStore
     ];
 
     /// <summary>Creates the store's tables in WAL mode; <paramref name="withFileId"/> false leaves out the media file id, as a
-    /// store made before WoW2 Files had it.</summary>
+    /// store made before WoD Files had it.</summary>
     public static void Create(string path, bool withFileId = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

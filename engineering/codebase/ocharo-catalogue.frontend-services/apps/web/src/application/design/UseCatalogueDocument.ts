@@ -1,6 +1,6 @@
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router';
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../common/UseFeedback';
 import { useUiLocale } from '../shared/UseUiLocale';
 import {
@@ -9,7 +9,7 @@ import {
   type PreparedRelease,
   type ReleaseSummary,
 } from '../../integration/design/DesignApi';
-import { sessionStorageStorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { sessionStorageStorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 import { inspectDesign } from '../../integration/design/DesignPreflight';
 import { describeFailure } from '../../integration/catalogue/CatalogueApi';
 import { uiMessages } from '../../domain/shared/UiMessages';

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# events-e2e-smoke.sh -- one record through SCFD -> WoW2 Events -> Ocharo's Events app, all local (E29).
+# events-e2e-smoke.sh -- one record through SCFD -> WoD Events -> Ocharo's Events app, all local (E29).
 #
 # Builds the three services from their working trees, starts them with a local Ocharo Identity on one throwaway
 # PostgreSQL, provisions Ocharo's SCFD selector subscription (`ocharo setup ... --selector`) and the one Events intake
@@ -9,8 +9,9 @@
 #
 #   engineering/scripts/events-e2e-smoke.sh            exits 0 and prints the event's title, dates, city, source link
 #
-# Needs Docker, python3 (3.9+), openssl and uuidgen on the Mac; nothing else, and no real credential: every secret is
-# generated for the run. Environment (all optional):
+# Needs Docker, python3 (3.9+), openssl and uuidgen on the Mac. The image builds need one real credential,
+# WOD_PACKAGES_TOKEN (a GitHub token that reads packages), passed as a BuildKit secret; every other secret is generated
+# for the run. Environment (all optional but that token, which only E2E_SKIP_BUILD=1 does without):
 #   E2E_HARVEST_REPO  E2E_EVENTS_REPO   the SCFD and WoW2 Events checkouts (default: the workspace's wow-two-sdk-beta ones)
 #   E2E_SKIP_BUILD=1                    reuse the ocharo-e2e-*:local images of an earlier run
 #   E2E_PORT_BASE                       first of five loopback ports (default 18450: identity, SCFD, Events, Ocharo Events, PostgreSQL)
@@ -58,6 +59,7 @@ docker info >/dev/null 2>&1 || die "Docker is not running"
 [ -n "$IDENTITY_IMAGE" ] || die "no Identity image: set E2E_IDENTITY_IMAGE"
 for repo in "$HARVEST_REPO" "$EVENTS_REPO"; do [ -d "$repo/engineering/codebase" ] || die "no checkout at $repo"; done
 [ -f "$WORKFLOW" ] || die "missing $WORKFLOW"
+[ "${E2E_SKIP_BUILD:-0}" = 1 ] || [ -n "${WOD_PACKAGES_TOKEN:-}" ] || die "WOD_PACKAGES_TOKEN is not set: the image builds restore from GitHub Packages"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/ocharo-e2e.XXXXXX")"
 chmod 755 "$WORK"
@@ -194,7 +196,7 @@ EOF
 # ---- images ---------------------------------------------------------------------------------------------------------
 build() { # tag dockerfile context repo
   local log="$WORK/build-$1.log"
-  docker build --build-arg APP_VERSION=0.0.0-smoke --build-arg "VCS_REF=$(git -C "$4" rev-parse HEAD 2>/dev/null || echo local)" \
+  docker build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN --build-arg APP_VERSION=0.0.0-smoke --build-arg "VCS_REF=$(git -C "$4" rev-parse HEAD 2>/dev/null || echo local)" \
     -f "$2" -t "$1" "$3" >"$log" 2>&1 || { tail -n 30 "$log" >&2; die "docker build of $1 failed"; }
   echo "built $1"
 }
@@ -293,7 +295,7 @@ Identity__Server__Clients__0__Scopes__0=events.read
 Identity__Server__Clients__0__Scopes__1=events.track
 Identity__Server__Clients__0__Scopes__2=events.admin
 Identity__Server__Clients__1__ClientId=events
-Identity__Server__Clients__1__DisplayName=WoW2 Events
+Identity__Server__Clients__1__DisplayName=WoD Events
 Identity__Server__Clients__1__ClientSecret=$SECRET_EVENTS
 Identity__Server__Clients__1__Grants__0=client_credentials
 Identity__Server__Clients__1__Resources__0=harvest
@@ -357,7 +359,7 @@ chmod 600 "$WORK/scfd.env"
 serve "$SCFD" "$HARVEST_IMAGE" scfd.env "$PORT_SCFD"
 drive wait scfd
 
-# ---- WoW2 Events: catalog, Ocharo's workflow, the one intake source, then the host ------------------------------------
+# ---- WoD Events: catalog, Ocharo's workflow, the one intake source, then the host ------------------------------------
 say "Events: migrate, Ocharo's catalog and workflow, intake source ocharo-events -> selector:ocharo-events"
 {
   tls_env
@@ -400,7 +402,7 @@ echo "events: \`intake check\` (token, the selector subscription, tenant isolati
 job events-check "$EVENTS_IMAGE" events.env intake check 2>&1 | tail -n 3 | cut -c1-300
 
 # ---- Ocharo's Events app --------------------------------------------------------------------------------------------
-say "Ocharo Events: migrate, start (sessions through Identity client ocharo-events, data from WoW2 Events)"
+say "Ocharo Events: migrate, start (sessions through Identity client ocharo-events, data from WoD Events)"
 {
   tls_env
   cat <<EOF

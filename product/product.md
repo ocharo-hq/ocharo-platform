@@ -33,7 +33,7 @@ the platform does not equate engagement with incremental sales.
 
 | Concern | Owner |
 |---|---|
-| Generic execution, persistence helpers, credentials, media primitives, UI | Shared wow-two libraries |
+| Generic execution, persistence helpers, credentials, media primitives, UI | Shared WoD libraries |
 | Approvals, publication state, connection capabilities, observations | Reusable brand-operation modules and libraries |
 | Garment facts, sizes, materials, apparel production rules | Optional apparel modules |
 | Ocharo name, templates, languages, products, prices, editorial policy | Ocharo organization configuration and records |

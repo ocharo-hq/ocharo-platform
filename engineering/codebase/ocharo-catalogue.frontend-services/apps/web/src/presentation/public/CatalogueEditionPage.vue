@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import { ArrowDownToLine, Bookmark, Check, Share2 } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { localStorageStorageBroker } from '@wow-two-beta/fe/foundation/storage';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { LabelText } from '@wow-two-beta/fe/presentation/display';
-import { SegmentedPicker, ToggleInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { localStorageStorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { ToggleGroup, ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { usePublishedCatalogue } from '../../application/public/UsePublishedCatalogue';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { notifyError, useErrorToast } from '../../application/common/UseFeedback';
@@ -124,15 +124,16 @@ async function share(section?: string) {
               />
             </div>
             <div class="reader-actions">
-              <SegmentedPicker
+              <ToggleGroup
                 v-if="edition.web && edition.pdf"
+                variant="segmented"
                 :model-value="view"
                 :aria-label="t('Catalogue view')"
                 @update:model-value="chooseView"
               >
                 <ToggleInput value="web" class="min-h-11">{{ t('Read online') }}</ToggleInput>
                 <ToggleInput value="pdf" class="min-h-11">{{ t('PDF pages') }}</ToggleInput>
-              </SegmentedPicker>
+              </ToggleGroup>
               <Button v-if="edition.pdf" as-child class="min-h-11">
                 <a :href="edition.pdf.pdfUrl" :download="`ocharo-${edition.slug}-${edition.locale}.pdf`"
                   ><Icon :icon="ArrowDownToLine" :size="17" />{{ t('Download catalogue PDF') }}</a

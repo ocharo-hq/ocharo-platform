@@ -22,7 +22,7 @@ flowchart LR
     Worker --> Media
     Worker --> Provider[Supported provider]
     Studio[Independent Studio] -. optional exports .-> Browser
-    SDK[Shared wow-two libraries] --> API
+    SDK[Shared WoD libraries] --> API
     SDK --> Worker
 ```
 
@@ -52,7 +52,7 @@ Schema changes have one explicit owner: the API executable's `migrate` verb, pac
 one-shot Compose migration service; the API also applies pending migrations as it boots, and the executing
 worker installs only its own queue schema. The selected shared SDK supports embedded SQL migrations with PostgreSQL locking, so the
 foundation does not carry the template's SQLite initialization path. Desk keeps no accounts: people sign in
-through Ocharo's WoW2 Identity, and Desk projects each signed-in person and organization into `access.users` and
+through Ocharo's WoD Identity, and Desk projects each signed-in person and organization into `access.users` and
 `access.organizations` for its records' foreign keys. Migration `013-identity-cutover` dropped the sign-in storage
 Desk owned before: the EF identity store, sessions and memberships of `002-access`, and the Telegram and SSO tables.
 
@@ -93,7 +93,7 @@ to the current shared Vue frontend standard, recorded in this repository's templ
 
 - Every Ocharo operator app shares one top bar and a per-app sidebar; the logo, app name and chevron form the app
   button, and on phones the app menu opens full screen. The Ink and Raspberry (light) and Neutral graphite (dark)
-  palette is the single `ocharo` theme from `@wow-two-beta/fe`; the public catalogue reader renders without the frame.
+  palette is the single `ocharo` theme from `@wod-sdk-beta/fe`; the public catalogue reader renders without the frame.
 - App links come from runtime config, never build values: Desk and Catalogue serve `GET /api/runtime-config` from
   optional `OcharoApps:*` settings, and an app with a malformed address is omitted from the menu.
 - `Ocharo.Sso` returns the operator's `name` and `email` from `GET /api/sso/session`; nothing new is stored.

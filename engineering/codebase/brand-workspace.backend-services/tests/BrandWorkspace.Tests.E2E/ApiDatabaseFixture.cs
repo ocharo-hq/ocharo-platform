@@ -1,5 +1,5 @@
 using Testcontainers.PostgreSql;
-using WoW.Two.Sdk.Beta.Be.Testing.Containers.Postgres;
+using WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 
 namespace BrandWorkspace.Tests.E2E;
 

@@ -3,6 +3,6 @@ using BrandWorkspace.Domain.Preparation.Models;
 namespace BrandWorkspace.Application.Preparation.Models;
 
 /// <summary>
-/// An immutable stored image and the WoW2 Files file holding its bytes; none while PostgreSQL alone holds them.
+/// An immutable stored image and the WoD Files file holding its bytes; none while PostgreSQL alone holds them.
 /// </summary>
 public sealed record PreparationMediaFile(MediaAsset Asset, string? FileId);

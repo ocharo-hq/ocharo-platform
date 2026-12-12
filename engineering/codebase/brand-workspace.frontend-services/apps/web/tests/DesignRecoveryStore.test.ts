@@ -1,6 +1,6 @@
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useAccess } from '@/application/common/hooks/UseAccess';
 import { useDesignDocument } from '@/application/design/DocumentStore';
 import { createDesignRecoveryStorage } from '@/integration/design/DesignRecoveryStorage';

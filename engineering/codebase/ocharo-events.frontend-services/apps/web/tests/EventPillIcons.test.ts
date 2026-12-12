@@ -4,7 +4,7 @@ import {
   EventsFacetPlacement,
   type EventsChoiceFacet,
   type EventsFacet,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { eventKindIcons } from '@/domain/events/EventKindIcons';
 import { eventRegionIcons } from '@/domain/events/EventRegionIcons';

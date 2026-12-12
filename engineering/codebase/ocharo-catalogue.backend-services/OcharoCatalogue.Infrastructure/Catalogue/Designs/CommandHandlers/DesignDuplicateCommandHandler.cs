@@ -7,8 +7,8 @@ using OcharoCatalogue.Application.Catalogue.Designs.Commands;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Designs.CommandHandlers;
 

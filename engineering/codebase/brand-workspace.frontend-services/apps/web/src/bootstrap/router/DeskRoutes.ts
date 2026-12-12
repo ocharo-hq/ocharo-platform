@@ -5,7 +5,7 @@ import {
   type CreateAppRouterOptions,
   type LazyRoute,
   type RouteConfig,
-} from '@wow-two-beta/fe/router';
+} from '@wod-sdk-beta/fe/router';
 
 import { deskSectionLabel, type DeskSection } from '@/domain/common/DeskSections';
 

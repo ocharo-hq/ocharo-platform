@@ -1,6 +1,6 @@
 import { onMounted, onScopeDispose, shallowRef, watch } from 'vue';
-import type { TrackedEventModel, TrackingSpec } from '@wow-two-beta/fe-events/contracts';
-import { isEventPast, type EventsClient, type EventsFailure } from '@wow-two-beta/fe-events/kit';
+import type { TrackedEventModel, TrackingSpec } from '@wod-sdk-beta/fe-events/contracts';
+import { isEventPast, type EventsClient, type EventsFailure } from '@wod-sdk-beta/fe-events/kit';
 
 import { ocharoPursuingStages, previousIsoDate, type EventStatus } from '@/domain/events/Events';
 

@@ -1,4 +1,4 @@
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
 import { selectDesignPages } from '@/domain/design/DesignPageSelection';
 import { crossesPageEdge, type DesignPreflightIssue, type DesignPreflightReport } from '@/domain/design/DesignPreflight';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
+import type { TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import {
   calendarFacetCounts,

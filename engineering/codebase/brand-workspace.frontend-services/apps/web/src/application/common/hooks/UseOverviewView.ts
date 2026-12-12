@@ -1,6 +1,6 @@
 import { ref, type Ref } from 'vue';
 
-import { localStorageStorageBroker, type StorageBroker } from '@wow-two-beta/fe/foundation/storage';
+import { localStorageStorageBroker, type StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 
 /** Where this browser remembers the Overview view. @internal */
 const OverviewViewKey = 'brand-workspace.overview-view.v1';

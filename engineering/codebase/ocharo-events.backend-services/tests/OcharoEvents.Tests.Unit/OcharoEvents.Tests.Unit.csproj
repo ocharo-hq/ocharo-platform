@@ -5,7 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
-  <!-- Unit tier: pure logic, no I/O (no database, no HTTP host, no files); WoW2 Events is an in-memory fake. -->
+  <!-- Unit tier: pure logic, no I/O (no database, no HTTP host, no files); WoD Events is an in-memory fake. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

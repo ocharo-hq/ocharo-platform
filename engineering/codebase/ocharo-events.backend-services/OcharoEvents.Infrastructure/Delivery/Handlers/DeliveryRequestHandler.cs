@@ -2,9 +2,9 @@ using OcharoEvents.Application.Delivery.Commands;
 using OcharoEvents.Application.Delivery.Queries;
 using OcharoEvents.Infrastructure.Delivery.Services;
 using OcharoEvents.Infrastructure.Mediation;
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Infrastructure.Delivery.Handlers;
 

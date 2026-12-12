@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ChipSelect, ToggleGroup } from '@wow-two-beta/fe/presentation/forms';
-import type { EventsFilterLabels } from '@wow-two-beta/fe-events/kit';
+import { PillSelect, ToggleGroup } from '@wod-sdk-beta/fe/presentation/forms';
+import type { EventsFilterLabels } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/EventPillHints';
@@ -39,7 +39,7 @@ function choose(value: string | readonly string[] | null): void {
 <template>
   <ToggleGroup
     v-if="showsPills"
-    type="multi"
+    is-multiple
     :is-attached="false"
     :aria-label="facet.label"
     :model-value="model"
@@ -54,7 +54,7 @@ function choose(value: string | readonly string[] | null): void {
       :is-empty="option.count === 0 && !model.includes(option.value)"
     />
   </ToggleGroup>
-  <ChipSelect
+  <PillSelect
     v-else
     is-multiple
     :label="facet.label"
@@ -73,7 +73,7 @@ function choose(value: string | readonly string[] | null): void {
     <template #hint="{ option }">
       <EventPillHintContent :option="option" />
     </template>
-  </ChipSelect>
+  </PillSelect>
 </template>
 
 <style>
@@ -82,16 +82,16 @@ function choose(value: string | readonly string[] | null): void {
 }
 
 /* Apply the same dimensions to the visible chips and the chips that measure overflow. */
-.event-kind-select :is([data-chip-select-chip], [data-chip-select-more]) {
+.event-kind-select :is([data-pill-select-pill], [data-pill-select-more]) {
   height: var(--event-kind-chip-size);
   min-width: var(--event-kind-chip-size);
 }
 
-.event-kind-select [data-chip-select-chip][role='img'] {
+.event-kind-select [data-pill-select-pill][role='img'] {
   width: var(--event-kind-chip-size);
 }
 
-.event-kind-select [data-chip-select-chip] > svg {
+.event-kind-select [data-pill-select-pill] > svg {
   width: 22px;
   height: 22px;
 }

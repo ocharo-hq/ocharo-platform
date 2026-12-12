@@ -1,7 +1,7 @@
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Media.Enums;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.FoundationServices;
 

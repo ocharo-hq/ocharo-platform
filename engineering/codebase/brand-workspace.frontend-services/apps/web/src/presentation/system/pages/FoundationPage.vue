@@ -3,8 +3,8 @@ import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { DeskDateFormat, formatDeskDate } from '@/domain/common/DeskDates';
 import { computed } from 'vue';
 
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import { useSystemStatus } from '@/application/system/UseSystemStatus';
 
@@ -57,7 +57,7 @@ const workerLabel = computed(() => {
       <dl v-else-if="status" class="divide-y divide-border">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
           <dt class="text-sm text-muted-foreground">{{ t("Foundation API") }}</dt>
-          <dd><Badge variant="success">{{ t("Reachable") }}</Badge></dd>
+          <dd><InertPill variant="success">{{ t("Reachable") }}</InertPill></dd>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 py-4">
           <dt class="text-sm text-muted-foreground">{{ t("Configured datastore") }}</dt>
@@ -66,7 +66,7 @@ const workerLabel = computed(() => {
         <div class="flex flex-wrap items-center justify-between gap-3 py-4">
           <dt class="text-sm text-muted-foreground">{{ t("Worker heartbeat") }}</dt>
           <dd>
-            <Badge :variant="status.worker.state === 'healthy' ? 'success' : 'warning'">{{ t(workerLabel) }}</Badge>
+            <InertPill :variant="status.worker.state === 'healthy' ? 'success' : 'warning'">{{ t(workerLabel) }}</InertPill>
           </dd>
         </div>
         <div v-if="lastSeen" class="flex flex-wrap items-start justify-between gap-3 pt-4">

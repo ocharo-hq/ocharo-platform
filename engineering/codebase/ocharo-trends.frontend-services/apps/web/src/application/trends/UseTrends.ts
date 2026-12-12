@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { BffSessionExtensions, useBffAuth } from '@wow-two-beta/fe/auth';
+import { BffSessionExtensions, useBffAuth } from '@wod-sdk-beta/fe/auth';
 import { ReviewStatus, type Guide, type TrendVideo, type VideoReview } from '../../domain/trends/Trends';
 import { identityStrategy, trendsApi } from '../../integration/trends/TrendsApi';
 

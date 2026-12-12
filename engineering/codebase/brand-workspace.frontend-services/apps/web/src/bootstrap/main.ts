@@ -2,8 +2,8 @@ import './index.css';
 
 import { createApp } from 'vue';
 
-import { DefaultRetryPolicy } from '@wow-two-beta/fe/foundation/resilience';
-import { createQueryClient, queryPlugin } from '@wow-two-beta/fe/query';
+import { DefaultRetryPolicy } from '@wod-sdk-beta/fe/foundation/resilience';
+import { createQueryClient, queryPlugin } from '@wod-sdk-beta/fe/query';
 
 import AppRoot from './AppRoot.vue';
 import { createDeskRouter } from './router/DeskRoutes';

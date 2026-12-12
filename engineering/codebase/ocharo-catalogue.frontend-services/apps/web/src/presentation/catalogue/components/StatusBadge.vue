@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, type BadgeVariant } from '@wow-two-beta/fe/presentation/display';
+import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ProductStatus } from '../../../domain/catalogue/CatalogueModels';
 import { useUiLocale } from '../../../application/shared/UseUiLocale';
 const { t } = useUiLocale();
@@ -8,7 +8,7 @@ const { t } = useUiLocale();
 defineOptions({ name: 'StatusBadge' });
 const props = defineProps<{ status: ProductStatus }>();
 /** The badge tone of each status. @internal */
-const StatusTones: Readonly<Record<ProductStatus, BadgeVariant>> = {
+const StatusTones: Readonly<Record<ProductStatus, InertPillVariant>> = {
   draft: 'warning',
   active: 'success',
   archived: 'neutral',
@@ -16,7 +16,7 @@ const StatusTones: Readonly<Record<ProductStatus, BadgeVariant>> = {
 </script>
 
 <template>
-  <Badge :variant="StatusTones[props.status]" size="sm">{{
+  <InertPill :variant="StatusTones[props.status]" size="sm">{{
     t(props.status === 'active' ? 'Active' : props.status === 'draft' ? 'Draft' : 'Archived')
-  }}</Badge>
+  }}</InertPill>
 </template>

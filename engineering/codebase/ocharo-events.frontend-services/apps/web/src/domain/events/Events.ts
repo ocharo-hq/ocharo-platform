@@ -5,13 +5,13 @@ import type {
   StageClass,
   WorkflowModel,
   WorkflowSpec,
-} from '@wow-two-beta/fe-events/contracts';
-import type { EventCalendarOptions, EventProposalOptions, EventRegion } from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/contracts';
+import type { EventCalendarOptions, EventProposalOptions, EventRegion } from '@wod-sdk-beta/fe-events/kit';
 
 import { translateUi, type UiLocale } from '@/domain/shared/UiMessages';
 
 /**
- * Events: every event where Ocharo could show its products, and where Ocharo stands with each. WoW2 Events holds the
+ * Events: every event where Ocharo could show its products, and where Ocharo stands with each. WoD Events holds the
  * events, the organization's tracking and its workflow; the page renders them with `fe-events`' kit (OE07). What stays
  * here is Ocharo's own configuration of that kit: its catalog, stages, kinds, regions, the tracking fields it shows,
  * how a new event is proposed, and the page's addresses.
@@ -101,7 +101,7 @@ export const ocharoClosingStages: readonly EventStatus[] = ['attended', 'skipped
 export const trackingFieldKeys = { participation: 'participation', cost: 'cost', sourceUrl: 'sourceUrl' } as const;
 
 /**
- * Ocharo's workflow as WoW2 Events should hold it: the eight stages with their labels in the three interface languages
+ * Ocharo's workflow as WoD Events should hold it: the eight stages with their labels in the three interface languages
  * and their classes, `candidate` as the default, and the custom fields with localized titles, the source link read-only
  * (shown, never offered for editing, and kept on save). The deploy writes it with Events' `workflow put --spec` from
  * `engineering/deployment/events/ocharo-workflow.json`, which a test keeps equal to this; a page visit never writes it.
@@ -161,7 +161,7 @@ function fieldsForPage(stored: JsonValue | undefined, wanted: JsonValue | undefi
 }
 
 /**
- * The workflow the page shows for what WoW2 Events stored: its stages and fields as stored, with Ocharo's labels from
+ * The workflow the page shows for what WoD Events stored: its stages and fields as stored, with Ocharo's labels from
  * `ocharoWorkflowSpec` filling any language a stage label lacks and any field without a title. Favorites also uses
  * Ocharo's updated label when Events still returns the old one. Events' default workflow
  * (revision 0, before the deploy wrote Ocharo's) is not Ocharo's stages at all, so it reads as the spec outright. The

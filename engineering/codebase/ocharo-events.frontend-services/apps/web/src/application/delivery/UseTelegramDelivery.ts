@@ -1,4 +1,4 @@
-import type { EventsClient } from '@wow-two-beta/fe-events/kit';
+import type { EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import {
   eventLinkTemplate,

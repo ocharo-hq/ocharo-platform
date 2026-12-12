@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfigError, staticSource } from '@wow-two-beta/fe/foundation/config';
+import { ConfigError, staticSource } from '@wod-sdk-beta/fe/foundation/config';
 
 import { feedbackBus } from '../src/application/common/UseFeedback';
 import {

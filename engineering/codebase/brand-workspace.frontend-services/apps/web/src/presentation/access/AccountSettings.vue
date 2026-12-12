@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Copy } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Modal, ModalContent, ModalTitle, Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Modal, ModalContent, ModalTitle, Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';

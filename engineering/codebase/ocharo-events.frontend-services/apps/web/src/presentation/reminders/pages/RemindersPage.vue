@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Card, EmptyState } from '@wow-two-beta/fe/presentation/display';
+import { Card, EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 

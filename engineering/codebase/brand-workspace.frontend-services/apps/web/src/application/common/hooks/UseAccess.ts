@@ -3,10 +3,10 @@ import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { computed, inject, onScopeDispose, ref, shallowRef } from 'vue';
 import { routerKey, type RouteLocationNormalized, type Router } from 'vue-router';
 
-import { createAuthBridge, type AuthStrategy } from '@wow-two-beta/fe/auth';
-import { createSyncChannel } from '@wow-two-beta/fe/foundation/channels';
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
+import { createAuthBridge, type AuthStrategy } from '@wod-sdk-beta/fe/auth';
+import { createSyncChannel } from '@wod-sdk-beta/fe/foundation/channels';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
 import { readWorkspaceLocation, type Session } from '@/domain/common/models/Workspace';
 import { safeWorkspaceDestination } from '@/domain/common/EditorNavigation';

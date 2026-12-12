@@ -8,15 +8,15 @@ import type { EventsAccess, EventsWorkspace } from '@/application/events/UseEven
 import { forgetSavedFiltersWarning, savedFiltersDelay } from '@/application/events/UseSavedFilters';
 import { eventPillIcons } from '@/domain/events/EventPillIcons';
 import { ocharoWorkflowSpec, type EventsLocation } from '@/domain/events/Events';
-import { DeviceClass } from '@wow-two-beta/fe/foundation/device';
-import { CountryPicker, DateRangePicker } from '@wow-two-beta/fe/presentation/forms';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
+import { DeviceClass } from '@wod-sdk-beta/fe/foundation/device';
+import { CountryPicker, DateRangePicker } from '@wod-sdk-beta/fe/presentation/forms';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   EventsFeed,
   type EventsChoiceFacet,
   type EventsFacet,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/EventPillOption';
 import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
 import EventRegionPills from '@/presentation/events/filters/EventRegionPills.vue';
@@ -335,10 +335,10 @@ const facetOf = (key: string) =>
 const regionOptions = () =>
   (wrapper!.getComponent(EventRegionPills).props('facet') as EventPillChoiceFacet)
     .options as readonly EventPillOption[];
-/** The kind dropdown: the SDK `ChipSelect`'s field, and its options as they are shown (fixed order, icons, hints). */
+/** The kind dropdown: the SDK `PillSelect`'s field, and its options as they are shown (fixed order, icons, hints). */
 const kindField = () => filterCard().get('[data-test="event-kind-select"]');
 const kindOptions = () =>
-  wrapper!.getComponent({ name: 'ChipSelect' }).props('options') as readonly (EventPillOption & { value: string })[];
+  wrapper!.getComponent({ name: 'PillSelect' }).props('options') as readonly (EventPillOption & { value: string })[];
 const kindRows = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
 /** Opens the kind dropdown the way a pointer does, which reports a click count. */
 async function openKinds() {
@@ -357,7 +357,7 @@ async function toggleKind(label: string) {
 /** The kinds chosen, by label, as the dropdown's field shows them (one icon-only chip each, named by its label). */
 const chosenKinds = () =>
   kindField()
-    .findAll('[data-chip-select-chips] > [data-chip-select-chip]')
+    .findAll('[data-pill-select-pills] > [data-pill-select-pill]')
     .map((item) => item.attributes('aria-label'));
 /** Reports a choice the way the card does, so the feed takes the whole selection. */
 async function choose(selection: EventsFilterSelection) {
@@ -990,7 +990,7 @@ describe('the filter card above the feed', () => {
       expect(tooltip.props('openDelay')).toBe(350);
       expect(tooltip.props('fadeDuration')).toBe(200);
     }
-    const select = wrapper!.getComponent({ name: 'ChipSelect' });
+    const select = wrapper!.getComponent({ name: 'PillSelect' });
     expect(select.props('hintOpenDelay')).toBe(350);
     expect(select.props('hintFadeDuration')).toBe(200);
     expect(regionOptions().map((option) => option.hint?.description)).toEqual([

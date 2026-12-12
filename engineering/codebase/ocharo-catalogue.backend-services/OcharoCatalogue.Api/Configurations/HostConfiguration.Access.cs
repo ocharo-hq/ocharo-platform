@@ -7,8 +7,8 @@ using OcharoCatalogue.Api.Catalogue.Core.Errors;
 using OcharoCatalogue.Api.Catalogue.Core.Extensions;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Persistence;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Identity.Bff;
 
 namespace OcharoCatalogue.Api.Configurations;
 

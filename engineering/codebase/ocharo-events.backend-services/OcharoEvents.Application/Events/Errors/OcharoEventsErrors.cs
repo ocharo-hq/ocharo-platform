@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoEvents.Application.Events.Errors;
 
@@ -27,7 +27,7 @@ public static class OcharoEventsErrors
         return AppError.Of(AppErrorType.NotFound, message, null, member, file, line);
     }
 
-    /// <summary>A write that moved elsewhere for good, such as an event's facts moving to WoW2 Events' review.</summary>
+    /// <summary>A write that moved elsewhere for good, such as an event's facts moving to WoD Events' review.</summary>
     public static AppError Gone(
         string message,
         [CallerMemberName] string member = "",
@@ -76,7 +76,7 @@ public static class OcharoEventsErrors
         return AppError.Of(AppErrorType.Validation, "HTTPS is required", null, member, file, line);
     }
 
-    /// <summary>WoW2 Events out of reach, or not configured for this host.</summary>
+    /// <summary>WoD Events out of reach, or not configured for this host.</summary>
     public static AppError Unavailable(
         string message,
         [CallerMemberName] string member = "",
@@ -86,7 +86,7 @@ public static class OcharoEventsErrors
         return AppError.Of(AppErrorType.ExternalUnavailable, message, null, member, file, line);
     }
 
-    /// <summary>A WoW2 Events answer the service has no closer kind for.</summary>
+    /// <summary>A WoD Events answer the service has no closer kind for.</summary>
     public static AppError Upstream(
         string message,
         [CallerMemberName] string member = "",

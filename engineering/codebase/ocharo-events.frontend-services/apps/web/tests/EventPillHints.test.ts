@@ -4,7 +4,7 @@ import {
   EventsFacetPlacement,
   type EventsChoiceFacet,
   type EventsFacet,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import type { EventPillChoiceFacet } from '@/domain/events/EventPillOption';
 import { eventPillHints, pillHintFadeDuration, pillHintOpenDelay, withPillHints } from '@/domain/events/EventPillHints';

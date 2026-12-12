@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Web.ErrorMapping;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Web.ErrorMapping;
 
 namespace OcharoCatalogue.Tests.Harness;
 

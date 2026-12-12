@@ -4,7 +4,7 @@ _Last updated: 2026-11-25_
 
 Pages and their parts in SDK components. `frame/` is the sidebar (`EventsNav`: the feed and the calendar, then Settings with
 the reminders and, for an admin, the Telegram delivery; an icon rail when collapsed) and the phone's bottom bar
-(`PhoneNav`: the same places, none behind a menu). `events/pages/EventsPage` is the feed, rendering WoW2 Events' own
+(`PhoneNav`: the same places, none behind a menu). `events/pages/EventsPage` is the feed, rendering WoD Events' own
 screens from `fe-events`' kit (0.0.23) with Ocharo's configuration (OE07): the organization's tracking feed (`EventsFeed` v2: a
 grid of the kit's `EventMediaCard`s that loads more on scroll with month dividers for each date order; skipped
 and rejected hidden by default, card-level Telegram forwarding and Favorite controls, "Add event" publishing at once, Ocharo's cost

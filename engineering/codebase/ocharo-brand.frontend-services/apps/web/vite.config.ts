@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
 import mkcert from 'vite-plugin-mkcert';
-import { colorModeScript } from '@wow-two-beta/fe/foundation/primitives';
+import { colorModeScript } from '@wod-sdk-beta/fe/foundation/primitives';
 import { proxyUnavailable } from './dev/ProxyProblem';
 import { ThemeStorageKey } from './src/bootstrap/theme';
 

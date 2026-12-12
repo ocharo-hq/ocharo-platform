@@ -4,7 +4,7 @@ using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Access.Repositories;
 using Dapper;
 using Npgsql;
-using WoW.Two.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 
 namespace BrandWorkspace.Persistence.Access.Repositories;
 

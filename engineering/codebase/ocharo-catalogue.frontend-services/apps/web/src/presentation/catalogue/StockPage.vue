@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
@@ -10,10 +10,10 @@ import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Save } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card, type BadgeVariant } from '@wow-two-beta/fe/presentation/display';
-import { CheckboxInput, NumberInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxInput, NumberInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useStockSheet } from '../../application/catalogue';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 
@@ -44,7 +44,7 @@ const allSizes = computed(() => {
   return [...sizes].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
 });
 const stockColumns = computed(() => (allSizes.value.length ? allSizes.value : ['S', 'M', 'L']));
-const tone: Record<string, BadgeVariant> = {
+const tone: Record<string, InertPillVariant> = {
   'in-stock': 'success',
   'sold-out': 'danger',
   'made-to-order': 'brand',
@@ -163,9 +163,9 @@ onMounted(() => sheet.load());
                 </td>
                 <td class="px-4 py-2">
                   <SkeletonStateSlot class="catalogue-value" :is-block="true">
-                    <Badge :variant="tone[item.row.availability]" size="sm">{{
+                    <InertPill :variant="tone[item.row.availability]" size="sm">{{
                       availabilityLabels[item.row.availability]
-                    }}</Badge>
+                    }}</InertPill>
                   </SkeletonStateSlot>
                 </td>
                 <td class="px-4 py-2 text-right">

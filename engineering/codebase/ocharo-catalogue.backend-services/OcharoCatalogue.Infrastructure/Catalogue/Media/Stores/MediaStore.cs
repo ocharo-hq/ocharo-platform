@@ -8,12 +8,12 @@ using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
 using SkiaSharp;
-using WoW.Two.Sdk.Beta.Be.Storage.Core;
+using WoD.Sdk.Beta.Be.Storage.Core;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
 
 /// <summary>Stores originals once per SHA-256 and a WebP preview (alpha preserved) for fast grids, in the local blob
-/// folder. It serves a run with no WoW2 Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
+/// folder. It serves a run with no WoD Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
 /// through it the files stored before Files until the migration fills their ids (research/files-adoption.md
 /// #24).</summary>
 public sealed class MediaStore(

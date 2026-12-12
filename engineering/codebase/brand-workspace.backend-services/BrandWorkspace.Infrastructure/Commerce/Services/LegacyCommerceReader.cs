@@ -6,7 +6,7 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using OcharoBrand.Domain.Brand;
 using OcharoCatalogue.Domain.Catalogue.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace BrandWorkspace.Infrastructure.Commerce.Services;
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onScopeDispose } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import { AuthProvider } from '@wow-two-beta/fe/auth';
-import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
+import { AuthProvider } from '@wod-sdk-beta/fe/auth';
+import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
 
 import { useAccess } from '@/application/common/hooks/UseAccess';
 import { provideUiLocale } from '@/application/common/hooks/UseUiLocale';

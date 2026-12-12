@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import type { TrackedEventModel } from '@wow-two-beta/fe-events/contracts';
+import type { TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
 
 import { eventStatuses } from '@/domain/events/Events';
 import {

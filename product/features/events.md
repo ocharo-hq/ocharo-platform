@@ -4,14 +4,14 @@
 
 Ocharo Events is one feed of every event where Ocharo could show its products — national fairs and fashion weeks in
 Uzbekistan, weeks across Central Asia, and international fairs and competitions. It answers three questions:
-what is coming, what must be decided before a deadline, and where Ocharo stands with each event. WoW2 Events holds the
-events and Ocharo's tracking; the app renders them with WoW2 Events' own screens (OE07).
+what is coming, what must be decided before a deadline, and where Ocharo stands with each event. WoD Events holds the
+events and Ocharo's tracking; the app renders them with WoD Events' own screens (OE07).
 [Contract](../../engineering/architecture/events-contract.md).
 
 | Capability | Acceptance |
 |---|---|
 | Feed | Events grouped by month; undated events kept visible; past events hidden unless asked for; more load a page at a time, with no cap |
-| Filters | Scope chips (National · Central Asia · International, derived from the country: Uzbekistan; Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan; every other country; an event with no country reads "Scope unknown" and no chip selects it), stage with counts, kind and free-text search, all applied by WoW2 Events |
+| Filters | Scope chips (National · Central Asia · International, derived from the country: Uzbekistan; Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan; every other country; an event with no country reads "Scope unknown" and no chip selects it), stage with counts, kind and free-text search, all applied by WoD Events |
 | Deadlines first | The five nearest application deadlines lead the page with days left; skipped, rejected and cancelled events never appear there |
 | Honest dates | Exact, month-only, expected-from-earlier-editions and not-announced dates read differently; a start time names its zone only when it differs from the reader's |
 | Pipeline | Candidate → Favorites → applying → applied → confirmed → attended; skipped and rejected kept as record, out of the feed until "Show Skipped, Rejected" is on or the stage filter names them, still counted |

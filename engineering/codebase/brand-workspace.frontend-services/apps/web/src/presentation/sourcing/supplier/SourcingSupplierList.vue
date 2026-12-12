@@ -2,8 +2,8 @@
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { Inbox, Plus, RefreshCw } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 
 import { notifyError, useErrorToast } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
@@ -110,7 +110,7 @@ async function create(input: SupplierInput): Promise<SaveOutcome> {
             <span class="min-w-0 space-y-1">
               <span class="flex min-w-0 items-center justify-between gap-2">
                 <b class="truncate text-sm">{{ supplier.name }}</b>
-                <Badge size="sm" :variant="supplier.stage === 'qualified' ? 'success' : supplier.stage === 'dropped' ? 'neutral' : 'brand'">{{ t(stageLabels[supplier.stage]) }}</Badge>
+                <InertPill size="sm" :variant="supplier.stage === 'qualified' ? 'success' : supplier.stage === 'dropped' ? 'neutral' : 'brand'">{{ t(stageLabels[supplier.stage]) }}</InertPill>
               </span>
               <span class="block truncate text-xs text-muted-foreground">
                 {{ [place(supplier.country, supplier.city), supplier.primaryRoute ? t(channelLabels[supplier.primaryRoute.channel]) : '', t("{count} media", { count: supplier.mediaCount })].filter(Boolean).join(' · ') }}

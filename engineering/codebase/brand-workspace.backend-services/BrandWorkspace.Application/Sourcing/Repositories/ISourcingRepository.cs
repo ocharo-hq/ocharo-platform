@@ -1,6 +1,6 @@
 using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Domain.Sourcing.Models;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Application.Sourcing.Repositories;
 
@@ -97,7 +97,7 @@ public interface ISourcingRepository
         CancellationToken token);
 
     /// <summary>
-    /// Stores media once per organization; with <paramref name="fileId"/> WoW2 Files holds the bytes, and the thumbnail
+    /// Stores media once per organization; with <paramref name="fileId"/> WoD Files holds the bytes, and the thumbnail
     /// is that file's variant, so neither stays in PostgreSQL. Invalid for a supplier outside the organization.
     /// </summary>
     Task<Result<SourcingMediaUpload>> CreateMediaAsync(

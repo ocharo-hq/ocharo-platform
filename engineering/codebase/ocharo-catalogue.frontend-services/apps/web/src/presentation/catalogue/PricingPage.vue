@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { computed, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
-import { NumberInput } from '@wow-two-beta/fe/presentation/forms';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
+import { NumberInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueSettings, usePriceSheet, useProductList } from '../../application/catalogue';
 import { formatUzs } from '../../domain/catalogue/CatalogueRules';
 import StatusBadge from './components/StatusBadge.vue';
@@ -120,10 +120,12 @@ onMounted(() => list.load());
                 </td>
                 <td class="px-4 py-2 text-xs">
                   <SkeletonStateSlot class="catalogue-value" :is-block="true">
-                    <Badge v-if="p.pricingStatus === 'confirmed'" variant="success" size="sm">{{
+                    <InertPill v-if="p.pricingStatus === 'confirmed'" variant="success" size="sm">{{
                       t('Confirmed')
-                    }}</Badge>
-                    <Badge v-else-if="p.pricingStatus === 'draft'" variant="warning" size="sm">{{ t('Draft') }}</Badge>
+                    }}</InertPill>
+                    <InertPill v-else-if="p.pricingStatus === 'draft'" variant="warning" size="sm">{{
+                      t('Draft')
+                    }}</InertPill>
                     <span v-else class="text-muted-foreground">{{ t('No price') }}</span>
                     <span class="ml-2 text-muted-foreground">{{ formatUzs(p.retailPrice) }}</span>
                   </SkeletonStateSlot>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { useReviewSession, useVideoReviews } from '../../../application/trends/UseTrends';
 import type { ReviewStatus, VideoFormat } from '../../../domain/trends/Trends';
 import ReviewVideoCard from '../ReviewVideoCard.vue';

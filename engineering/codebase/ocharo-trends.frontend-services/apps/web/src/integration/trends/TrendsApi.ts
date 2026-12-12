@@ -1,6 +1,6 @@
-import { BffSessionExtensions, createAuthBridge, createBffStrategy } from '@wow-two-beta/fe/auth';
-import { ApiFailureFactory, createApiClient, type ApiDecoder } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { BffSessionExtensions, createAuthBridge, createBffStrategy } from '@wod-sdk-beta/fe/auth';
+import { ApiFailureFactory, createApiClient, type ApiDecoder } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import {
   ReviewStatus,
   type Guide,

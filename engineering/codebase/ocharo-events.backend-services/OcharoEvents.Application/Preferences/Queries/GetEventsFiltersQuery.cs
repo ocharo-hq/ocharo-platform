@@ -1,7 +1,7 @@
 using OcharoEvents.Application.Access.Models;
 using OcharoEvents.Application.Preferences.Models;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Application.Preferences.Queries;
 

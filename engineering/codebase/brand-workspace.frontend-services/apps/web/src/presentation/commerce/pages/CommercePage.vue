@@ -7,7 +7,7 @@ import { useErrorToast } from '@/application/common/hooks/UseFeedback';
 import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
 import { productReviewIssueCount, unconfirmedProductLocales } from '@/domain/commerce/ProductReview';
 import ProductEditor from '../ProductEditor.vue';
-import {Button} from '@wow-two-beta/fe/presentation/actions';
+import {Button} from '@wod-sdk-beta/fe/presentation/actions';
 import {failureMessage,type AccessControls} from '@/application/common/hooks/UseAccess';
 import type {WorkspaceControls} from '@/application/common/hooks/UseWorkspace';
 import {useCommerce} from '@/application/common/hooks/UseCommerce';

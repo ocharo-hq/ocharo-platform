@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onScopeDispose } from 'vue';
 import { TriangleAlert } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { FeedbackToastHost } from '@wow-two-beta/fe/presentation/feedback';
-import { AlertModal, AlertModalContent, ModalDescription, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
+import { AlertModal, AlertModalContent, ModalDescription, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import { confirmation, feedbackBus, resolveConfirmation } from '../../application/common/UseFeedback';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 

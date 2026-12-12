@@ -3,7 +3,7 @@
 *Last updated: 2026-10-21*
 
 Follow the [frontend standard](../../../../../../../../../conventions/development/repo/repo-conventions.md#frontend-standard):
-Vue 3, strict TypeScript, Vite, Tailwind v4, and reusable capabilities from `@wow-two-beta/fe`.
+Vue 3, strict TypeScript, Vite, Tailwind v4, and reusable capabilities from `@wod-sdk-beta/fe`.
 No React exception is requested or recorded.
 
 Use the SDK's public exports and a verified published package or explicitly reproducible local pack.

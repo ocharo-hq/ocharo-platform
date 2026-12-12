@@ -5,8 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OcharoCatalogue.Api.Configurations;
 using Testcontainers.PostgreSql;
-using WoW.Two.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoCatalogue.Tests.Harness;
 

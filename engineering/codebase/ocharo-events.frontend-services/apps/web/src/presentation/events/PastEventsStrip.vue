@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import type { TrackedEventModel, WorkflowStageModel } from '@wow-two-beta/fe-events/contracts';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import type { TrackedEventModel, WorkflowStageModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   EventsLabels,
   FailureNotice,
   eventTitle,
   formatEventDates,
   type EventsFailure,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { ocharoClosingStages, type EventStatus } from '@/domain/events/Events';

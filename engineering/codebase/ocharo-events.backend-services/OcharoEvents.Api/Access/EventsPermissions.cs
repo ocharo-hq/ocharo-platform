@@ -6,10 +6,10 @@ public static class EventsPermissions
     /// <summary>Reads the organization's events: every route needs it, or the organization answers 404.</summary>
     public const string Read = "events:read";
 
-    /// <summary>Proposes events and saves tracking; WoW2 Events checks it again on the exchanged token.</summary>
+    /// <summary>Proposes events and saves tracking; WoD Events checks it again on the exchanged token.</summary>
     public const string Track = "events:track";
 
-    /// <summary>Sets the organization's Telegram delivery (WoW2 Events' digests); Events checks it again on the exchanged
+    /// <summary>Sets the organization's Telegram delivery (WoD Events' digests); Events checks it again on the exchanged
     /// token, beside client 11's <c>events.admin</c> scope.</summary>
     public const string Admin = "events:admin";
 }

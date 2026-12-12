@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-20*
 
-The Events page's mirror of WoW2 Events (OE07): `EventsApiController` serves the `fe-events` kit's routes under
+The Events page's mirror of WoD Events (OE07): `EventsApiController` serves the `fe-events` kit's routes under
 `api/organizations/{organizationId}/events-api/api/events/v1/…`, so the page's client reaches them with that prefix,
 as the Telegram delivery page reaches the digest routes under `…/delivery`. Each route binds Events' own query
 (`Models/TrackingQueryParameters`, `Models/EventQueryParameters`: lists as repeated keys, days `yyyy-MM-dd`, instants
@@ -26,7 +26,7 @@ one broker through `EventsApiService` and answers Events' model in the SDK envel
 A catalog other than `Events:Catalog` answers 404 and an unconfigured Events 503 before any call; Events checks the
 exchanged token's scopes and permissions again.
 
-The image route serves SCFD's stored copy of an event's image from WoW2 Files (`EventImagesService`): it authorizes as the
+The image route serves SCFD's stored copy of an event's image from WoD Files (`EventImagesService`): it authorizes as the
 event read does (the session's organization equals the route's and holds `events:read`, else 404; no session 401), reads
 the event through the same Events broker, takes the file id from `facts.images[index].fileRef` and never one the browser
 sends, and asks Files, by the read-only tenant key `Files:ApiKey` at `Files:BaseUrl`, for a 5-minute signed link, answered

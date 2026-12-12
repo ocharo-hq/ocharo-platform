@@ -7,7 +7,7 @@
   <!-- The test tiers' PostgreSQL: one container per run, a fresh product database per test from a migrated template. -->
   <ItemGroup>
     <PackageReference Include="Testcontainers.PostgreSql" />
-    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
   </ItemGroup>
 
   <ItemGroup>

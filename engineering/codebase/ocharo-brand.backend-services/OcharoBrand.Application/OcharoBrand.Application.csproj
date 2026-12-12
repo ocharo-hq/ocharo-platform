@@ -2,7 +2,7 @@
 
   <ItemGroup>
     <!-- Kit: mediator (commands, queries, AppResult), Result/AppError. -->
-    <PackageReference Include="WoW2.Sdk.Beta.Be" />
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
   </ItemGroup>
 
   <ItemGroup>

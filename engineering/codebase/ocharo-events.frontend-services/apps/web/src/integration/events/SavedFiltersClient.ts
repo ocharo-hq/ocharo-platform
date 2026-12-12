@@ -1,6 +1,6 @@
-import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wow-two-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wow-two-beta/fe/foundation/results';
-import { EventsCsrfHeader } from '@wow-two-beta/fe-events/kit';
+import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { EventsCsrfHeader } from '@wod-sdk-beta/fe-events/kit';
 
 import { savedFiltersOf, savedFiltersPath, type SavedFilters } from '@/domain/events/SavedFilters';
 import { identityStrategy } from '@/integration/common/IdentitySession';

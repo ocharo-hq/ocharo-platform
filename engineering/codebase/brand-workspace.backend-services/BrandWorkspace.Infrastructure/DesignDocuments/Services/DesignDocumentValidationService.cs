@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using BrandWorkspace.Application.Foundation.Errors;
 using System.Text;
 using BrandWorkspace.Application.Commerce.Models;
 using BrandWorkspace.Application.Commerce.Repositories;
 using BrandWorkspace.Infrastructure.Commerce.Services;
 using System.Text.Json;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using BrandWorkspace.Application.DesignDocuments.Models;
 using BrandWorkspace.Application.Preparation.Models;
 

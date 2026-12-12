@@ -1,5 +1,5 @@
 using OcharoBrand.Domain.Brand;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Application.Brand.Repositories;
 

@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue';
-import { AuthStatus, BffSessionExtensions, useBffAuth } from '@wow-two-beta/fe/auth';
+import { AuthStatus, BffSessionExtensions, useBffAuth } from '@wod-sdk-beta/fe/auth';
 import {
   CataloguePermission,
   identityBridge,

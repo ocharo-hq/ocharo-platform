@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, ref } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
-import { FileUploadPicker, type FileRejection } from '@wow-two-beta/fe/presentation/forms';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
+import { FileUploadPicker, type FileRejection } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
@@ -54,7 +54,7 @@ function add(accepted: readonly File[], rejected: readonly FileRejection[]): voi
             <span class="min-w-0 truncate text-sm" :title="item.name">{{ item.name }}</span>
             <span class="flex shrink-0 items-center gap-2">
               <span class="text-xs text-muted-foreground">{{ formatBytes(item.size) }}</span>
-              <Badge size="sm" :variant="statusVariants[item.status]">{{ t(statusLabels[item.status]) }}</Badge>
+              <InertPill size="sm" :variant="statusVariants[item.status]">{{ t(statusLabels[item.status]) }}</InertPill>
             </span>
           </div>
           <progress v-if="item.status === 'uploading'" class="h-1 w-full" :aria-label="t('Uploading {name}', { name: item.name })" />

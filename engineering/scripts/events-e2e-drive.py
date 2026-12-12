@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTP steps of events-e2e-smoke.sh: Ocharo's local Identity, SCFD, WoW2 Events and the Ocharo Events app.
+"""HTTP steps of events-e2e-smoke.sh: Ocharo's local Identity, SCFD, WoD Events and the Ocharo Events app.
 
 Python 3.9+ standard library only. The shell script owns the containers and passes one JSON config file; every step
 here talks HTTPS to a container by its name (`https://ocharo-e2e-identity:8443/`), which this client routes to the
@@ -317,7 +317,7 @@ def person_token(client: Client, config: dict, resource: str, scopes: list[str])
 
 
 def cmd_events_poll(path: str, config: dict) -> None:
-    """Poll WoW2 Events' intake once, as the Ocharo owner: `POST api/events/v1/intake/poll` covers only the sources whose
+    """Poll WoD Events' intake once, as the Ocharo owner: `POST api/events/v1/intake/poll` covers only the sources whose
     catalogs the caller's organization owns, so a service token (no organization) polls none."""
     client = Client(config)
     access = person_token(client, config, url(config, "events"), ["events.admin"])

@@ -6,13 +6,13 @@ using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Domain.Brand;
 using SkiaSharp;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Storage.Core;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Storage.Core;
 
 namespace OcharoBrand.Infrastructure.Brand;
 
 /// <summary>Stores originals once per SHA-256 and a WebP preview (alpha preserved) for fast grids, in the local blob
-/// folder. It serves a run with no WoW2 Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
+/// folder. It serves a run with no WoD Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
 /// through it the files stored before Files until the migration fills their ids (research/files-adoption.md #23).</summary>
 public sealed class MediaStore(IBrandRepository repository, IBlobRepository blobs, IOptions<BrandOptions> options, TimeProvider time) : IMediaStore
 {

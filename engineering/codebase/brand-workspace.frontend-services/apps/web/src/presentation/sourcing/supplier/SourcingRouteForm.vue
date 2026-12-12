@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { SaveOutcome, SourcingControls } from '@/application/sourcing/hooks/UseSourcing';

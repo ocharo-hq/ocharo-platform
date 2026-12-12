@@ -4,7 +4,7 @@
 
 `Dockerfile` builds the single host (SPA in `wwwroot`) from the `engineering/codebase/` context: stage 1 builds
 `ocharo-events.frontend-services`, stage 2 publishes `OcharoEvents.Api`, stage 3 runs it. The service keeps no event
-rows: WoW2 Events holds the catalog and each organization's tracking (`research/events-app.md` #2). It keeps its sign-in
+rows: WoD Events holds the catalog and each organization's tracking (`research/events-app.md` #2). It keeps its sign-in
 sessions in schema `ocharo_events_cache` and its Data Protection key ring in `ocharo_events.data_protection_keys` of the
 product database (`ocharo_{env}`), so a restart or deploy keeps everyone signed in; it has no volume.
 
@@ -15,7 +15,7 @@ the session cache's `distributed_cache` set; `config check` runs before each res
 `ConnectionStrings:Database`, `Identity:Client:*` or `Events:BaseUrl`, so the image has no stand-alone local compose file.
 
 SCFD's stored copies of event images reach the card through two optional settings, `Files:BaseUrl` (typed `url`) and
-`Files:ApiKey` (a secret), the address of WoW2 Files and a read-only key (`files.read`) of SCFD's tenant `scfd`; the key
+`Files:ApiKey` (a secret), the address of WoD Files and a read-only key (`files.read`) of SCFD's tenant `scfd`; the key
 is SCFD's sibling key, so SCFD's own read+write key is never shared. With either missing, or when Files fails or answers late, the
 image route answers 302 to that image's own source `url` instead (only an absolute https link without credentials, else
 404), so a card keeps the source photo it shows today until the copy is served, and the service boots and runs as before. Both wait for the Files `scfd`

@@ -220,7 +220,7 @@ def run_review(children: Children) -> int:
     values = read_values(VERIFICATION / "compose.env")
     env = node_environment(children)
     if not shutil.which("dotnet", path=env["PATH"]) or not shutil.which("docker", path=env["PATH"]):
-        raise ReviewError("The existing .NET 10 SDK and Docker Compose are required.")
+        raise ReviewError("The existing .NET 11 SDK and Docker Compose are required.")
     docker_host = env.get("DOCKER_HOST") if not env.get("DOCKER_CONTEXT") else None
     if not docker_host:
         _, docker_host = children.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],

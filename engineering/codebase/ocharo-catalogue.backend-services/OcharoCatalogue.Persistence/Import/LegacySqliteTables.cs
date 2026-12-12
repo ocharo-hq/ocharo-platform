@@ -15,7 +15,7 @@ public enum LegacyColumnKind
 }
 
 /// <summary>One column: its SQLite name (EF's PascalCase), its PostgreSQL name, kind and nullability.</summary>
-/// <remarks>A nullable column a store made before it existed lacks reads as null (<c>media_blobs.FileId</c> before WoW2
+/// <remarks>A nullable column a store made before it existed lacks reads as null (<c>media_blobs.FileId</c> before WoD
 /// Files, <c>catalogue_releases.WithdrawnAtUtc</c> before withdrawal).</remarks>
 public sealed record LegacyColumn(string Sqlite, string Postgres, LegacyColumnKind Kind, bool IsNullable = false)
 {

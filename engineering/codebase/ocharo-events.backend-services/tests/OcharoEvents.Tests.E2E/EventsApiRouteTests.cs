@@ -5,20 +5,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OcharoEvents.Infrastructure.Delivery.Services;
 using OcharoEvents.Infrastructure.Events.Services;
-using WoW.Two.Sdk.Beta.Be.Events;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Client;
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Events.Intake;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Http.Auth.OAuth2TokenExchange;
+using WoD.Sdk.Beta.Be.Events;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Client;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Events.Intake;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Events.Workflows;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Http.Auth.OAuth2TokenExchange;
 
 namespace OcharoEvents.Tests.E2E;
 
 /// <summary>
-/// The Events page's mirror of WoW2 Events (OE07): the <c>fe-events</c> kit's tracking, event, proposal, workflow and
+/// The Events page's mirror of WoD Events (OE07): the <c>fe-events</c> kit's tracking, event, proposal, workflow and
 /// calendar routes under <c>/api/organizations/{id}/events-api</c>. A list is one Events call with the kit's filters and
 /// cursor; writes pass their spec as sent; a person without the permission, another organization and another catalog
 /// never reach Events.
@@ -460,18 +460,18 @@ public sealed class EventsApiRouteTests
         client.Identity.ClientId.Should().Be("ocharo-events");
         host.Factory.Services.GetRequiredService<IOptions<EventsServiceOptions>>().Value.Catalog.Should().Be("ocharo-fashion");
         host.Factory.Services.GetRequiredService<IOAuth2SubjectTokenSource>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Identity.Bff.Sessions.BffSubjectTokenSource");
+            .Should().Be("WoD.Sdk.Beta.Be.Identity.Bff.Sessions.BffSubjectTokenSource");
         using var scope = host.Factory.Services.CreateScope();
         scope.ServiceProvider.GetRequiredService<EventsApiService>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IEventTrackingBroker>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Events.Client.Tracking.ApiEventTrackingBroker");
+            .Should().Be("WoD.Sdk.Beta.Be.Events.Client.Tracking.ApiEventTrackingBroker");
         scope.ServiceProvider.GetRequiredService<IEventWorkflowsBroker>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Events.Client.Workflows.ApiEventWorkflowsBroker");
+            .Should().Be("WoD.Sdk.Beta.Be.Events.Client.Workflows.ApiEventWorkflowsBroker");
         scope.ServiceProvider.GetRequiredService<IEventIntakeBroker>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Events.Client.Intake.ApiEventIntakeBroker");
+            .Should().Be("WoD.Sdk.Beta.Be.Events.Client.Intake.ApiEventIntakeBroker");
         // Telegram delivery reaches Events' digests through the same client and person flow.
         scope.ServiceProvider.GetRequiredService<IEventDigestsBroker>().GetType().FullName
-            .Should().Be("WoW.Two.Sdk.Beta.Be.Events.Client.Digests.ApiEventDigestsBroker");
+            .Should().Be("WoD.Sdk.Beta.Be.Events.Client.Digests.ApiEventDigestsBroker");
         scope.ServiceProvider.GetRequiredService<EventDigestsService>().Should().NotBeNull();
     }
 

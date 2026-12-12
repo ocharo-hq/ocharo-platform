@@ -4,7 +4,7 @@ import {
   EventsFacetPlacement,
   type EventsChoiceFacet,
   type EventsFacet,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { eventPillOrder, withPillOrder } from '@/domain/events/EventPillOrder';
 import { ocharoKinds, ocharoRegions } from '@/domain/events/Events';

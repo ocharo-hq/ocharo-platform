@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Images, Users, SlidersHorizontal } from 'lucide-vue-next';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { notifyError } from '@/application/common/hooks/UseFeedback';
 import { useSourcingPreferences } from '@/application/sourcing/hooks/UseSourcingPreferences';
 import SourcingViewSettings from '../SourcingViewSettings.vue';

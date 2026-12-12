@@ -9,7 +9,7 @@ namespace OcharoCatalogue.Tests.Harness;
 /// <summary>Writes a retired SQLite store as the SQLite releases left it — EF's tables plus the designer tables the boot
 /// added — from the rows a PostgreSQL catalogue holds, so an import test starts from a real catalogue's data.</summary>
 /// <remarks>Values take the SQLite release's storage: GUIDs as upper-case text, instants as EF's binary long, flags as
-/// 0/1. The old shape is a store made before WoW2 Files and withdrawal: no <c>media_blobs.FileId</c>, no
+/// 0/1. The old shape is a store made before WoD Files and withdrawal: no <c>media_blobs.FileId</c>, no
 /// <c>catalogue_releases.WithdrawnAtUtc</c> and no <c>catalogue_release_files</c>.</remarks>
 public static class LegacyCatalogueStore
 {

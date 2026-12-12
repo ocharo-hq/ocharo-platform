@@ -2,14 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
 import { RefreshCw, X } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { useRunningVersion } from '@wow-two-beta/fe/foundation/net';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
-import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wow-two-beta/fe/presentation/layout';
-import { AppSwitcherKind, type AccountMenuVersion, type AppSwitcherItem } from '@wow-two-beta/fe/presentation/nav';
-import { AppErrorBoundary } from '@wow-two-beta/fe/router';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { useRunningVersion } from '@wod-sdk-beta/fe/foundation/net';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
+import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wod-sdk-beta/fe/presentation/layout';
+import { AppSwitcherKind, type AccountMenuVersion, type AppSwitcherItem } from '@wod-sdk-beta/fe/presentation/nav';
+import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { useBrand } from '../application/brand';
 import { useBuildIdentity } from '../application/common/UseBuildIdentity';

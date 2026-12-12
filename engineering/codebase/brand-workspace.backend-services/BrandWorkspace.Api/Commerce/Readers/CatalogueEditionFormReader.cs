@@ -4,8 +4,8 @@ using BrandWorkspace.Api.Foundation.Readers;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Infrastructure.Commerce.Services;
 using Microsoft.AspNetCore.Http.Features;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace BrandWorkspace.Api.Commerce.Readers;
 

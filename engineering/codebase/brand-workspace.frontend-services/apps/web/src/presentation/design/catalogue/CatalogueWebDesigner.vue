@@ -8,7 +8,7 @@ import type {WorkspaceControls} from '@/application/common/hooks/UseWorkspace';
 import {useUiLocale} from '@/application/common/hooks/UseUiLocale';
 import {requestConfirmation,notifyError} from '@/application/common/hooks/UseFeedback';
 import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
-import {Button} from '@wow-two-beta/fe/presentation/actions';
+import {Button} from '@wod-sdk-beta/fe/presentation/actions';
 import {catalogueLocales,productCopy,productEligibleForCatalogue,type CatalogueLocale,type CommerceDraft} from '@/domain/common/models/Commerce';
 import {catalogueMetadata} from '@/domain/design/catalogue/CatalogueDocuments';
 import {cloneSnapshot,type CatalogueWebPage,type CatalogueMetadata,type CatalogueCopy,type CatalogueSettings} from '@/domain/common/models/EditorModels';

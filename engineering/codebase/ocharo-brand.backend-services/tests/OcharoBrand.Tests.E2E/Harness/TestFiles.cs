@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Uploads;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Tests.Harness;
 
@@ -63,7 +63,7 @@ internal sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRef
     public Task<Result<SignedFileUrl>> IssueAsync(FileId id, UrlSpec spec, CancellationToken cancellationToken = default) =>
         Task.FromResult(files.ContainsKey(id)
             ? Result<SignedFileUrl>.Ok(new SignedFileUrl(Link(id, spec.Width), DateTimeOffset.UtcNow + spec.Lifetime))
-            : Result<SignedFileUrl>.Fail(WoW.Two.Sdk.Beta.Be.Foundation.Errors.AppErrorFactory.NotFound("No such file.")));
+            : Result<SignedFileUrl>.Fail(WoD.Sdk.Beta.Be.Foundation.Errors.AppErrorFactory.NotFound("No such file.")));
 
     public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<FilePage>.Ok(new FilePage(files.Values.Where(file => query.AppId is null || file.AppId == query.AppId).ToList(), null)));

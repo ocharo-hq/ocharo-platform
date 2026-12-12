@@ -1,6 +1,6 @@
 using Npgsql;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Persistence.Catalogue;
 

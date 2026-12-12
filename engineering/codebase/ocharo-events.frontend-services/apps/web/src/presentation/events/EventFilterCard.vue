@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
-import { copyText } from '@wow-two-beta/fe/foundation/clipboard';
-import { DeviceClass, useDeviceClass } from '@wow-two-beta/fe/foundation/device';
-import { useResizeObserver } from '@wow-two-beta/fe/foundation/observers';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { copyText } from '@wod-sdk-beta/fe/foundation/clipboard';
+import { DeviceClass, useDeviceClass } from '@wod-sdk-beta/fe/foundation/device';
+import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import {
   Card,
   CollapsibleGroup,
   CollapsibleGroupContent,
   CollapsibleGroupTrigger,
-} from '@wow-two-beta/fe/presentation/display';
+} from '@wod-sdk-beta/fe/presentation/display';
 import {
   FilterSummary,
   FilterSummaryFiltersButton,
   SearchInput,
   ToggleGroup,
   type FilterSummaryLabels,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import {
   Modal,
   ModalBody,
@@ -27,7 +27,7 @@ import {
   ModalTitle,
   ModalTrigger,
   Tooltip,
-} from '@wow-two-beta/fe/presentation/overlays';
+} from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   EventsFacetKind,
   EventsFacetPlacement,
@@ -36,7 +36,7 @@ import {
   type EventsFacet,
   type EventsFilterLabels,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { feedbackBus, notifyError } from '@/application/common/UseFeedback';
 import { useUiLocale } from '@/application/shared/UseUiLocale';
@@ -278,7 +278,6 @@ async function shareFilters(): Promise<void> {
                   data-test="event-filter-dates"
                 >
                   <ToggleGroup
-                    type="single"
                     :is-attached="false"
                     :model-value="dateSort"
                     :aria-label="t('Sort events')"

@@ -12,8 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
-using WoW.Two.Sdk.Beta.Be.Testing;
-using WoW.Two.Sdk.Beta.Be.Testing.Containers.Postgres;
+using WoD.Sdk.Beta.Be.Testing;
+using WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 using Xunit;
 using WorkerConfiguration = BrandWorkspace.Worker.Configurations.HostConfiguration;
 

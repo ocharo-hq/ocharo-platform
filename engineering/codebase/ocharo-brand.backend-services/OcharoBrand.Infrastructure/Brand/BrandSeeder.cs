@@ -4,9 +4,9 @@ using OcharoBrand.Application.Brand.Commands;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Domain.Brand;
 using OcharoBrand.Infrastructure.Brand.FoundationServices;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand;
 

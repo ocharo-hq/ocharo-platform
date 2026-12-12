@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-10*
 
-.NET 10 API and independent worker, with PostgreSQL-owned technical diagnostics.
+.NET 11 API and independent worker, with PostgreSQL-owned technical diagnostics.
 The API exposes no business mutation and starts no job processor. Authentication,
 organization authorization and Content & Publishing remain subsequent slices.
 
@@ -120,7 +120,7 @@ Every route is a sealed controller under its domain's `Controllers/` that sends 
 resolves the member's access from the Identity claims and projects them into Desk. Answers are `{ "data": … }` on the SDK
 JSON (`AddControllersWithSdkJson`: camelCase, null members left out, enums as camelCase strings); failures are the SDK's
 problem details, `detail` the message and `code` the error kind (`Validation`, `NotFound`, `Conflict`, `Forbidden`, …).
-Desk's status mapper answers 413 for an oversized body, 415 for an unsupported image type and 502 for a call WoW2 Files
+Desk's status mapper answers 413 for an oversized body, 415 for an unsupported image type and 502 for a call WoD Files
 refused. Dictionary keys travel as written, so size labels such as `XL` keep their case; the commerce draft reads
 `{}` before its first save, and the public brand routes answer their payload bare, as Marketing and Blog read it.
 Commerce's stored snapshots keep their own JSON (`CommerceJson`: nulls written). Below the handlers, validators and repositories raise catalog errors
@@ -182,9 +182,9 @@ through Ocharo's Identity on its own.
   verified offline against the JWKS of `Identity:Client:Authority`: audience `Identity:Resource:Uri` (required at boot), scope
   `desk.remove-background`. Bad token or none `401`, missing scope `403`; the BFF cookie stays the default scheme and never opens it.
 
-## Media in WoW2 Files
+## Media in WoD Files
 
-With `Files:BaseUrl` set, Desk's 4 byte stores keep their bytes in WoW2 Files, tenant `ocharo`, as app `desk`
+With `Files:BaseUrl` set, Desk's 4 byte stores keep their bytes in WoD Files, tenant `ocharo`, as app `desk`
 (`engineering/research/files-adoption.md` #9–#15). Each upload's idempotency key is its reference, the same the
 migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives the files it moves:
 
@@ -207,9 +207,9 @@ migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives 
 
 ## SDK adoption boundary
 
-Published `WoW2.Sdk.Beta.Be` and `WoW2.Sdk.Beta.Be.Testing` are pinned to `10.0.106-beta`, Files' `Abstractions` and
-`Client` to `10.0.5-beta`, and the Identity packages to `10.0.30-beta`.
-The family was renamed from `WoW2.Sdk.Backend.Beta` at `10.0.67-beta`.
+Published `WoD.Sdk.Beta.Be` and `WoD.Sdk.Beta.Be.Testing` are pinned to `11.0.23-beta`, Files' `Abstractions` and
+`Client` to `11.0.4-beta`, and the Identity packages to `11.0.12-beta`.
+They come from GitHub Packages (`wod-sdk-beta`), through `NuGet.config` beside the solution.
 
 The worker calls public SDK `AddHangfireJobs` with explicit PostgreSQL storage
 options (`PrepareSchemaIfNecessary` only for the executing worker). The SDK's PostgreSQL preset auto-creates

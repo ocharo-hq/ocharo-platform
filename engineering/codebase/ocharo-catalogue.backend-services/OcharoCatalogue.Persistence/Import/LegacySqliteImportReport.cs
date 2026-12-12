@@ -24,7 +24,7 @@ public sealed record LegacySqliteImportReport
     /// <summary>The file key ring.</summary>
     public LegacyTableReport? Keys { get; init; }
 
-    /// <summary>The WoW2 Files ids the copied media and release-file rows carry.</summary>
+    /// <summary>The WoD Files ids the copied media and release-file rows carry.</summary>
     public int FileIds { get; init; }
 
     /// <summary>The published editions (<c>{slug}:{locale}</c> rows) copied over.</summary>

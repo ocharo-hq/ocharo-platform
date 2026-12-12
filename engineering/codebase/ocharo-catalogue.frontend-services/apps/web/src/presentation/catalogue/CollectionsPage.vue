@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wow-two-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wow-two-beta/fe/presentation/feedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import RefreshButton from '../common/RefreshButton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
@@ -10,13 +10,13 @@ const { t } = useUiLocale();
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import { computed, onMounted, ref } from 'vue';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next';
-import { Modal, ModalContent, ModalTitle } from '@wow-two-beta/fe/presentation/overlays';
+import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { LabelText } from '@wow-two-beta/fe/presentation/display';
-import { CheckboxField, NumberInput, TextAreaInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, NumberInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCollections, useProductList, type CollectionDraft } from '../../application/catalogue';
 
 /** Ordered product selections: seasons, lookbooks, merchant sheets. */

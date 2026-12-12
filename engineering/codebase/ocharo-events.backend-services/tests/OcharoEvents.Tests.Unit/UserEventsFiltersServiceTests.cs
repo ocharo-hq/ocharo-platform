@@ -4,8 +4,8 @@ using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Application.Preferences.Repositories;
 using OcharoEvents.Infrastructure.Preferences.Parsers;
 using OcharoEvents.Infrastructure.Preferences.Services;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 

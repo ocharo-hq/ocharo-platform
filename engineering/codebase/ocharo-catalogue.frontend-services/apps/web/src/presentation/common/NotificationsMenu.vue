@@ -2,10 +2,10 @@
 import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Bell } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { NotificationCenterGroup } from '@wow-two-beta/fe/presentation/display';
-import { Popover, PopoverContent, PopoverTrigger } from '@wow-two-beta/fe/presentation/overlays';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { NotificationCenterGroup } from '@wod-sdk-beta/fe/presentation/display';
+import { Popover, PopoverContent, PopoverTrigger } from '@wod-sdk-beta/fe/presentation/overlays';
 import { feedbackBus } from '../../application/common/UseFeedback';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 

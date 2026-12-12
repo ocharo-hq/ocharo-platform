@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { FeedbackToastHost } from '@wow-two-beta/fe/presentation/feedback';
+import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
 import NotificationsMenu from '../src/presentation/common/NotificationsMenu.vue';
 import { feedbackBus, notifyCatalogueSaved, notifyError } from '../src/application/common/UseFeedback';
 import { useUiLocale } from '../src/application/shared/UseUiLocale';

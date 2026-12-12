@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Card } from '@wow-two-beta/fe/presentation/display';
-import { SkeletonState, SkeletonStateGroup } from '@wow-two-beta/fe/presentation/feedback';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonState, SkeletonStateGroup } from '@wod-sdk-beta/fe/presentation/feedback';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 const { t } = useUiLocale();
 withDefaults(

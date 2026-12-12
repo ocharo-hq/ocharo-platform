@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import BuildIdentity from '../common/BuildIdentity.vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 

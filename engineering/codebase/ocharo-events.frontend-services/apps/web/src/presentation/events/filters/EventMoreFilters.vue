@@ -4,7 +4,7 @@ import {
   type EventsChoiceFacet,
   type EventsFilterLabels,
   type EventsFilterSelection,
-} from '@wow-two-beta/fe-events/kit';
+} from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { chosenValue, chosenValues, withChoice } from '@/domain/events/EventFilterChoices';

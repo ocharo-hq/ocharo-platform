@@ -1,7 +1,7 @@
 import { defineComponent } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ResultExtensions } from '@wow-two-beta/fe/foundation/results';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useDesignPreflight } from '@/application/design/hooks/UseDesignPreflight';
 import type { DesignSnapshot } from '@/domain/common/models/EditorModels';
 const inspect = vi.hoisted(() => vi.fn());

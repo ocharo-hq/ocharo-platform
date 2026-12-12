@@ -4,8 +4,8 @@ using OcharoCatalogue.Application.Catalogue.Media.Models;
 using OcharoCatalogue.Application.Catalogue.Media.Queries;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
-using WoW.Two.Sdk.Beta.Be.Mediator.Cqrs;
-using WoW.Two.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Mediator.Cqrs;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.QueryHandlers;
 

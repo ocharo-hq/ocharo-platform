@@ -1,16 +1,16 @@
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Events.Calendar;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Events.Intake;
-using WoW.Two.Sdk.Beta.Be.Events.Tracking;
-using WoW.Two.Sdk.Beta.Be.Events.Workflows;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events.Calendar;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.Intake;
+using WoD.Sdk.Beta.Be.Events.Tracking;
+using WoD.Sdk.Beta.Be.Events.Workflows;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Events.Services;
 
 /// <summary>
-/// Serves the Events page from WoW2 Events as the <c>fe-events</c> kit reads it (OE07): the organization's tracking of the
+/// Serves the Events page from WoD Events as the <c>fe-events</c> kit reads it (OE07): the organization's tracking of the
 /// page's catalog (its list, its facet counts and its summary), one event, a member's proposal, the organization's
 /// workflow, the catalog's calendar file and the freshness of the catalog's intake (E24), each passed through to Events'
 /// brokers as the kit sent it, so a filter, a cursor or a new fact reaches Events with no mapping here. Every call acts

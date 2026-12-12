@@ -1,10 +1,10 @@
-import type { EventsClient } from '@wow-two-beta/fe-events/kit';
+import type { EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import { deliveryApiPrefix } from '@/domain/delivery/TelegramDelivery';
 import { createOcharoEventsClient } from '@/integration/events/EventsClient';
 
 /**
- * The digest editor's transport: WoW2 Events' digest routes as this app mirrors them for the organization
+ * The digest editor's transport: WoD Events' digest routes as this app mirrors them for the organization
  * (`/api/organizations/{id}/delivery/api/events/v1/…`), with the session cookie and its CSRF token on every write; a 401
  * re-reads the session, so the frame offers sign-in again.
  */

@@ -4,13 +4,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using WoW.Two.Sdk.Beta.Be.Files.Client;
-using WoW.Two.Sdk.Beta.Be.Files.References;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Files.Client;
+using WoD.Sdk.Beta.Be.Files.References;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoBrand.Tests.E2E;
 
-/// <summary>Brand on WoW2 Files (<c>Files:BaseUrl</c> set): the seed and uploads land in Files, every media route redirects
+/// <summary>Brand on WoD Files (<c>Files:BaseUrl</c> set): the seed and uploads land in Files, every media route redirects
 /// to a short-lived Files link, and a file stored before Files reads its local bytes until the migration fills its id.
 /// Files itself is <see cref="TestFiles"/>, an in-memory broker set; the HTTP client is the be sdk's.</summary>
 public sealed class FilesMediaTests : IAsyncDisposable

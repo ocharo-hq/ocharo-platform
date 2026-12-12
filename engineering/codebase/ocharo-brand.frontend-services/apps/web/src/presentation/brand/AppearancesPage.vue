@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Temporal } from 'temporal-polyfill';
 import { CalendarPlus, Upload, X } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge, Card } from '@wow-two-beta/fe/presentation/display';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import {
   ColorInput,
   ColorPicker,
@@ -15,7 +15,7 @@ import {
   SelectPickerItem,
   SelectPickerTrigger,
   TextInput,
-} from '@wow-two-beta/fe/presentation/forms';
+} from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
@@ -52,6 +52,16 @@ function wallClock(value: string): Temporal.PlainDateTime | null {
 /** The stored local time for the date-time field's value. */
 function fromWallClock(value: Temporal.PlainDateTime | null): string {
   return value ? value.toString({ smallestUnit: 'minute' }) : '';
+}
+/** A date-time field keeps refused typed text while its model is unchanged. Passing the model through another value
+ * and back redisplays the saved date in the same input, so focus and a click on the calendar button survive. */
+async function redisplay(key: 'startsAt' | 'endsAt') {
+  const target = form.value;
+  if (!target) return;
+  const saved = target[key];
+  target[key] = saved ? '' : local(new Date());
+  await nextTick();
+  target[key] = saved;
 }
 function startNew() {
   const start = new Date(Date.now() + 24 * 3600 * 1000);
@@ -151,12 +161,14 @@ function state(a: { status: string; startsAt: string; endsAt: string }) {
           <DateTimeInput
             :model-value="wallClock(form.startsAt)"
             @update:model-value="form.startsAt = fromWallClock($event)"
+            @invalid="redisplay('startsAt')"
           />
         </Field>
         <Field label="Ends">
           <DateTimeInput
             :model-value="wallClock(form.endsAt)"
             @update:model-value="form.endsAt = fromWallClock($event)"
+            @invalid="redisplay('endsAt')"
           />
         </Field>
       </div>
@@ -245,7 +257,9 @@ function state(a: { status: string; startsAt: string; endsAt: string }) {
           <div>
             <p class="font-editorial text-xl">
               {{ a.name }}
-              <Badge :variant="state(a).variant" size="sm" class="ml-2 align-middle">{{ state(a).label }}</Badge>
+              <InertPill :variant="state(a).variant" size="sm" class="ml-2 align-middle">{{
+                state(a).label
+              }}</InertPill>
             </p>
             <p class="text-sm text-muted-foreground">
               {{ formatWhen(a.startsAt) }} — {{ formatWhen(a.endsAt) }} ·

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CircleHelp } from 'lucide-vue-next';
-import { Icon } from '@wow-two-beta/fe/foundation/icons';
-import { Badge, BadgeVariant } from '@wow-two-beta/fe/presentation/display';
-import { Tooltip } from '@wow-two-beta/fe/presentation/overlays';
-import { EventsLabels, eventsText, type EventCardPillsSlot } from '@wow-two-beta/fe-events/kit';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
+import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { EventsLabels, eventsText, type EventCardPillsSlot } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 import { eventKindIcons } from '@/domain/events/EventKindIcons';
@@ -58,11 +59,12 @@ const labels = computed(() => {
         </span>
         <template #content>{{ ongoingLabel }}</template>
       </Tooltip>
-      <Badge
+      <InertPill
         v-for="{ key, label } in labels"
         :key="key"
-        :variant="BadgeVariant.Glass"
-        class="bg-black/60"
+        :variant="InertPillVariant.Quiet"
+        :blur="SurfaceBlur.Md"
+        :class="['bg-black/60 text-white', key === 'kind' && 'ps-[7.5px]']"
         is-shrinkable
         :data-test="`event-${key}`"
       >
@@ -70,7 +72,7 @@ const labels = computed(() => {
           <Icon :icon="kindIcon" :size="14" />
         </template>
         {{ label.toLocaleLowerCase(uiLocale) }}
-      </Badge>
+      </InertPill>
     </div>
   </div>
 </template>

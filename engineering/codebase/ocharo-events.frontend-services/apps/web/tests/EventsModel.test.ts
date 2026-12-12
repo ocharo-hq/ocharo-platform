@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { WorkflowModel } from '@wow-two-beta/fe-events/contracts';
-import { regionOfCountry, regionQuery } from '@wow-two-beta/fe-events/kit';
+import type { WorkflowModel } from '@wod-sdk-beta/fe-events/contracts';
+import { regionOfCountry, regionQuery } from '@wod-sdk-beta/fe-events/kit';
 
 import {
   eventFormats,
@@ -60,7 +60,7 @@ describe('events locations', () => {
   });
 });
 
-describe("Ocharo's workflow in WoW2 Events", () => {
+describe("Ocharo's workflow in WoD Events", () => {
   it('holds the eight stages in order with labels in three languages, candidate the default', () => {
     const spec = ocharoWorkflowSpec();
     expect(spec.stages.map((stage) => stage.key)).toEqual([...eventStatuses]);

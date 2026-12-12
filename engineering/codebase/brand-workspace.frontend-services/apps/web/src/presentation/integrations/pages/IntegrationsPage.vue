@@ -6,7 +6,7 @@ import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { formatDeskDate } from '@/domain/common/DeskDates';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { useOcharoApps } from '@/application/common/hooks/UseOcharoApps';

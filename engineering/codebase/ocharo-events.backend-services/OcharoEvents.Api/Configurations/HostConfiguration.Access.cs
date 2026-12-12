@@ -5,9 +5,9 @@ using Npgsql;
 using OcharoEvents.Api.Access.Extensions;
 using OcharoEvents.Application.Events.Errors;
 using OcharoEvents.Persistence;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
-using WoW.Two.Sdk.Beta.Be.Identity.Authorization;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Identity.Authorization;
+using WoD.Sdk.Beta.Be.Identity.Bff;
 
 namespace OcharoEvents.Api.Configurations;
 

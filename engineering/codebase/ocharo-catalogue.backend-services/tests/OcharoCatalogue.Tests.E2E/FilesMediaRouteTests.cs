@@ -5,11 +5,11 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Store;
 
 namespace OcharoCatalogue.Tests.E2E;
 
-/// <summary>Catalogue on WoW2 Files (<c>Files:BaseUrl</c> set): the media route redirects a member to a short-lived Files
+/// <summary>Catalogue on WoD Files (<c>Files:BaseUrl</c> set): the media route redirects a member to a short-lived Files
 /// link and keeps deciding access each time. Files itself is <see cref="TestFiles"/>, an in-memory broker set.</summary>
 public sealed class FilesMediaRouteTests : IAsyncDisposable
 {

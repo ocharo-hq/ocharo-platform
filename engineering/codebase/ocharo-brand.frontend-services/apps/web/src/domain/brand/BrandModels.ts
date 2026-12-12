@@ -103,7 +103,7 @@ export interface PublicLogo {
   height?: number;
   sha256: string;
   fromAppearance: boolean;
-  /** The WoW2 Files file holding the logo; absent while it is only in Brand's local blob folder. */
+  /** The WoD Files file holding the logo; absent while it is only in Brand's local blob folder. */
   fileId?: string;
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { notifyError } from '@/application/common/hooks/UseFeedback';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { SkeletonState } from '@wow-two-beta/fe/presentation/feedback';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { computed, ref, watch, type Component } from 'vue';
 import { BookOpen, Contact, FileText, Images, List, Palette, SquareKanban, Workflow } from 'lucide-vue-next';

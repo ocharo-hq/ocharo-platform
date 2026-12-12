@@ -1,5 +1,5 @@
-using WoW.Two.Sdk.Beta.Be.Data;
-using WoW.Two.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Data;
+using WoD.Sdk.Beta.Be.Meta;
 
 namespace OcharoBrand.Api.Configurations;
 

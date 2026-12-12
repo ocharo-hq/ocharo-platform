@@ -19,7 +19,7 @@ namespace OcharoBrand.Persistence.Import;
 ///     only retires the file
 ///   - a row whose PostgreSQL copy differs, a row only PostgreSQL holds, a key missing after the copy or a local blob whose
 ///     bytes disagree with its row's SHA-256 refuses the run and keeps the file, so nothing is lost
-///   - the local blob folder is read, never moved: files stored before WoW2 Files keep their bytes there
+///   - the local blob folder is read, never moved: files stored before WoD Files keep their bytes there
 ///   - the same code serves dev and prod; the report carries counts and digests only, never documents, ids or keys
 /// </remarks>
 public sealed partial class LegacySqliteImport(
@@ -28,7 +28,7 @@ public sealed partial class LegacySqliteImport(
     private static readonly DateTimeOffsetToBinaryConverter BinaryInstant = new();
 
     /// <summary>Every table of the store in copy order, each key first; the media file id is optional, since a store made
-    /// before WoW2 Files lacks the column.</summary>
+    /// before WoD Files lacks the column.</summary>
     private static readonly LegacyTable[] Tables =
     [
         new("drafts", [new("Id", "id", Kind.Text), new("Revision", "revision", Kind.Int32), new("UpdatedAt", "updated_at", Kind.Instant), new("Json", "json", Kind.Text)]),

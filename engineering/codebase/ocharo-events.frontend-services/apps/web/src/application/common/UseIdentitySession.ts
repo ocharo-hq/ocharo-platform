@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue';
-import { useBffAuth } from '@wow-two-beta/fe/auth';
-import type { ApiFailure } from '@wow-two-beta/fe/foundation/http';
+import { useBffAuth } from '@wod-sdk-beta/fe/auth';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import {
   EventsPermission,
   identityStrategy,

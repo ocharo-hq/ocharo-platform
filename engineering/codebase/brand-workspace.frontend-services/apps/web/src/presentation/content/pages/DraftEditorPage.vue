@@ -5,10 +5,10 @@ import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { formatDeskDate } from '@/domain/common/DeskDates';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 
-import { useAppForm } from '@wow-two-beta/fe/forms-engine/house';
-import { Button } from '@wow-two-beta/fe/presentation/actions';
-import { Badge } from '@wow-two-beta/fe/presentation/display';
-import { Field, TextAreaInput, TextInput } from '@wow-two-beta/fe/presentation/forms';
+import { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
+import { Field, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -166,38 +166,25 @@ async function prepareExport(): Promise<void> {
   <div class="grid items-start gap-7 xl:grid-cols-[1.65fr_1fr]">
     <form class="workspace-card space-y-6 p-6 sm:p-8" @submit.prevent="form.handleSubmit($event)">
       <div class="grid gap-5 sm:grid-cols-2">
-        <form.Field v-slot="f" name="brandId" is-required
-          ><Field :label="t('Brand')"
-            ><DeskSelect v-model="f.value" required :disabled="access.busy.value || !workspace.canEdit.value" @blur="f.onBlur" :label="t('Brand')" :options="[({ value: '' as const, label: (t('Choose a brand')), disabled: true }), ...(workspace.brands.value ?? []).map(brand => ({ value: brand.id, label: (brand.name) }))]" /></Field
-          ></form.Field
-        >
-        <form.Field v-slot="f" name="language" is-required
-          ><Field :label="t('Language')" :helper="t('For example uz, uz-Latn, ru, or en.')"
-            ><TextInput
-              v-model="f.value"
-              is-required
-              :maxlength="35"
-              pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*"
-              @blur="f.onBlur" /></Field
-        ></form.Field>
+        <Field :label="t('Brand')" is-required :field="form.field('brandId')" v-slot="{ field: f }">
+          <DeskSelect v-model="f.value" required :disabled="access.busy.value || !workspace.canEdit.value" @blur="f.onBlur" :label="t('Brand')" :options="[({ value: '' as const, label: (t('Choose a brand')), disabled: true }), ...(workspace.brands.value ?? []).map(brand => ({ value: brand.id, label: (brand.name) }))]" />
+        </Field>
+        <Field :label="t('Language')" :helper="t('For example uz, uz-Latn, ru, or en.')" is-required :field="form.field('language')" v-slot="{ field: f }">
+          <TextInput v-model="f.value" is-required :maxlength="35" pattern="[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*" @blur="f.onBlur" />
+        </Field>
       </div>
-      <form.Field v-slot="f" name="title" is-required
-        ><Field :label="t('Working title')"><TextInput v-model="f.value" is-required :maxlength="200" @blur="f.onBlur" /></Field
-      ></form.Field>
-      <form.Field v-slot="f" name="caption" is-required
-        ><Field :label="t('Caption')"
-          ><TextAreaInput v-model="f.value" is-required :maxlength="10000" :rows="9" @blur="f.onBlur" /></Field
-      ></form.Field>
-      <form.Field v-slot="f" name="destination" is-required
-        ><Field :label="t('Intended destination')" :helper="t('For example Instagram feed or Telegram channel.')"
-          ><TextInput v-model="f.value" is-required :maxlength="200" @blur="f.onBlur" /></Field
-      ></form.Field>
-      <form.Field v-slot="f" name="sourceNotes"
-        ><Field
-          :label="t('Source notes')"
-          :helper="t('Record the facts and source records behind this copy. A render is not evidence of a finished product.')"
-          ><TextAreaInput v-model="f.value" :maxlength="4000" :rows="4" @blur="f.onBlur" /></Field
-      ></form.Field>
+      <Field :label="t('Working title')" is-required :field="form.field('title')" v-slot="{ field: f }">
+        <TextInput v-model="f.value" is-required :maxlength="200" @blur="f.onBlur" />
+      </Field>
+      <Field :label="t('Caption')" is-required :field="form.field('caption')" v-slot="{ field: f }">
+        <TextAreaInput v-model="f.value" is-required :maxlength="10000" :rows="9" @blur="f.onBlur" />
+      </Field>
+      <Field :label="t('Intended destination')" :helper="t('For example Instagram feed or Telegram channel.')" is-required :field="form.field('destination')" v-slot="{ field: f }">
+        <TextInput v-model="f.value" is-required :maxlength="200" @blur="f.onBlur" />
+      </Field>
+      <Field :label="t('Source notes')" :helper="t('Record the facts and source records behind this copy. A render is not evidence of a finished product.')" :field="form.field('sourceNotes')" v-slot="{ field: f }">
+        <TextAreaInput v-model="f.value" :maxlength="4000" :rows="4" @blur="f.onBlur" />
+      </Field>
       <fieldset class="space-y-4" :disabled="access.busy.value || !workspace.canEdit.value">
         <legend class="mb-2 font-medium">{{ t("Images for this revision") }}</legend>
         <p class="text-sm text-muted-foreground">
@@ -260,9 +247,9 @@ async function prepareExport(): Promise<void> {
       <section class="workspace-card space-y-5 p-6">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-lg font-semibold">{{ t("Review the saved revision") }}</h2>
-          <Badge :variant="saved?.status === 'approved' ? 'success' : 'neutral'">{{
+          <InertPill :variant="saved?.status === 'approved' ? 'success' : 'neutral'">{{
             t(saved?.status ?? 'Unsaved')
-          }}</Badge>
+          }}</InertPill>
         </div>
         <p v-if="!saved" class="text-sm leading-6 text-muted-foreground">{{ t("Save this draft before requesting review.") }}</p>
         <template v-else

@@ -18,7 +18,7 @@ no call reaches an Identity instance, and `AccessIdentityTests` cover the claims
 records stay, and the reserved `011` is refused there. `ImportVerbTests` run `import events` and `import sourcing`
 through `ServiceHost`: `--actor` resolves by Identity user id or email, and an unknown person or organization refuses.
 `RuntimeConfigTests` serve the configured `OcharoApps:*` addresses anonymously and `no-store`, and drop malformed ones.
-`FilesMediaTests` run Desk on WoW2 Files through `TestFiles`, an in-memory broker set: each media kind lands once, routes
+`FilesMediaTests` run Desk on WoD Files through `TestFiles`, an in-memory broker set: each media kind lands once, routes
 redirect or answer bytes, rows stored before Files read their bytes until the boot backfill, and an unreachable Files
 spares the boot.
 No shared development database is changed. The suite does not contact social providers.

@@ -8,7 +8,7 @@ import {
   type ConfigSchema,
   type ConfigSource,
   type InferConfig,
-} from '@wow-two-beta/fe/foundation/config';
+} from '@wod-sdk-beta/fe/foundation/config';
 
 import {
   ocharoApps,

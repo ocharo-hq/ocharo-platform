@@ -1,12 +1,12 @@
-using WoW.Two.Sdk.Beta.Be.Events;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
 /// <summary>Holds the event filters of the calendar export as the <c>fe-events</c> client names them in the query, which
-/// are WoW2 Events' own (<see cref="EventQuery"/>'s properties in camelCase).</summary>
+/// are WoD Events' own (<see cref="EventQuery"/>'s properties in camelCase).</summary>
 public sealed class EventQueryParameters
 {
     /// <summary>Gets or sets the first day, <c>yyyy-MM-dd</c>.</summary>

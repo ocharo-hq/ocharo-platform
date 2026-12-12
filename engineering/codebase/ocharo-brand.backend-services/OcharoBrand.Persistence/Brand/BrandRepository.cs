@@ -4,7 +4,7 @@ using OcharoBrand.Application.Brand.Constants;
 using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Domain.Brand;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Persistence.Brand;
 

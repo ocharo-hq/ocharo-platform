@@ -15,7 +15,7 @@ same workflow; independent future subsystems require their own vector ownership 
 
 ## Access and security
 
-People sign in at Ocharo's WoW2 Identity through the SDK's BFF, behind the published default-deny primitives;
+People sign in at Ocharo's WoD Identity through the SDK's BFF, behind the published default-deny primitives;
 Desk holds no passwords, accounts, sessions or memberships of its own. The BFF keeps each sign-in session in
 PostgreSQL's distributed cache, ended by Identity's revocation signals, and its cookie carries only the session
 reference. Desk projects each signed-in person and organization into `access.users` and `access.organizations`, which
@@ -40,7 +40,7 @@ Desk creates no accounts or organizations; tests use reserved example.test addre
 
 Success JSON is `{ "data": T }` on the SDK JSON, which leaves null members out; errors are the SDK's problem details:
 `detail` carries the message and `code` the error kind (`Validation`, `NotFound`, `Conflict`, `Forbidden`, …), and an
-upload over its limit answers 413, an unreachable WoW2 Files 503 and a refusing one 502. System diagnostics
+upload over its limit answers 413, an unreachable WoD Files 503 and a refusing one 502. System diagnostics
 retain their existing bare JSON contracts. All user/workspace responses use Cache-Control:no-store.
 Mutating inputs are bounded and validated; backend conflicts return 409 and preserve the old state.
 Identifiers are UUID strings except framework Identity user IDs (opaque strings).

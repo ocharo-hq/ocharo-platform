@@ -33,7 +33,7 @@ python3 engineering/deployment/run-review.py
 Open `https://localhost:8264` and sign in by phone through Ocharo's local Identity at `https://localhost:8404`
 (`.local/identity/`, `@ocharo_local_bot` polling). It requires Python 3.9+, the existing ignored
 `.local/verification/compose.env`, the ignored `BrandWorkspace.Api/appsettings.Local.json` (`Identity:Client`), local Docker Desktop,
-the .NET 10 SDK, pnpm 10, and the exact Node version in `.nvmrc`. An existing matching
+the .NET 11 SDK, pnpm 10, and the exact Node version in `.nvmrc`. An existing matching
 NVM installation is selected automatically; no tools or certificate trust are installed.
 
 A healthy existing API returns its URL immediately. Otherwise the launcher builds the
@@ -153,21 +153,23 @@ every write answers 403. The snapshot lives in the ignored `.local/events-replay
 ## CI and publication
 
 `publish-docker-image.yml` is the Wheelhouse marker and the only CI file: it calls the shared `delivery.yml` of
-`wow-two-platform.pipelines`, pinned to `v0.15.0` (the first tag that accepts `configCheck:`), with the checks below. A
+`wod-platform.pipelines`, pinned to `v0.18.0`, with the checks below. A
 docs-only push builds nothing; any other runs the checks whose paths changed (each app's frontend and backend; the image
 worker's tests; the deployment composition) and every check when a shared file changes. A `renovate/**` push, such as
 Renovate's bump of the pinned Identity image's tag, runs the checks and publishes nothing; Renovate fast-forwards `main`
 once they pass. Publication then builds the services in `deploy.yml` that
-changed, as `ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue}`; `identity` is WoW2's public
+changed, as `ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue}`; `identity` is WoD's public
 Identity image, pinned by tag, and builds nothing; CI itself builds no image. Jobs fetch only the LFS files under `engineering/codebase/`. Work happens on `main` and short-lived
 branches only: a `main` build releases `vX.Y.Z` with `ocharo-platform-release.tar.gz` and reaches dev
 automatically; any other branch builds a candidate that reaches dev only by hand.
 Wheelhouse deploys that bundle; PostgreSQL, settings and the volumes come from its targets.
+CI restores and image builds read the WoD SDK packages from GitHub Packages with the repository secret
+`WOD_PACKAGES_TOKEN`; an image build, local Compose included, takes it as the BuildKit secret `wod_packages_token`.
 
 ## Target settings
 
 Pipelines mounts each service's target settings file at `/app/appsettings.Target.json`; the
-backend SDK (`10.0.71-beta`) reads it. Both environments run as .NET `Production`: `deploy.yml` leaves
+backend SDK (`11.0.23-beta`) reads it. Both environments run as .NET `Production`: `deploy.yml` leaves
 `dotnetEnvironment` off. `deploy.yml` is descriptor 2 and types its keys under `settings.keys` (pipelines
 `v0.10.0`; generated and linked keys from `v0.14.0`; `configCheck:` from `v0.15.0`): the runner refuses a deploy missing
 a required key, and Wheelhouse checks each saved value against its type and keeps a secret in its vault.
@@ -180,7 +182,7 @@ a required key, and Wheelhouse checks each saved value against its type and keep
 | | | `Identity:Client:Authority` | linked to `Sites:identity:Url`, the value identity's issuer takes |
 | | | `Identity:Client:ClientSecret` | linked to identity's `Identity:Server:Clients:0:ClientSecret` |
 | | | `Identity:Client:{ClientId,CookieName,PostSignOutRedirectPath}` | `deploy.yml` defaults: `desk`, `__Host-ocharo-desk`, `/` |
-| | | `Events:BaseUrl` | linked to identity's `Identity:Server:Resources:3:Uri`: WoW2 Events (catalog `Events:Catalog`, default `ocharo-fashion`) serves the Events page by client 0's token exchange; Desk keeps no events store since v0.3 Iteration 5, so a deployed Desk refuses to start without it (research/events-adoption.md #7, #8) |
+| | | `Events:BaseUrl` | linked to identity's `Identity:Server:Resources:3:Uri`: WoD Events (catalog `Events:Catalog`, default `ocharo-fashion`) serves the Events page by client 0's token exchange; Desk keeps no events store since v0.3 Iteration 5, so a deployed Desk refuses to start without it (research/events-adoption.md #7, #8) |
 | | | `ImageProcessing:WorkerBaseUrl` | the owner, per environment: `http://ocharo-<environment>-image-worker:8080` |
 | | | `ImageProcessing:WorkerKey` | linked to the image worker's `ImageWorker:Key` |
 | `jobs` | none | `ConnectionStrings:Database` | the target's PostgreSQL |
@@ -188,7 +190,7 @@ a required key, and Wheelhouse checks each saved value against its type and keep
 | `brand` | `brand`, public | `AllowedHosts`, `Deployment:TrustedProxies` | derived by Wheelhouse |
 | `catalogue` | `catalogue`, public | `AllowedHosts`, `Deployment:TrustedProxies` (1 GB memory) | derived by Wheelhouse |
 | `events` | `events`, signed in | `AllowedHosts`, `Deployment:TrustedProxies` | derived by Wheelhouse |
-| | | `Files:BaseUrl` (`url`), `Files:ApiKey` (secret), both optional | the owner, once the Files `scfd` tenant's read-only key (`files.read`) exists: WoW2 Files' address and that key serve SCFD's stored copy of an event's image through the service's image route; with either missing, or Files failing, the route answers 302 to the image's own https source link (else 404), so a card keeps its source photo until the copy is served ([events](events/events.md)) |
+| | | `Files:BaseUrl` (`url`), `Files:ApiKey` (secret), both optional | the owner, once the Files `scfd` tenant's read-only key (`files.read`) exists: WoD Files' address and that key serve SCFD's stored copy of an event's image through the service's image route; with either missing, or Files failing, the route answers 302 to the image's own https source link (else 404), so a card keeps its source photo until the copy is served ([events](events/events.md)) |
 | `identity` | `identity`, public | `DatabaseSettings:ConnectionString` | the target's PostgreSQL |
 | | | `Identity:Server:Issuer` | linked to `Sites:identity:Url`, the identity site's origin |
 | | | signing, encryption and Data Protection certificates, the token key, the one-time-code key, the webhook secret and client 0's (`desk`) secret | generated by Wheelhouse on the first deploy |
@@ -206,7 +208,7 @@ a required key, and Wheelhouse checks each saved value against its type and keep
   from any other sender are ignored, so without it sign-in fails behind the TLS-terminating ingress.
 - `jobs` declares `dependsOn: [desk]`: it refuses to start before the schema exists, and Desk reports
   healthy only after migrating.
-- `identity` runs WoW2's Identity image `0.5.21`, with trusted contacts on. Its `migrate` item (`identity` set, Ocharo's database) runs before it
+- `identity` runs WoD's Identity image `0.5.39`, with trusted contacts on. Its `migrate` item (`identity` set, Ocharo's database) runs before it
   restarts, then its `configCheck:` item (`dotnet Identity.Api.dll config check`, Wheelhouse v0.12) checks the settings
   the deploy applies, so a refused or retired key stops the deploy while the running release keeps serving. Wheelhouse
   v0.11 makes its three certificates by running the image's `keys generate` without network; each certificate's end
@@ -237,7 +239,7 @@ a required key, and Wheelhouse checks each saved value against its type and keep
   without its slash. Client 4 `editorial` reaches `desk` as itself; client 6 `public-build` reaches `editorial`. Desk's
   `Identity:Resource:Uri` links to its own site, and background removal takes only such a token, never Desk's cookie.
 - Files: `:2` is `files` (scopes `files.read`, `files.write`, `files.share`, `files.admin`; `PermissionNamespace` `files`),
-  WoW2 Files serving tenant `ocharo` on the shared files host B. Its `Uri` is Ocharo's own Files hostname, typed per
+  WoD Files serving tenant `ocharo` on the shared files host B. Its `Uri` is Ocharo's own Files hostname, typed per
   environment with its slash (dev, with no domain: `https://ocharo-files-dev.{products host}.sslip.io/`), so the later move to Ocharo's own instance changes no entry; its `SignalUrl`
   is `{Uri}signals/identity`. Clients 0 to 5 reach it for a person by token exchange, and 0 to 4 also as themselves by
   client credentials, each with `files.read` and `files.write`. Owner and admin hold `files:read`, `files:write`,
@@ -291,10 +293,10 @@ Executed verification is recorded in [verification](../research/previous-work/ve
 
 ## Events workflow
 
-WoW2 Events holds Ocharo's workflow (the eight stages with their labels in three languages and the tracking fields'
+WoD Events holds Ocharo's workflow (the eight stages with their labels in three languages and the tracking fields'
 titles); the Events page only reads it, so a page view writes nothing. The canonical file is
 `events/ocharo-workflow.json`, which a frontend test keeps equal to the page's `ocharoWorkflowSpec()`. After a deploy that
-changes that file, run this on the WoW2 Events product through Wheelhouse Run, with the file as the stdin file:
+changes that file, run this on the WoD Events product through Wheelhouse Run, with the file as the stdin file:
 
 ```bash
 dotnet Events.Api.dll workflow put --owner-org <Ocharo's organization id> --spec -
@@ -375,10 +377,10 @@ with its own site and volume:
 
 | Service | Site | Volume at `/data` | Holds |
 |---|---|---|---|
-| `brand` | `brand` | `brand-data` | blobs stored before WoW2 Files; the retired `ocharo-brand.db` and key ring until `import-sqlite` |
-| `catalogue` | `catalogue` | `catalogue-data` | blobs stored before WoW2 Files; the retired `ocharo-catalogue.db` and key ring until `import-sqlite` |
+| `brand` | `brand` | `brand-data` | blobs stored before WoD Files; the retired `ocharo-brand.db` and key ring until `import-sqlite` |
+| `catalogue` | `catalogue` | `catalogue-data` | blobs stored before WoD Files; the retired `ocharo-catalogue.db` and key ring until `import-sqlite` |
 
-- Each host is a BFF (`WoW2.Sdk.Beta.Be.Identity.Client`, section `Identity:Client`, routes `/api/identity/*`): the
+- Each host is a BFF (`WoD.Sdk.Beta.Be.Identity.Client`, section `Identity:Client`, routes `/api/identity/*`): the
   authority links to the identity site, the secret to its Identity client, and the cookies are `__Host-ocharo-brand` and
   `__Host-ocharo-catalogue`.
 - `{Brand,Catalogue}:OrganizationId` binds each host to Ocharo's organization in that environment's Identity; the host

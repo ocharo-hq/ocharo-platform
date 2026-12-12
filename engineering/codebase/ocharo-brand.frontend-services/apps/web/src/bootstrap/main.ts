@@ -1,7 +1,7 @@
 import './index.css';
 
 import { createApp } from 'vue';
-import { queryPlugin } from '@wow-two-beta/fe/query';
+import { queryPlugin } from '@wod-sdk-beta/fe/query';
 
 import { loadOcharoApps, ocharoAppsPlugin, reportOcharoAppsStartup } from '../application/shared/UseOcharoApps';
 import { initializeUiLocale } from '../application/shared/UseUiLocale';

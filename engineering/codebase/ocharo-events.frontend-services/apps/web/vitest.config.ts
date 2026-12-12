@@ -15,6 +15,6 @@ export default defineConfig({
     restoreMocks: true,
     clearMocks: true,
     // Local SDK builds must share the app's Vue and router instances.
-    server: { deps: { inline: [/@wow-two-beta\/fe(?:[-/]|$)/] } },
+    server: { deps: { inline: [/@wod-sdk-beta\/fe(?:[-/]|$)/] } },
   },
 });

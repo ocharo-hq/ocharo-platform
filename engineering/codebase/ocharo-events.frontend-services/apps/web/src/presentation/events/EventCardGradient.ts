@@ -1,4 +1,4 @@
-import type { EventModel } from '@wow-two-beta/fe-events/contracts';
+import type { EventModel } from '@wod-sdk-beta/fe-events/contracts';
 
 const highlightTones = ['primary', 'primary', 'info', 'accent', 'warning'] as const;
 

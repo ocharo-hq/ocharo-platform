@@ -2,7 +2,7 @@
 
 *Last updated: 2026-11-22*
 
-Whole HTTP flows through the real host: `EventsApiRouteTests` (the Events page's mirror of WoW2 Events, OE07: one
+Whole HTTP flows through the real host: `EventsApiRouteTests` (the Events page's mirror of WoD Events, OE07: one
 Events call per list with the kit's filters and cursor, summary kinds, tracking writes and history, proposals, the
 workflow and the calendar file passed through, the feed's `cities`, `kinds`, `sources`, `status`, `publishedSince` and
 `sort` passed through, the tracking facets read (UI06: one Events call with the feed's query, each facet counted without its own
@@ -17,8 +17,8 @@ a member without `events:read` (the freshness and facets reads included), 403 on
 (sessions and key ring survive a restart) and `StartupTests` (a deployed host refuses to boot without `Events:BaseUrl` or
 its database).
 
-Prerequisites: the .NET 10 SDK and Docker. Each host gets a fresh PostgreSQL product database from `Harness/EventsTestDatabase`
-(one `postgres:18-alpine` container per run, Testcontainers), WoW2 Events is `Harness/RecordingEventsBrokers` (each call recorded, a canned answer; the facets read counts its fake `Tracked` events per stage, kind, city and country) `Harness/FakeDigestsBroker` and `Harness/FakeFileUrlsBroker` (WoW2 Files' signed URLs, each request recorded), and
+Prerequisites: the .NET 11 SDK and Docker. Each host gets a fresh PostgreSQL product database from `Harness/EventsTestDatabase`
+(one `postgres:18-alpine` container per run, Testcontainers), WoD Events is `Harness/RecordingEventsBrokers` (each call recorded, a canned answer; the facets read counts its fake `Tracked` events per stage, kind, city and country) `Harness/FakeDigestsBroker` and `Harness/FakeFileUrlsBroker` (WoD Files' signed URLs, each request recorded), and
 sign-in is `Harness/EventsTestIdentity`, a stand-in for the Identity BFF cookie scheme driven by the `X-Test-Person`
 header, so no call reaches Identity or Events. Run `dotnet test tests/OcharoEvents.Tests.E2E` from the backend solution
 directory.

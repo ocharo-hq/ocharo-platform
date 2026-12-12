@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EventsFacetKind, EventsFacetPlacement, type EventsFacet } from '@wow-two-beta/fe-events/kit';
+import { EventsFacetKind, EventsFacetPlacement, type EventsFacet } from '@wod-sdk-beta/fe-events/kit';
 
 import {
   chosenValue,

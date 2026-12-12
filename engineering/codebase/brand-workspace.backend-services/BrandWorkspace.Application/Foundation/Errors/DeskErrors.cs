@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace BrandWorkspace.Application.Foundation.Errors;
 
@@ -87,7 +87,7 @@ public static class DeskErrors
         return AppError.Of(AppErrorType.TooManyRequests, message, null, member, file, line);
     }
 
-    /// <summary>A dependency, such as WoW2 Files or the image worker, out of reach.</summary>
+    /// <summary>A dependency, such as WoD Files or the image worker, out of reach.</summary>
     public static AppError Unavailable(
         string message,
         [CallerMemberName] string member = "",
@@ -97,7 +97,7 @@ public static class DeskErrors
         return AppError.Of(AppErrorType.ExternalUnavailable, message, null, member, file, line);
     }
 
-    /// <summary>A call WoW2 Files refused for a reason Desk has no closer kind for.</summary>
+    /// <summary>A call WoD Files refused for a reason Desk has no closer kind for.</summary>
     public static AppError Upstream(
         string message,
         [CallerMemberName] string member = "",

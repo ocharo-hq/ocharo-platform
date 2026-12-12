@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router';
-import { AuthProvider } from '@wow-two-beta/fe/auth';
-import { ColorModeProvider } from '@wow-two-beta/fe/foundation/primitives';
-import { RouteAnnouncer } from '@wow-two-beta/fe/router';
+import { AuthProvider } from '@wod-sdk-beta/fe/auth';
+import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
+import { RouteAnnouncer } from '@wod-sdk-beta/fe/router';
 import { identityBridge, identityStrategy } from '../integration/trends/TrendsApi';
 </script>
 

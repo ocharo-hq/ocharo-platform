@@ -7,7 +7,7 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
 ## Workspace
 
 - Frontend root: `engineering/codebase/ocharo-brand.frontend-services/`.
-- Product app: private `@ocharobrand/web` under `apps/web/`, on `@wow-two-beta/fe 0.0.41` with its optional peer
+- Product app: private `@ocharobrand/web` under `apps/web/`, on `@wod-sdk-beta/fe 0.0.97` with its optional peer
   `@tanstack/vue-query` and `temporal-polyfill` (the SDK date-time field's values).
 - Runtime: Node `24.11.0` from `.nvmrc`; package manager: `pnpm@10.33.2`.
 - Shared packages use `packages/*` only when there is shared code; no runtime federation is configured.

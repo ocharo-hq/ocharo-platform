@@ -1,11 +1,11 @@
-using WoW.Two.Sdk.Beta.Be.Events.Digests;
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events.Digests;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
 /// <summary>
-/// An in-memory WoW2 Events digest store for one organization: what the Telegram delivery routes forward, with Events'
+/// An in-memory WoD Events digest store for one organization: what the Telegram delivery routes forward, with Events'
 /// revision rule; a send reads every recipient but <see cref="Linked"/> as <c>not_linked</c>, as Identity answers for a
 /// person with no Telegram link.
 /// </summary>

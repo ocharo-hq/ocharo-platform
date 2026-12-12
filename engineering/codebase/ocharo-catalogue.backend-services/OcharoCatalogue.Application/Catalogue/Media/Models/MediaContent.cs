@@ -2,7 +2,7 @@ using OcharoCatalogue.Domain.Catalogue.Entities;
 
 namespace OcharoCatalogue.Application.Catalogue.Media.Models;
 
-/// <summary>Represents where one stored file's bytes come from: a short-lived WoW2 Files link to redirect to
+/// <summary>Represents where one stored file's bytes come from: a short-lived WoD Files link to redirect to
 /// (<paramref name="Location"/>), or a stream from the local blob folder (<paramref name="Content"/>).</summary>
 /// <param name="Record">The stored file.</param>
 /// <param name="ContentType">The type the bytes carry: the original's, or WebP for a preview.</param>

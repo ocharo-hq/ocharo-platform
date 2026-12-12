@@ -5,9 +5,9 @@ using OcharoBrand.Api.Access;
 using OcharoBrand.Api.Access.Extensions;
 using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Persistence;
-using WoW.Two.Sdk.Beta.Be.Caching.Postgres;
-using WoW.Two.Sdk.Beta.Be.Identity.Authorization;
-using WoW.Two.Sdk.Beta.Be.Identity.Bff;
+using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Identity.Authorization;
+using WoD.Sdk.Beta.Be.Identity.Bff;
 
 namespace OcharoBrand.Api.Configurations;
 

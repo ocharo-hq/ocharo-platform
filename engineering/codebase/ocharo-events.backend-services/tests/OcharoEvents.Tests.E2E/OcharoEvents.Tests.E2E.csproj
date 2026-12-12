@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <!-- E2E tier: whole HTTP request flows through the real host over a fresh PostgreSQL product database (Docker), signed in
-       by the test identity, with WoW2 Events an in-memory fake. -->
+       by the test identity, with WoD Events an in-memory fake. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

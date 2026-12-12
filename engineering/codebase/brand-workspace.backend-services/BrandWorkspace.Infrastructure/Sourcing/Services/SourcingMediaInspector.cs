@@ -1,9 +1,9 @@
-using WoW.Two.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using BrandWorkspace.Application.Foundation.Errors;
 using System.Security.Cryptography;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
-using WoW.Two.Sdk.Beta.Be.Media.Images;
+using WoD.Sdk.Beta.Be.Media.Images;
 
 namespace BrandWorkspace.Infrastructure.Sourcing.Services;
 

@@ -3,9 +3,9 @@ using OcharoCatalogue.Api.Catalogue.Designs.Requests;
 using OcharoCatalogue.Application.Catalogue.Designs.Commands;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Application.Catalogue.Designs.Queries;
-using WoW.Two.Sdk.Beta.Be.Mediator;
-using WoW.Two.Sdk.Beta.Be.Web.Contracts;
-using WoW.Two.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
+using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoCatalogue.Api.Catalogue.Designs.Controllers;
 

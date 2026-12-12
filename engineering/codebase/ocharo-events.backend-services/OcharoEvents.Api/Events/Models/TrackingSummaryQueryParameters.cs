@@ -1,5 +1,5 @@
 using OcharoEvents.Application.Events.Queries;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
 
 namespace OcharoEvents.Api.Events.Models;
 

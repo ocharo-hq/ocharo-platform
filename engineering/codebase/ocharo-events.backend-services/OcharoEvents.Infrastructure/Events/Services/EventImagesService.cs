@@ -2,15 +2,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OcharoEvents.Application.Events.Errors;
-using WoW.Two.Sdk.Beta.Be.Events.CatalogEvents;
-using WoW.Two.Sdk.Beta.Be.Files.Store;
-using WoW.Two.Sdk.Beta.Be.Files.Urls;
-using WoW.Two.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Events.CatalogEvents;
+using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Urls;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Events.Services;
 
 /// <summary>
-/// Finds where a browser gets an event's image: SCFD's stored copy when WoW2 Files serves it, else the image's own source
+/// Finds where a browser gets an event's image: SCFD's stored copy when WoD Files serves it, else the image's own source
 /// link. It reads the event through the Events page's mirror (so the catalog guard and the exchanged token's checks hold),
 /// takes the file id from <c>facts.images[index].fileRef</c> (never one the browser sent) and asks Files, by the read-only
 /// tenant API key, for a short-lived signed URL.

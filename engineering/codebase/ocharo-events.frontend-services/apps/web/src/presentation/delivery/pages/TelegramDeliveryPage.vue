@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { DigestsPanel } from '@wow-two-beta/fe-events/admin';
-import { DigestChannelConstants } from '@wow-two-beta/fe-events/contracts';
+import { DigestsPanel } from '@wod-sdk-beta/fe-events/admin';
+import { DigestChannelConstants } from '@wod-sdk-beta/fe-events/contracts';
 
 import { useTelegramDelivery } from '@/application/delivery/UseTelegramDelivery';
 import { useUiLocale } from '@/application/shared/UseUiLocale';
 
 /**
- * The organization's Telegram delivery for its admins: WoW2 Events' digest editor for the Events page's catalog, its
+ * The organization's Telegram delivery for its admins: WoD Events' digest editor for the Events page's catalog, its
  * list, editor with preview and send now, and run history, starting a new digest from Ocharo's weekly default. Each
  * event in a message links to its page in this app; the sidebar leads back to the feed.
  */
