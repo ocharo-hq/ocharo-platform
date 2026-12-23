@@ -20,6 +20,39 @@ product: ocharo
 dotnetEnvironment: true               # dev runs as .NET Development, prod as Production
 name: Ocharo Platform
 description: Ocharo Desk, the operator workspace for Ocharo's brand identity, product authority, commerce and business management.
+# The end-to-end check after a dev rollout, from the desk image (it has curl). Wheelhouse runs the first repository's
+# check for the release set, so it asks every service of the product: each of this repository's, each sibling
+# repository's when the set has it, and the jobs worker through Desk's heartbeat (it listens on no port). Each ask gets
+# three tries of 10 s. The old worker's last beat reads healthy for 30 s, so the check waits up to 90 s for a newer one
+# (it beats every 5 s). The generator refuses a script over 1000 characters.
+verify:
+  service: desk
+  command:
+    - sh
+    - -c
+    - |
+      set -e
+      ask() {
+        for i in 1 2 3; do curl -fsS -m 10 -H 'Host: localhost' "$1" && return; sleep 2; done
+        echo "No answer from $1" >&2; return 1
+      }
+      {
+      for s in "$VERIFY_SERVICE_DESK" "$VERIFY_SERVICE_BRAND" "$VERIFY_SERVICE_CATALOGUE" "$VERIFY_SERVICE_EVENTS" \
+        $VERIFY_SERVICE_MARKETING $VERIFY_SERVICE_BLOG $VERIFY_SERVICE_STUDIO $VERIFY_SERVICE_MOTION; do
+        ask "$s/health"; ask "$s/api/system/status"
+      done
+      ask "$VERIFY_SERVICE_IDENTITY/health"
+      ask "$VERIFY_SERVICE_IMAGE_WORKER/health/live"
+      [ -z "$VERIFY_SERVICE_STUDIO" ] || ask "$VERIFY_SERVICE_STUDIO/health/ready"
+      [ -z "$VERIFY_SERVICE_BLOG" ] || ask "$VERIFY_SERVICE_BLOG/"
+      } >/dev/null
+      beat() { b=$(ask "$VERIFY_SERVICE_DESK/api/system/status") && echo "$b" | grep -o 'lastSeenAt[^,}]*'; }
+      first=$(beat); last=$first; n=0
+      while [ "$last" = "$first" ]; do
+        n=$((n+1)); [ $n -le 18 ] || { echo "The jobs worker sent no new heartbeat" >&2; exit 1; }
+        sleep 5; last=$(beat)
+      done
+      echo "Every service answered and the jobs worker beats"
 sites:
   desk: {}                              # Desk, public: a domain, or Wheelhouse's sslip.io host until one is bound
   brand: {}                             # Brand, signed in through Ocharo's Identity; its public feed stays anonymous
@@ -155,8 +188,9 @@ services:
     settings:
       keys:
         ImageWorker:Key: { secret: true, required: true }
-  # Ocharo's own Identity instance: WoD's public platform image, pinned by tag (Renovate moves it), its schema in
-  # Ocharo's database. Wheelhouse makes every secret but the bot token on the first deploy of each environment, so no
+  # Ocharo's own Identity instance: WoD's public platform image, pinned by tag, its schema in Ocharo's database. Bumps
+  # are manual until Renovate is installed on ocharo-hq.
+  # Wheelhouse makes every secret but the bot token on the first deploy of each environment, so no
   # key passes through a person (pipelines v0.14.0, Wheelhouse v0.11; descriptor § Generated and linked keys), and the
   # issuer follows the identity site's host. Ocharo people sign in by phone with a code from the environment's Telegram
   # bot only: password and email sign-in are off, and no Identity:Email key is set (owner, 2026-11-02). Sign-up takes an

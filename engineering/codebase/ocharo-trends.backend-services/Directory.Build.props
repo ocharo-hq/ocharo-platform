@@ -6,5 +6,8 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Version Condition="'$(APP_VERSION)' != ''">$(APP_VERSION)</Version>
     <Version Condition="'$(APP_VERSION)' == ''">0.0.0</Version>
+    <InformationalVersion Condition="'$(APP_VERSION)' != ''">$(APP_VERSION)</InformationalVersion>
+    <InformationalVersion Condition="'$(APP_VERSION)' == ''">dev</InformationalVersion>
+    <SourceRevisionId Condition="'$(VCS_REF)' != ''">$(VCS_REF)</SourceRevisionId>
   </PropertyGroup>
 </Project>

@@ -2,12 +2,14 @@
 # wod-platform.pipelines (current → plan → ci → publish):
 #   main          → release vX.Y.Z (X.Y from the newest version-track folder), bundle on the GitHub release
 #   other branches → candidate sha-<commit>, bundle as an Actions artifact
-#   renovate/**   → ci only; Renovate fast-forwards main once it passes (the pinned Identity image's tag bumps)
+#   renovate/**   → ci only; Renovate fast-forwards main once it passes. It is not installed on ocharo-hq yet, so
+#                   bumps of the pinned Identity tag are manual until then
 #   workflow_dispatch → a candidate for one commit that has no build yet (Wheelhouse's Build action)
 #   pull request  → ci only
 # Images: ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue,events}, one per service in
 # engineering/deployment/deploy.yml; publish builds the changed ones, so ci builds no image. `identity` runs WoD's
-# public Identity image, pinned by tag, and builds nothing.
+# public Identity image, pinned by tag, and builds nothing. Trends builds and tests too; deploy.yml has no service
+# for it yet.
 # Each check runs when its own paths change; a docs-only push runs nothing. Wheelhouse deploys the bundle.
 # Pipelines v0.15.0 is the first tag whose generator accepts deploy.yml's `configCheck:`.
 # Restores read GitHub Packages: every check job and image build gets the repository or organization secret
@@ -44,64 +46,82 @@ jobs:
       WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     with:
       commit: ${{ inputs.commit }}
-      # Desk compiles the Brand and Catalogue Domain projects and builds its own SPA.
+      # Desk compiles the Brand and Catalogue Domain projects. Backend checks skip the SPA (BuildSpa=false): each
+      # Frontend check builds its own, so a backend check needs no Node.
       backends: |
         [{"name": "Backend (brand-workspace)", "dir": "engineering/codebase/brand-workspace.backend-services",
-          "dotnet": "11.0.100", "node": ".nvmrc",
-          "pnpm-lock": "engineering/codebase/brand-workspace.frontend-services/pnpm-lock.yaml",
-          "lfs": "engineering/codebase/**", "timeout": 25,
+          "dotnet": "11.0.100", "lfs": "engineering/codebase/**", "timeout": 25,
           "run": ["dotnet restore BrandWorkspace.BackendServices.slnx --locked-mode",
-                  "dotnet build BrandWorkspace.BackendServices.slnx -c Release --no-restore",
-                  "dotnet test BrandWorkspace.BackendServices.slnx -c Release --no-build"],
+                  "dotnet build BrandWorkspace.BackendServices.slnx -c Release --no-restore -p:BuildSpa=false",
+                  "dotnet test BrandWorkspace.BackendServices.slnx -c Release --no-build -p:BuildSpa=false"],
           "paths": ["engineering/codebase/brand-workspace.backend-services/**",
-                    "engineering/codebase/brand-workspace.frontend-services/**",
                     "engineering/codebase/ocharo-brand.backend-services/**",
                     "engineering/codebase/ocharo-catalogue.backend-services/**"]},
          {"name": "Backend (ocharo-brand)", "dir": "engineering/codebase/ocharo-brand.backend-services",
-          "dotnet": "11.0.100", "node": ".nvmrc",
-          "pnpm-lock": "engineering/codebase/ocharo-brand.frontend-services/pnpm-lock.yaml",
-          "lfs": "engineering/codebase/**", "timeout": 25,
+          "dotnet": "11.0.100", "lfs": "engineering/codebase/**", "timeout": 25,
           "run": ["dotnet restore OcharoBrand.BackendServices.slnx --locked-mode",
-                  "dotnet build OcharoBrand.BackendServices.slnx -c Release --no-restore",
-                  "dotnet test OcharoBrand.BackendServices.slnx -c Release --no-build"],
-          "paths": ["engineering/codebase/ocharo-brand.backend-services/**",
-                    "engineering/codebase/ocharo-brand.frontend-services/**"]},
+                  "dotnet build OcharoBrand.BackendServices.slnx -c Release --no-restore -p:BuildSpa=false",
+                  "dotnet test OcharoBrand.BackendServices.slnx -c Release --no-build -p:BuildSpa=false"],
+          "paths": ["engineering/codebase/ocharo-brand.backend-services/**"]},
          {"name": "Backend (ocharo-catalogue)", "dir": "engineering/codebase/ocharo-catalogue.backend-services",
-          "dotnet": "11.0.100", "node": ".nvmrc",
-          "pnpm-lock": "engineering/codebase/ocharo-catalogue.frontend-services/pnpm-lock.yaml",
-          "lfs": "engineering/codebase/**", "timeout": 25,
+          "dotnet": "11.0.100", "lfs": "engineering/codebase/**", "timeout": 25,
           "run": ["dotnet restore OcharoCatalogue.BackendServices.slnx --locked-mode",
-                  "dotnet build OcharoCatalogue.BackendServices.slnx -c Release --no-restore",
-                  "dotnet test OcharoCatalogue.BackendServices.slnx -c Release --no-build"],
-          "paths": ["engineering/codebase/ocharo-catalogue.backend-services/**",
-                    "engineering/codebase/ocharo-catalogue.frontend-services/**"]},
+                  "dotnet build OcharoCatalogue.BackendServices.slnx -c Release --no-restore -p:BuildSpa=false",
+                  "dotnet test OcharoCatalogue.BackendServices.slnx -c Release --no-build -p:BuildSpa=false"],
+          "paths": ["engineering/codebase/ocharo-catalogue.backend-services/**"]},
          {"name": "Backend (ocharo-events)", "dir": "engineering/codebase/ocharo-events.backend-services",
-          "dotnet": "11.0.100", "node": ".nvmrc",
-          "pnpm-lock": "engineering/codebase/ocharo-events.frontend-services/pnpm-lock.yaml",
-          "lfs": "engineering/codebase/**", "timeout": 25,
+          "dotnet": "11.0.100", "lfs": "engineering/codebase/**", "timeout": 25,
           "run": ["dotnet restore OcharoEvents.BackendServices.slnx --locked-mode",
-                  "dotnet build OcharoEvents.BackendServices.slnx -c Release --no-restore",
-                  "dotnet test OcharoEvents.BackendServices.slnx -c Release --no-build"],
-          "paths": ["engineering/codebase/ocharo-events.backend-services/**",
-                    "engineering/codebase/ocharo-events.frontend-services/**"]},
+                  "dotnet build OcharoEvents.BackendServices.slnx -c Release --no-restore -p:BuildSpa=false",
+                  "dotnet test OcharoEvents.BackendServices.slnx -c Release --no-build -p:BuildSpa=false"],
+          "paths": ["engineering/codebase/ocharo-events.backend-services/**"]},
+         {"name": "Backend (ocharo-trends)", "dir": "engineering/codebase/ocharo-trends.backend-services",
+          "dotnet": "11.0.100", "timeout": 20,
+          "run": ["dotnet restore OcharoTrends.BackendServices.slnx --locked-mode",
+                  "dotnet build OcharoTrends.BackendServices.slnx -c Release --no-restore",
+                  "dotnet test OcharoTrends.BackendServices.slnx -c Release --no-build"],
+          "paths": ["engineering/codebase/ocharo-trends.backend-services/**"]},
          {"name": "Image worker tests", "dir": "engineering/codebase/ocharo-image.backend-services",
           "python": "3.12", "pip": "-r requirements-test.txt",
           "pip-cache": "engineering/codebase/ocharo-image.backend-services/requirements*.txt", "timeout": 20,
           "run": "python -m pytest -q",
           "paths": ["engineering/codebase/ocharo-image.backend-services/**"]},
+         {"name": "Scripts", "python": "3.12", "pip": "pyyaml", "timeout": 10,
+          "run": ["python -B -m unittest discover -s engineering/deployment/tests",
+                  "python -B -m unittest discover -s engineering/scripts/sourcing"],
+          "paths": ["engineering/deployment/**", "engineering/scripts/**",
+                    "engineering/codebase/*/Directory.Build.props",
+                    "engineering/codebase/*.frontend-services/package.json"]},
+         {"name": "Deployment descriptor", "python": "3.12", "pip": "pyyaml", "pipelines": true, "timeout": 5,
+          "run": "python \"$PIPELINES_DIR/generator/release.py\" validate --repo .",
+          "paths": ["engineering/deployment/**"]},
          {"name": "Deployment composition", "dir": "engineering/deployment", "timeout": 5,
-          "run": "docker compose --env-file .env.example config --quiet",
+          "run": ["docker compose --env-file .env.example -f docker-compose.yml config --quiet",
+                  "BRAND_WORKSPACE_HTTPS_PASSWORD=config BRAND_WORKSPACE_HTTPS_CERTIFICATE=/tmp/localhost.pfx docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.https.yml config --quiet",
+                  "OCHARO_IMAGE_WORKER_KEY_FILE=/tmp/image-worker.key docker compose -f image-worker/docker-compose.yml config --quiet"],
           "paths": ["engineering/deployment/**"]}]
       frontends: |
         [{"name": "Frontend (brand-workspace)", "dir": "engineering/codebase/brand-workspace.frontend-services",
           "node": ".nvmrc", "lfs": "engineering/codebase/**",
-          "paths": ["engineering/codebase/brand-workspace.frontend-services/**"]},
+          "scripts": ["lint", "format:check", "typecheck", "test", "build"],
+          "paths": ["engineering/codebase/brand-workspace.frontend-services/**",
+                    "engineering/codebase/ocharo-brand.frontend-services/apps/web/index.html",
+                    "engineering/codebase/ocharo-brand.frontend-services/apps/web/public/boot-splash.css",
+                    "engineering/codebase/ocharo-brand.frontend-services/apps/web/dev/ProxyProblem.ts",
+                    "engineering/deployment/brand/Dockerfile"]},
          {"name": "Frontend (ocharo-brand)", "dir": "engineering/codebase/ocharo-brand.frontend-services",
           "node": ".nvmrc", "lfs": "engineering/codebase/**",
+          "scripts": ["lint", "format:check", "typecheck", "test", "build"],
           "paths": ["engineering/codebase/ocharo-brand.frontend-services/**"]},
          {"name": "Frontend (ocharo-catalogue)", "dir": "engineering/codebase/ocharo-catalogue.frontend-services",
           "node": ".nvmrc", "lfs": "engineering/codebase/**",
+          "scripts": ["lint", "format:check", "typecheck", "test", "build"],
           "paths": ["engineering/codebase/ocharo-catalogue.frontend-services/**"]},
          {"name": "Frontend (ocharo-events)", "dir": "engineering/codebase/ocharo-events.frontend-services",
           "node": ".nvmrc", "lfs": "engineering/codebase/**",
-          "paths": ["engineering/codebase/ocharo-events.frontend-services/**"]}]
+          "scripts": ["lint", "format:check", "typecheck", "test", "build"],
+          "paths": ["engineering/codebase/ocharo-events.frontend-services/**",
+                    "engineering/deployment/events/ocharo-workflow.json"]},
+         {"name": "Frontend (ocharo-trends)", "dir": "engineering/codebase/ocharo-trends.frontend-services",
+          "node": ".nvmrc", "scripts": ["lint", "format:check", "typecheck", "test", "build"],
+          "paths": ["engineering/codebase/ocharo-trends.frontend-services/**"]}]
