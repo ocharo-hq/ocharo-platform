@@ -289,8 +289,8 @@ fragment:
 
 - Dev and prod values are each environment's site URL as Wheelhouse binds it, such as Desk's own `app` site for
   `OcharoApps:Desk`.
-- A key left unset keeps the build-time `VITE_OCHARO_*` value. With neither, Desk leaves that app out of the menu, and
-  only its development build uses the local-run `localhost` address. Brand, Catalogue and Events still fall back to that
+- A key left unset keeps the build-time `VITE_OCHARO_*` value. With neither, Desk, Brand and Events leave that app out of
+  the menu, and only their development builds use the local-run `localhost` address. Catalogue still falls back to that
   address in every build, so on a deployed target set every key a menu should link to.
 - Desk leaves out a malformed value and logs a startup warning naming the setting; the menu omits that app.
 - A changed address takes effect on the next page load; no rebuild or redeploy of the image is needed.

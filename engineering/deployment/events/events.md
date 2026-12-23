@@ -11,10 +11,10 @@ product database (`ocharo_{env}`), so a restart or deploy keeps everyone signed 
 Wheelhouse deploys it as the `events` service and site of `../deploy.yml`, signed in through Ocharo's Identity as client
 11 (`ocharo-events`), with `Events:BaseUrl` linked to Identity's resource 3 and the person's token exchanged for the
 `events` resource. The image's `migrate` step applies the `ocharo_events` set (`001-baseline`, the key ring table;
-`002-user-events-filters` and `003-user-events-filters-bounds`, each person's saved filters) and the session cache's
-`distributed_cache` set; `config check` runs before each restart. A deployed boot only verifies those levels and refuses
-an older schema. It also refuses without `ConnectionStrings:Database`, `Identity:Client:*` or `Events:BaseUrl`, so the
-image has no stand-alone local compose file.
+`002-user-events-filters`, `003-user-events-filters-bounds` and `004-user-events-filters-revision`, each person's saved
+filters) and the session cache's `distributed_cache` set; `config check` runs before each restart. A deployed boot only
+verifies those levels and refuses an older schema. It also refuses without `ConnectionStrings:Database`,
+`Identity:Client:*` or `Events:BaseUrl`, so the image has no stand-alone local compose file.
 
 SCFD's stored copies of event images reach the card through two settings, `Files:BaseUrl` (typed `url`) and
 `Files:ApiKey` (a secret), the address of WoD Files and a read-only key (`files.read`) of SCFD's tenant `scfd`; the key

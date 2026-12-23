@@ -84,6 +84,18 @@ public sealed class UserEventsFiltersServiceTests
     }
 
     [Fact]
+    public async Task Save_ShouldAnswerAConflict_WhenTheExpectedRevisionIsStale()
+    {
+        await _service.SaveAsync(Access("aziz"), Body("""{ "filters": { "cities": ["Tashkent"] } }"""), default);
+
+        var result = await _service.SaveAsync(
+            Access("aziz"), Body("""{ "filters": { "cities": ["Nukus"] }, "expectedRevision": 0 }"""), default);
+
+        ((Result<SavedEventsFiltersModel>.Failure)result).Error.Type.Should().Be(AppErrorType.Conflict);
+        (await _service.GetAsync(Access("aziz"), default))!.Filters.Cities.Should().Equal("Tashkent");
+    }
+
+    [Fact]
     public async Task Delete_ShouldRemoveOnlyThePersonsOwnRow_AndNotFailWhenNothingIsSaved()
     {
         await _service.SaveAsync(Access("aziz"), Body("""{ "filters": { "cities": ["Tashkent"] } }"""), default);
@@ -109,10 +121,14 @@ public sealed class UserEventsFiltersServiceTests
         public Task<SavedEventsFiltersModel?> GetAsync(string userId, Guid organizationId, CancellationToken token) =>
             Task.FromResult(_rows.GetValueOrDefault((userId, organizationId)));
 
-        public Task SaveAsync(string userId, Guid organizationId, SavedEventsFiltersModel saved, CancellationToken token)
+        public Task<long?> SaveAsync(
+            string userId, Guid organizationId, SavedEventsFiltersModel saved, long? expectedRevision, CancellationToken token)
         {
-            _rows[(userId, organizationId)] = saved;
-            return Task.CompletedTask;
+            var current = _rows.GetValueOrDefault((userId, organizationId))?.Revision ?? 0;
+            if (expectedRevision is { } expected && expected != current)
+                return Task.FromResult<long?>(null);
+            _rows[(userId, organizationId)] = saved with { Revision = current + 1 };
+            return Task.FromResult<long?>(current + 1);
         }
 
         public Task DeleteAsync(string userId, Guid organizationId, CancellationToken token)

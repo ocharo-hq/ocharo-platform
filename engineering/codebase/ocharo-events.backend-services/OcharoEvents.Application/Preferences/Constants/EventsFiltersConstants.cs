@@ -21,8 +21,11 @@ public static class EventsFiltersConstants
     public const int MaxBodyBytes =
         6 * MaxValuesPerList * (3 * MaxKeyLength + MaxNameLength + MaxSourceChannelValueLength) + 4 * 1024;
 
-    /// <summary>Holds the body's one key, which carries the filters.</summary>
+    /// <summary>Holds the body's key which carries the filters.</summary>
     public const string FiltersKey = "filters";
+
+    /// <summary>Holds the body's optional key which names the revision the filters were chosen over.</summary>
+    public const string ExpectedRevisionKey = "expectedRevision";
 
     /// <summary>Holds the scope filter's key: where an event happens, as the feed's scope chips name it.</summary>
     public const string RegionsKey = "regions";

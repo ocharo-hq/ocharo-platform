@@ -124,13 +124,24 @@ opening the Feed or the Calendar anywhere starts where they left off.
   chosen (developer, 2026-11-22). Nothing in the app deletes the saved set.
 - Only the person's own choice is saved. Filters that arrive with an address, by a link, Back or Forward, are shown and
   never saved by themselves, so going back from an event never empties the saved set.
-- Writes leave in order. A change still waiting when the tab is left is sent at once, in place of an older write
-  underway.
+- Writes leave in order. When the tab is left, a change still waiting, or a save on its way that the server could still
+  refuse, is sent at once and stands whichever of the two the server takes first. Should that last request arrive after a
+  choice made later elsewhere, it replaces it.
+- The newest choice is kept across tabs and devices: a save made over a set that has since changed elsewhere is sent
+  again over the newer one. A person who had already taken that choice back is shown the set saved elsewhere instead.
+  After a failed save, a lost answer included, the next choice is sent whatever it is, as what was stored is not known.
+- A service rolled back to one that counts no revisions refuses a save that names one; that save goes once more
+  without it.
+- A session that ends keeps the open page, with what was typed and selected on it, while the person signs in again.
+- Another person or organization signing in at the same tab gets none of it: the open page is built anew with no filter,
+  search, selection, undo bar, notice or half-typed field of the one before, and nothing unsent is saved as theirs.
+  Back and Forward open an earlier page without its filters and search, the last person's "Not now" does not answer for
+  them, and a person of another organization lands on their own organization's page.
 - It is silent: a failing read or write changes nothing the person sees, the filters keep working on this device, and
   one warning per session reaches the browser console. Nothing is read before the session is signed in with
   `events:read`.
-- The backend serves it at `api/organizations/{organizationId}/me/events-filters` (`GET`, `PUT` with `{ "filters": { … }
-  }`, `DELETE`); the replay server keeps it in memory.
+- The backend serves it at `api/organizations/{organizationId}/me/events-filters` (`GET`, `PUT` with `{ "filters": { … },
+  "expectedRevision": 3 }`, `DELETE`); the replay server keeps it in memory and counts no revision.
 
 ## Pill anatomy
 

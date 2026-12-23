@@ -10,9 +10,9 @@ import NotFoundPage from '@/presentation/common/pages/NotFoundPage.vue';
 /** Opens the Feed for the session's own organization; any other address reads as not found. */
 defineOptions({ name: 'EventsRoute' });
 const route = useRoute();
-const { served, organization, canRead, canEdit } = useServedOrganization();
+const { served, organization, canRead, canEdit, isEnded } = useServedOrganization();
 const access = useEventsAccess();
-const workspace: EventsWorkspace = { organization, canRead, canEdit };
+const workspace: EventsWorkspace = { organization, canRead, canEdit, isEnded };
 // The page keeps its own view across the feed and one event, so only the first address seeds it.
 const initialLocation = readEventsAddress(route.path) ?? undefined;
 </script>

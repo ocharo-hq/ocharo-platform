@@ -10,6 +10,7 @@ import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { useBuildIdentity } from '../application/common/hooks/UseBuildIdentity';
 import { useIdentitySession } from '../application/common/hooks/UseIdentitySession';
+import { useNextPerson } from '../application/common/hooks/UseNextPerson';
 import { useEventPageTitle } from '../application/events/hooks/UseEventPageTitle';
 import { useOcharoApps } from '../application/common/hooks/UseOcharoApps';
 import { useUiLocale } from '../application/common/hooks/UseUiLocale';
@@ -27,7 +28,9 @@ const SidebarCollapsedKey = 'ocharo.events.sidebar-collapsed';
 defineOptions({ name: 'AppLayout' });
 const { t, uiLocale } = useUiLocale();
 const route = useRoute();
-const { name: eventName } = useEventPageTitle();
+const { name: eventName, setName: setEventName } = useEventPageTitle();
+// Another person gets a page of their own: nothing chosen or typed on the last one's stays.
+const { placeShown } = useNextPerson(() => setEventName(null));
 const { isAuthenticated, person, organization, signingOut, signOut } = useIdentitySession();
 const { backendVersion, refresh: refreshBackendVersion, readRunningVersion } = useBuildIdentity();
 const apps = useOcharoApps();
@@ -122,7 +125,9 @@ watch(accountOpen, (open) => {
     <template #phone-nav><PhoneNav :current="section" /></template>
     <template #notice><IdentityConnection /></template>
     <AppErrorBoundary>
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <component :is="Component" v-if="placeShown" />
+      </RouterView>
       <template #fallback="{ reset }">
         <Card
           v-bind="{ role: 'region', 'aria-labelledby': 'page-error-heading' }"

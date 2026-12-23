@@ -5,8 +5,8 @@ import { resolveOcharoAppsConfig, runtimeConfigSource } from '../src/application
 import { ocharoApps } from '../src/domain/common/OcharoApps';
 
 describe('the Events entry of the Ocharo apps menu', () => {
-  it('defaults to the local-run address', () => {
-    expect(resolveOcharoAppsConfig([]).OCHARO_EVENTS_URL).toBe('https://localhost:8292/');
+  it('names no address of its own: a source gives it, or the app is left out', () => {
+    expect(resolveOcharoAppsConfig([]).OCHARO_EVENTS_URL).toBeUndefined();
   });
 
   it('reads OCHARO_EVENTS_URL from the runtime settings before VITE_OCHARO_EVENTS_URL from the build', () => {

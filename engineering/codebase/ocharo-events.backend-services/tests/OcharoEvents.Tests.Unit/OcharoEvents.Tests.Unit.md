@@ -16,7 +16,7 @@ cancellation still cancels).
 list's longest value, and a body with every list full and escaped).
 
 `EventsFiltersParserTests` and `UserEventsFiltersServiceTests` (a person's saved Events filters: the parser takes only `filters`
-with its five lists, a missing list is empty, an unknown or repeated key, a wrong type, 51 values, 65 characters, a control
+with its five lists and `expectedRevision`, a missing list is empty, an unknown or repeated key, a wrong type, 51 values, 65 characters, a control
 character, an empty value, invalid JSON and a body over the limit are refused as validation errors naming the field, 50 values,
 64 characters and a body of exactly the limit are kept, values are trimmed and duplicates dropped in order, an empty set is accepted as given; the
 service stamps a save to the millisecond, stores nothing for a refused body, replaces the earlier set, and reads and deletes

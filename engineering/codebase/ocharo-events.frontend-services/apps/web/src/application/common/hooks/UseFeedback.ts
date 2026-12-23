@@ -2,9 +2,20 @@ import { readonly, shallowRef } from 'vue';
 import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { onPersonChange } from '@/integration/common/IdentitySession';
 
 /** The app's one feedback bus; the root mounts its toast host once. */
 export const feedbackBus = createFeedbackBus();
+
+const takeovers = shallowRef(0);
+/** Changes as another person or organization takes the tab over; the toast host is built anew for each. */
+export const toastScope = readonly(takeovers);
+// A toast or question answers one person's action, so the next person or organization to sign in starts with none.
+onPersonChange(() => {
+  resolveConfirmation(false);
+  feedbackBus.reset();
+  takeovers.value += 1;
+});
 
 /** What the confirmation dialog shows: English source phrases, translated where they render. */
 interface Confirmation {

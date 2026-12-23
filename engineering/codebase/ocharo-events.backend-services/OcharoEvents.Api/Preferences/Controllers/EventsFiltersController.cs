@@ -20,7 +20,7 @@ namespace OcharoEvents.Api.Preferences.Controllers;
 [OrganizationAccess]
 public sealed class EventsFiltersController(ISender sender) : ControllerBase
 {
-    /// <summary>Gets the person's saved filters: 200 with <c>{ "data": null }</c> when nothing is saved.</summary>
+    /// <summary>Gets the person's saved filters: 200 with null data and revision 0 when nothing is saved.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>200 with the saved filters or null data, or a problem.</returns>
     [HttpGet]
@@ -34,9 +34,9 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Replaces the person's saved filters with the body's; the last write wins.</summary>
+    /// <summary>Replaces the person's saved filters with the body's, over the revision it names, if any.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>200 with what was saved; 400 as a problem for a body that breaks its rules.</returns>
+    /// <returns>200 with what was saved; 400 for a broken body; 409 with the current set on a stale revision.</returns>
     [HttpPut]
     public async Task<IActionResult> Put(CancellationToken cancellationToken)
     {
@@ -44,9 +44,12 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
         var command = new PutEventsFiltersCommand(OrganizationAccessFilter.GetAccess(HttpContext), body);
         var result = await sender.SendAsync(command, cancellationToken);
 
-        return result.Match<IActionResult>(
+        var answer = result.Match<IActionResult>(
             success => Ok(Envelope(success.Data)),
             failure => this.ToProblem(failure.Error));
+        if (answer is ObjectResult { Value: ProblemDetails { Status: StatusCodes.Status409Conflict } refusal })
+            await AddCurrentAsync(refusal, cancellationToken);
+        return answer;
     }
 
     /// <summary>Deletes the person's saved filters; deleting nothing answers 204 as well.</summary>
@@ -79,9 +82,26 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
         return body.ToArray();
     }
 
+    /// <summary>Adds the current set and its revision to the refusal of a stale save.</summary>
+    /// <param name="refusal">The problem the answer carries.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    private async Task AddCurrentAsync(ProblemDetails refusal, CancellationToken cancellationToken)
+    {
+        var query = new GetEventsFiltersQuery(OrganizationAccessFilter.GetAccess(HttpContext));
+        var result = await sender.SendAsync(query, cancellationToken);
+        var current = result.Match<SavedEventsFiltersEnvelopeDto?>(success => Envelope(success.Data.Filters), _ => null);
+        if (current is null)
+            return;
+        refusal.Extensions["data"] = current.Data;
+        refusal.Extensions["revision"] = current.Revision;
+    }
+
     /// <summary>Wraps saved filters, or none, in the answer's envelope.</summary>
     /// <param name="saved">The saved filters, or null.</param>
     /// <returns>The envelope.</returns>
-    private static SavedEventsFiltersEnvelopeDto Envelope(SavedEventsFiltersModel? saved) =>
-        new() { Data = saved is null ? null : SavedEventsFiltersMapper.Map(saved) };
+    private static SavedEventsFiltersEnvelopeDto Envelope(SavedEventsFiltersModel? saved) => new()
+    {
+        Data = saved is null ? null : SavedEventsFiltersMapper.Map(saved),
+        Revision = saved?.Revision ?? 0,
+    };
 }

@@ -6,10 +6,13 @@ import {
   holdsSavedFilterKeys,
   isNoSavedFilters,
   noSavedFilters,
+  savedFilterKeys,
   savedFiltersOf,
   savedFiltersQuery,
   savedFiltersText,
+  type SavedFilters,
 } from '@/domain/events/models/SavedFilters';
+import { holdTab, lastSignedInUser } from '@/integration/common/IdentitySession';
 import { createSavedFiltersClient } from '@/integration/events/SavedFiltersClient';
 
 import { savedFiltersStore, warnSavedFiltersFailure } from '../SavedFiltersStore';
@@ -18,9 +21,12 @@ import type { AddressFilterQuery } from './UseAddressFilters';
 /** How long a change waits for the next one before it is saved, in ms: a run of clicks is one write. */
 export const savedFiltersDelay = 600;
 
-/** The `sessionStorage` key a tab remembers a declined link's filters under, for an organization. */
-const declinedStorageKey = (organizationId: string) =>
-  `ocharo.events.saved-filters.declined.${organizationId.toLowerCase()}`;
+/** The `sessionStorage` key a tab remembers a declined link's filters under, for an organization and person. */
+function declinedStorageKey(organizationId: string): string {
+  const key = `ocharo.events.saved-filters.declined.${organizationId.toLowerCase()}`;
+  const person = lastSignedInUser()?.person.sub;
+  return person ? `${key}.${person}` : key;
+}
 
 /** Whether the person said "Not now" to exactly this set in this tab; storage that fails remembers nothing. */
 function wasDeclined(organizationId: string, text: string): boolean {
@@ -78,7 +84,9 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   const route = useRoute();
   const held = () => savedFiltersOf(options.write());
   const heldText = () => savedFiltersText(held());
-  const ready = () => options.canRead() && options.organizationId() !== '';
+  /** False once another person signs in at this tab: this page then reads and saves nothing. */
+  const isOwnTab = holdTab();
+  const ready = () => isOwnTab() && options.canRead() && options.organizationId() !== '';
   const store = () => savedFiltersStore(options.organizationId());
   /** An explicit filter link wins over the saved set, even with no facet values. */
   const fromLink = route.query[sharedLinkQueryKey] === '1' || holdsSavedFilterKeys(route.query);
@@ -93,9 +101,20 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   /** Whether an address brought other filters since the page opened. */
   let followed = false;
   let disposed = false;
+  let stopListening: (() => void) | undefined;
+
+  /** Shows the set saved elsewhere in place of a choice taken back, when the page still holds that choice. */
+  function takeServerSet(server: SavedFilters, replaced: SavedFilters): void {
+    if (heldText() !== savedFiltersText(replaced)) return;
+    const owned: readonly string[] = savedFilterKeys;
+    const others = Object.entries(definedQuery(options.write())).filter(([key]) => !owned.includes(key));
+    options.read({ ...Object.fromEntries(others), ...savedFiltersQuery(server) });
+    baseline = heldText();
+  }
 
   async function readSaved(): Promise<void> {
     const shared = store();
+    stopListening = shared.onServerSet(takeServerSet);
     // A change another page left behind reaches the server before the set is read.
     shared.flush();
     await shared.settled();
@@ -105,7 +124,7 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     shared.adopt(result.value, since);
     if (disposed || changed || followed || heldText() !== baseline) return;
     if (fromLink) return askAboutLink();
-    const saved = result.value?.filters ?? noSavedFilters;
+    const saved = result.value.record?.filters ?? noSavedFilters;
     if (since !== shared.generation || isNoSavedFilters(saved)) return;
     options.read({ ...definedQuery(options.write()), ...savedFiltersQuery(saved) });
     baseline = heldText();
@@ -171,6 +190,7 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
 
   onScopeDispose(() => {
     disposed = true;
+    stopListening?.();
     if (options.organizationId() !== '') store().flush();
   });
 

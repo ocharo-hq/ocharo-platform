@@ -42,7 +42,7 @@ public sealed class EventsFiltersRouteTests
         using var response = await owner.GetAsync(OwnPath);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync()).Should().Be("""{"data":null}""");
+        (await response.Content.ReadAsStringAsync()).Should().Be("""{"data":null,"revision":0}""");
         events.Calls.Should().BeEmpty();
     }
 
@@ -150,7 +150,7 @@ public sealed class EventsFiltersRouteTests
 
         deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await deleted.Content.ReadAsStringAsync()).Should().BeEmpty();
-        (await get.Content.ReadAsStringAsync()).Should().Be("""{"data":null}""");
+        (await get.Content.ReadAsStringAsync()).Should().Be("""{"data":null,"revision":0}""");
         again.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 

@@ -22,5 +22,6 @@ boot, and `Events/Extensions/ServiceUrlExtensions` the https rule for another se
 
 `Preferences/` serves a person's saved Events filters, which hold no event data: `Parsers/EventsFiltersParser` is the pure
 validation and normalization of a save request's body (rules in the API's `Preferences/Preferences.md`), and
-`Services/UserEventsFiltersService` reads, saves (stamping the instant to the millisecond) and deletes the row of the person
-and organization the resolved access names, through `IUserEventsFiltersRepository`.
+`Services/UserEventsFiltersService` reads, saves (stamping the instant to the millisecond, refusing a stale
+`expectedRevision` as a conflict) and deletes the row of the person and organization the resolved access names, through
+`IUserEventsFiltersRepository`.

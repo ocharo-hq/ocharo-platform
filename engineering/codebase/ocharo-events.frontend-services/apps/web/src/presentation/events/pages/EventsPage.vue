@@ -415,7 +415,7 @@ async function goBack(): Promise<void> {
         :key="undoBatch"
         :open="undoHidden.length > 0"
         :undo-label="t(undoFailed ? 'Try again' : 'Undo')"
-        :duration="undoStays ? Infinity : undefined"
+        :duration="undoStays || workspace.isEnded?.value ? Infinity : undefined"
         class="ocharo-undo w-max pointer-coarse:py-0.5 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11"
         @undo="withUndoBar(bulkHide.undo)"
         @update:open="(shown: boolean) => !shown && bulkHide.dismiss()"

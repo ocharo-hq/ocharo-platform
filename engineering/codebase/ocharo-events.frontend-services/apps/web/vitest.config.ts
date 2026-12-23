@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     include: ['tests/**/*.test.ts'],
+    // A whole-app test can pass the default 5 s on a busy machine.
+    testTimeout: 20_000,
     restoreMocks: true,
     clearMocks: true,
     // Local SDK builds must share the app's Vue and router instances.

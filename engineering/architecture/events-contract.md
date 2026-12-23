@@ -69,8 +69,8 @@ session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `me/events-filters` | — | 200 `{ "data": { "filters": { "regions", "kinds", "stages", "cities", "sources" }, "updatedAtUtc" } }`, or 200 `{ "data": null }` when nothing is saved (never 404) |
-| PUT | `me/events-filters` | `{ "filters": { … } }` | replaces the saved set (the last write wins); 200 as `GET` |
+| GET | `me/events-filters` | — | 200 `{ "data": { "filters": { "regions", "kinds", "stages", "cities", "sources" }, "updatedAtUtc" }, "revision": 3 }`, or 200 `{ "data": null, "revision": 0 }` when nothing is saved (never 404) |
+| PUT | `me/events-filters` | `{ "filters": { … }, "expectedRevision": 3 }` | replaces the saved set; 200 as `GET`; 409 when the stored revision is another |
 | DELETE | `me/events-filters` | — | 204, also when nothing is saved |
 
 - Each of the five keys is a list of strings; a missing key is an empty list, and an all-empty `filters` is stored as given.
@@ -80,6 +80,16 @@ session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
 - An unknown or repeated key, a wrong type, a body over 184,996 bytes or invalid JSON answers 400 as a problem naming
   the field, and stores nothing. A person reads and writes only their own row; `events:read` is the only permission
   needed.
+- `revision` counts the saves of the person's row: 1 for the first, 0 while nothing is saved. `expectedRevision` is the
+  revision the set was chosen over, 0 where none was stored; a stale one stores nothing and answers 409 as a problem that
+  also carries the current `data` and `revision`.
+- A body without `expectedRevision` replaces the set whatever is stored, and still counts, so a save made over an older
+  revision that arrives after it is refused.
+- After a 409 the page reads again and sends its choice on the new revision; a choice taken back to the set last answered
+  yields to the server's. A failed save forgets that last answer, so the next choice is sent whatever it is.
+- The save of a tab being left names no revision, and one already on its way under a revision is sent again without it.
+- The page names none to a service whose answers carry no `revision`, and after a 400 to a save that names one it sends
+  that save once more without it, so the app and the service roll out and back in any order.
 
 ## Ocharo's configuration of the kit
 

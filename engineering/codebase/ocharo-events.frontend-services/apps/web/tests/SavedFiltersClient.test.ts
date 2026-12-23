@@ -54,7 +54,7 @@ describe('reading the saved filters', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.method).toBe('GET');
     expect(sent[0]!.url.pathname).toBe(PATH);
-    expect(result.ok && result.value).toEqual({ filters, updatedAtUtc: at });
+    expect(result.ok && result.value).toEqual({ record: { filters, updatedAtUtc: at }, revision: null });
   });
 
   it('answers null when nothing is saved', async () => {
@@ -62,7 +62,7 @@ describe('reading the saved filters', () => {
 
     const result = await createSavedFiltersClient(ORG).read();
 
-    expect(result.ok && result.value).toBeNull();
+    expect(result.ok && result.value).toEqual({ record: null, revision: null });
   });
 
   it('reads a key the service leaves out as none, and trims and dedupes the values it sends', async () => {
@@ -70,10 +70,23 @@ describe('reading the saved filters', () => {
 
     const result = await createSavedFiltersClient(ORG).read();
 
-    expect(result.ok && result.value).toEqual({
+    expect(result.ok && result.value.record).toEqual({
       filters: { regions: [], kinds: ['runway'], stages: [], cities: [], sources: [] },
       updatedAtUtc: '',
     });
+  });
+
+  it('reads the revision beside the set, 0 with nothing stored', async () => {
+    answers = [
+      () => Response.json({ data: null, revision: 0 }),
+      () => Response.json({ data: { filters }, revision: 7 }),
+    ];
+    const client = createSavedFiltersClient(ORG);
+
+    const empty = await client.read();
+    const stored = await client.read();
+
+    expect([empty.ok && empty.value.revision, stored.ok && stored.value.revision]).toEqual([0, 7]);
   });
 
   it('encodes the organization in the route', async () => {
@@ -96,7 +109,17 @@ describe('writing the saved filters', () => {
     expect(sent[0]!.url.pathname).toBe(PATH);
     expect(sent[0]!.body).toEqual({ filters });
     expect(sent[0]!.headers.get('Content-Type')).toBe('application/json');
-    expect(result.ok && result.value.filters).toEqual(filters);
+    expect(result.ok && result.value.record?.filters).toEqual(filters);
+  });
+
+  it('sends the revision the set was chosen over, and none when there is none to name', async () => {
+    answers = [() => ok({ filters, updatedAtUtc: at })];
+    const client = createSavedFiltersClient(ORG);
+
+    await client.write(filters, { expectedRevision: 0 });
+    await client.write(filters, { expectedRevision: null });
+
+    expect(sent.map((call) => call.body)).toEqual([{ filters, expectedRevision: 0 }, { filters }]);
   });
 
   it('sends only the five keys, whatever else the caller hands it', async () => {

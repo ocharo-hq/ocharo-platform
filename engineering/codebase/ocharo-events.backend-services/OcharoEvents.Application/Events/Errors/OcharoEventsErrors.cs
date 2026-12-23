@@ -51,6 +51,21 @@ public static class OcharoEventsErrors
         return AppError.Of(AppErrorType.Forbidden, message, null, member, file, line);
     }
 
+    /// <summary>A write made over a record that has since changed.</summary>
+    /// <param name="message">The text the caller may read.</param>
+    /// <param name="member">The creating member.</param>
+    /// <param name="file">Its source file.</param>
+    /// <param name="line">Its source line.</param>
+    /// <returns>The error.</returns>
+    public static AppError Conflict(
+        string message,
+        [CallerMemberName] string member = "",
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
+    {
+        return AppError.Of(AppErrorType.Conflict, message, null, member, file, line);
+    }
+
     /// <summary>A request without a signed-in person.</summary>
     /// <param name="message">The text the caller may read.</param>
     /// <param name="member">The creating member.</param>

@@ -5,6 +5,7 @@ import type { EventsClient, EventsFailure } from '@wod-sdk-beta/fe-events/kit';
 import type { FeedReads } from '@/application/events/CreateFeedReads';
 import { OcharoEventsCatalog } from '@/domain/common/OcharoWorkflow';
 import { trackingSpecAt } from '@/domain/events/models/Events';
+import { holdTab } from '@/integration/common/IdentitySession';
 
 /** Defines one event to move to a stage, from the tracking the page last knew. */
 export interface StageChange {
@@ -42,7 +43,7 @@ export function useStageWrites(source: {
   /** Settles when the last run asked for has ended. */
   let last: Promise<unknown> = Promise.resolve();
 
-  async function run(changes: readonly StageChange[]): Promise<StageWrites> {
+  async function run(changes: readonly StageChange[], isOwnTab: () => boolean): Promise<StageWrites> {
     const saved = new Map<string, TrackingModel>();
     const failed = new Map<string, EventsFailure>();
     const unseen = new Set<string>();
@@ -50,6 +51,7 @@ export function useStageWrites(source: {
     const sent = await source.reads.writesOf(async () => listed.length && (await source.throughFeed(listed)));
     let outdated = false;
     for (const { eventId, stage, tracking } of changes) {
+      if (!isOwnTab()) break;
       const through = sent.get(eventId);
       const result =
         through ?? (await source.client.putTracking(OcharoEventsCatalog, eventId, trackingSpecAt(tracking, stage)));
@@ -59,6 +61,8 @@ export function useStageWrites(source: {
       if (!result.ok) unseen.add(eventId);
       outdated ||= result.ok || isOvertaken(result.failure);
     }
+    // What a run did for a person who has left the tab is reported to nobody.
+    if (!isOwnTab()) return { saved: new Map(), failed: new Map(), unseen: new Set() };
     if (outdated) source.outdated();
     return { saved, failed, unseen };
   }
@@ -67,8 +71,9 @@ export function useStageWrites(source: {
   function write(changes: readonly StageChange[]): Promise<StageWrites> {
     queued += 1;
     writing.value = true;
+    const isOwnTab = holdTab();
     const answer = last
-      .then(() => run(changes))
+      .then(() => run(changes, isOwnTab))
       .finally(() => {
         queued -= 1;
         writing.value = queued > 0;

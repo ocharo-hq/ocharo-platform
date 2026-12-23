@@ -10,4 +10,7 @@ public sealed record SavedEventsFiltersModel
 
     /// <summary>Gets the instant of the last save, in UTC, to the millisecond.</summary>
     public required DateTimeOffset UpdatedAtUtc { get; init; }
+
+    /// <summary>Gets how many times the row has been saved, this set's save included; 0 until it is stored.</summary>
+    public long Revision { get; init; }
 }

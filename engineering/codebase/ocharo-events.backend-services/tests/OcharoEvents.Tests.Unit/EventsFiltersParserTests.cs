@@ -1,5 +1,6 @@
 using System.Text;
 using OcharoEvents.Application.Preferences.Constants;
+using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Domain.Preferences.Models;
 using OcharoEvents.Infrastructure.Preferences.Parsers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -12,20 +13,20 @@ public sealed class EventsFiltersParserTests
 {
     private static readonly EventsFiltersParser Parser = new();
 
-    private static Result<EventsFilters> Parse(string body) => Parser.Parse(Encoding.UTF8.GetBytes(body));
+    private static Result<EventsFiltersSaveModel> Parse(string body) => Parser.Parse(Encoding.UTF8.GetBytes(body));
 
     private static EventsFilters Accepted(string body)
     {
         var result = Parse(body);
-        result.Should().BeOfType<Result<EventsFilters>.Success>(because: body);
-        return ((Result<EventsFilters>.Success)result).Value;
+        result.Should().BeOfType<Result<EventsFiltersSaveModel>.Success>(because: body);
+        return ((Result<EventsFiltersSaveModel>.Success)result).Value.Filters;
     }
 
     private static AppError Refused(string body)
     {
         var result = Parse(body);
-        result.Should().BeOfType<Result<EventsFilters>.Failure>(because: body.Length > 200 ? body[..200] : body);
-        var error = ((Result<EventsFilters>.Failure)result).Error;
+        result.Should().BeOfType<Result<EventsFiltersSaveModel>.Failure>(because: body.Length > 200 ? body[..200] : body);
+        var error = ((Result<EventsFiltersSaveModel>.Failure)result).Error;
         error.Type.Should().Be(AppErrorType.Validation);
         return error;
     }
@@ -236,6 +237,6 @@ public sealed class EventsFiltersParserTests
 
         var result = Parser.Parse(body);
 
-        (result is Result<EventsFilters>.Success { Value.Kinds: ["fair"] }).Should().BeTrue();
+        (result is Result<EventsFiltersSaveModel>.Success { Value.Filters.Kinds: ["fair"] }).Should().BeTrue();
     }
 }

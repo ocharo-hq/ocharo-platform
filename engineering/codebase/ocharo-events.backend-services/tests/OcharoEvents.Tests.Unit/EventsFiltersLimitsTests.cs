@@ -1,6 +1,6 @@
 using System.Text;
 using OcharoEvents.Application.Preferences.Constants;
-using OcharoEvents.Domain.Preferences.Models;
+using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Infrastructure.Preferences.Parsers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -23,9 +23,9 @@ public sealed class EventsFiltersLimitsTests
         var longest = prefix + new string('a', limit - prefix.Length);
 
         Parse($$"""{ "filters": { "{{list}}": ["{{longest}}"] } }""")
-            .Should().BeOfType<Result<EventsFilters>.Success>();
+            .Should().BeOfType<Result<EventsFiltersSaveModel>.Success>();
         Parse($$"""{ "filters": { "{{list}}": ["{{longest}}a"] } }""")
-            .Should().BeOfType<Result<EventsFilters>.Failure>()
+            .Should().BeOfType<Result<EventsFiltersSaveModel>.Failure>()
             .Which.Error.Message.Should().StartWith($"filters.{list}[0]").And.Contain($"{limit}");
     }
 
@@ -34,14 +34,14 @@ public sealed class EventsFiltersLimitsTests
     {
         var body = FullBody();
 
-        var filters = Parse(body).Should().BeOfType<Result<EventsFilters>.Success>().Which.Value;
+        var filters = Parse(body).Should().BeOfType<Result<EventsFiltersSaveModel>.Success>().Which.Value.Filters;
 
         Encoding.UTF8.GetByteCount(body).Should().BeLessThanOrEqualTo(EventsFiltersConstants.MaxBodyBytes);
         filters.Sources.Should().HaveCount(50).And.OnlyContain(source => source.Length == 211);
         filters.Cities.Should().HaveCount(50).And.OnlyContain(city => city.Length == 200);
     }
 
-    private static Result<EventsFilters> Parse(string body) => Parser.Parse(Encoding.UTF8.GetBytes(body));
+    private static Result<EventsFiltersSaveModel> Parse(string body) => Parser.Parse(Encoding.UTF8.GetBytes(body));
 
     private static string FullBody()
     {

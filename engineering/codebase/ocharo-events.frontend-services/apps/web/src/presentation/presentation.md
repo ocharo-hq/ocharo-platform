@@ -11,7 +11,7 @@ person who may read it, and answers anything else as not found (`common/pages/No
   Telegram delivery. As an icon rail the labels show as tooltips; the frame owns the collapse control.
 - `frame/PhoneNav`: the same places in the phone's bottom bar, none behind a menu.
 - `common/IdentityConnection`: the session banner; it offers sign-in in another tab, so edits here stay.
-- `common/FeedbackHost`: the toast host and the one confirmation dialog.
+- `common/FeedbackHost`: the toast host, built anew for another person, and the one confirmation dialog.
 
 ## Feed and event
 

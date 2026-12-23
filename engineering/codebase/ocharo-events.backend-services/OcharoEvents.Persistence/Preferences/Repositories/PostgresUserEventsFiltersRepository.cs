@@ -13,12 +13,15 @@ namespace OcharoEvents.Persistence.Preferences.Repositories;
 public sealed class PostgresUserEventsFiltersRepository(NpgsqlDataSource dataSource) : IUserEventsFiltersRepository
 {
     private const string Table = $"{EventsDatabaseConstants.Schema}.user_events_filters";
+    private const string Insert =
+        $"INSERT INTO {Table} AS stored (user_id, organization_id, filters, updated_at_utc) VALUES ($1, $2, $3, $4)";
+    private const string ByOwner = "ON CONFLICT (user_id, organization_id)";
 
     /// <inheritdoc />
     public async Task<SavedEventsFiltersModel?> GetAsync(string userId, Guid organizationId, CancellationToken token)
     {
         await using var command = dataSource.CreateCommand(
-            $"SELECT filters, updated_at_utc FROM {Table} WHERE user_id = $1 AND organization_id = $2");
+            $"SELECT filters, updated_at_utc, revision FROM {Table} WHERE user_id = $1 AND organization_id = $2");
         command.Parameters.AddWithValue(userId);
         command.Parameters.AddWithValue(organizationId);
         await using var reader = await command.ExecuteReaderAsync(token);
@@ -30,20 +33,35 @@ public sealed class PostgresUserEventsFiltersRepository(NpgsqlDataSource dataSou
         {
             Filters = filters,
             UpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(1),
+            Revision = reader.GetInt64(2),
         };
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(
-        string userId, Guid organizationId, SavedEventsFiltersModel saved, CancellationToken token)
+    public async Task<long?> SaveAsync(
+        string userId,
+        Guid organizationId,
+        SavedEventsFiltersModel saved,
+        long? expectedRevision,
+        CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        await using var command = dataSource.CreateCommand(
-            $"""
-            INSERT INTO {Table} (user_id, organization_id, filters, updated_at_utc) VALUES ($1, $2, $3, $4)
-            ON CONFLICT (user_id, organization_id) DO UPDATE SET filters = EXCLUDED.filters,
-                updated_at_utc = EXCLUDED.updated_at_utc
-            """);
+        // One statement each, so no save lands between the revision's check and the write.
+        await using var command = dataSource.CreateCommand(expectedRevision switch
+        {
+            null => $"""
+                {Insert}
+                {ByOwner} DO UPDATE SET filters = EXCLUDED.filters, updated_at_utc = EXCLUDED.updated_at_utc,
+                    revision = stored.revision + 1
+                RETURNING revision
+                """,
+            0 => $"{Insert} {ByOwner} DO NOTHING RETURNING revision",
+            _ => $"""
+                UPDATE {Table} SET filters = $3, updated_at_utc = $4, revision = revision + 1
+                WHERE user_id = $1 AND organization_id = $2 AND revision = $5
+                RETURNING revision
+                """,
+        });
         command.Parameters.AddWithValue(userId);
         command.Parameters.AddWithValue(organizationId);
         command.Parameters.Add(new NpgsqlParameter
@@ -52,7 +70,9 @@ public sealed class PostgresUserEventsFiltersRepository(NpgsqlDataSource dataSou
             Value = JsonSerializer.Serialize(saved.Filters, StoredJsonConstants.Default),
         });
         command.Parameters.AddWithValue(saved.UpdatedAtUtc);
-        await command.ExecuteNonQueryAsync(token);
+        if (expectedRevision is > 0)
+            command.Parameters.AddWithValue(expectedRevision.Value);
+        return await command.ExecuteScalarAsync(token) as long?;
     }
 
     /// <inheritdoc />

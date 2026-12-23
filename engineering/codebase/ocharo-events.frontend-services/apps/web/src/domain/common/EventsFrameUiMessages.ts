@@ -24,10 +24,6 @@ export const eventsFrameUiMessages: UiMessageTable = {
   'Ocharo apps': { uz: 'Ocharo ilovalari', ru: 'Приложения Ocharo' },
   '(opens in a new tab)': { uz: '(yangi oynada ochiladi)', ru: '(откроется в новой вкладке)' },
   'Ocharo apps — {app}': { uz: 'Ocharo ilovalari — {app}', ru: 'Приложения Ocharo — {app}' },
-  'Ocharo app links could not be loaded, so the app menu uses the built-in addresses.': {
-    uz: 'Ocharo ilovalari havolalarini yuklab bo‘lmadi, shuning uchun ilovalar menyusi o‘rnatilgan manzillardan foydalanadi.',
-    ru: 'Не удалось загрузить ссылки на приложения Ocharo, поэтому меню приложений использует встроенные адреса.',
-  },
   'Some Ocharo app links are misconfigured, so the app menu leaves them out.': {
     uz: 'Ba’zi Ocharo ilovalari havolalari noto‘g‘ri sozlangan, shuning uchun ilovalar menyusida ko‘rsatilmaydi.',
     ru: 'Некоторые ссылки на приложения Ocharo настроены неверно, поэтому меню приложений их не показывает.',

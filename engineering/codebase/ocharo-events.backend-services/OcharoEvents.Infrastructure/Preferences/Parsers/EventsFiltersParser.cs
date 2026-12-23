@@ -2,12 +2,13 @@ using System.Text;
 using System.Text.Json;
 using OcharoEvents.Application.Events.Errors;
 using OcharoEvents.Application.Preferences.Constants;
+using OcharoEvents.Application.Preferences.Models;
 using OcharoEvents.Domain.Preferences.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Preferences.Parsers;
 
-/// <summary>Parses a save request's strict JSON body into normalized Events filters.</summary>
+/// <summary>Parses a save request's strict JSON body into normalized Events filters and the named revision.</summary>
 /// <remarks>The accepted shape and limits are in <c>Preferences/Preferences.md</c> of the API project.</remarks>
 public sealed class EventsFiltersParser
 {
@@ -17,10 +18,10 @@ public sealed class EventsFiltersParser
     /// <summary>Holds how many characters of a refused key an error message repeats.</summary>
     private const int MaxEchoedKeyLength = 32;
 
-    /// <summary>Parses a save request's body into the filters it carries.</summary>
+    /// <summary>Parses a save request's body into what it asks to save.</summary>
     /// <param name="body">The request's UTF-8 body.</param>
-    /// <returns>The normalized filters, or the validation error naming the first field the body breaks.</returns>
-    public Result<EventsFilters> Parse(ReadOnlyMemory<byte> body)
+    /// <returns>The normalized save, or the validation error naming the first field the body breaks.</returns>
+    public Result<EventsFiltersSaveModel> Parse(ReadOnlyMemory<byte> body)
     {
         if (body.Length > EventsFiltersConstants.MaxBodyBytes)
             return Refused($"body: at most {EventsFiltersConstants.MaxBodyBytes} bytes.");
@@ -38,22 +39,41 @@ public sealed class EventsFiltersParser
         }
     }
 
-    private static Result<EventsFilters> ParseBody(JsonElement root)
+    private static Result<EventsFiltersSaveModel> ParseBody(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
             return Refused("body: expected a JSON object.");
         JsonElement? filters = null;
+        JsonElement? expected = null;
         foreach (var property in root.EnumerateObject())
         {
-            if (property.Name != EventsFiltersConstants.FiltersKey)
-                return Refused($"{Echo(property.Name)}: unknown key.");
-            if (filters is not null)
-                return Refused($"{EventsFiltersConstants.FiltersKey}: repeated key.");
-            filters = property.Value;
+            switch (property.Name)
+            {
+                case EventsFiltersConstants.FiltersKey when filters is null:
+                    filters = property.Value;
+                    break;
+                case EventsFiltersConstants.ExpectedRevisionKey when expected is null:
+                    expected = property.Value;
+                    break;
+                case EventsFiltersConstants.FiltersKey or EventsFiltersConstants.ExpectedRevisionKey:
+                    return Refused($"{property.Name}: repeated key.");
+                default:
+                    return Refused($"{Echo(property.Name)}: unknown key.");
+            }
         }
         if (filters is not { ValueKind: JsonValueKind.Object } found)
             return Refused($"{EventsFiltersConstants.FiltersKey}: an object is required.");
-        return ParseFilters(found);
+        long? revision = null;
+        if (expected is { } named)
+        {
+            if (named.ValueKind != JsonValueKind.Number || !named.TryGetInt64(out var number) || number < 0)
+                return Refused($"{EventsFiltersConstants.ExpectedRevisionKey}: a whole number of 0 or more is required.");
+            revision = number;
+        }
+
+        if (ParseFilters(found).IsFailure(out var error, out var parsed))
+            return Result<EventsFiltersSaveModel>.Fail(error);
+        return Result<EventsFiltersSaveModel>.Ok(new EventsFiltersSaveModel { Filters = parsed, ExpectedRevision = revision });
     }
 
     private static Result<EventsFilters> ParseFilters(JsonElement filters)
@@ -63,9 +83,9 @@ public sealed class EventsFiltersParser
         {
             if (property.Name is not (EventsFiltersConstants.RegionsKey or EventsFiltersConstants.KindsKey
                 or EventsFiltersConstants.StagesKey or EventsFiltersConstants.CitiesKey or EventsFiltersConstants.SourcesKey))
-                return Refused($"{EventsFiltersConstants.FiltersKey}.{Echo(property.Name)}: unknown key.");
+                return Refused<EventsFilters>($"{EventsFiltersConstants.FiltersKey}.{Echo(property.Name)}: unknown key.");
             if (lists.ContainsKey(property.Name))
-                return Refused($"{EventsFiltersConstants.FiltersKey}.{property.Name}: repeated key.");
+                return Refused<EventsFilters>($"{EventsFiltersConstants.FiltersKey}.{property.Name}: repeated key.");
             var list = ParseList(property.Name, property.Value);
             if (list.IsFailure(out var error, out var values))
                 return Result<EventsFilters>.Fail(error);
@@ -127,7 +147,7 @@ public sealed class EventsFiltersParser
     private static string Echo(string key) =>
         key.Length <= MaxEchoedKeyLength ? key : key[..MaxEchoedKeyLength] + "…";
 
-    private static Result<EventsFilters> Refused(string message) => Refused<EventsFilters>(message);
+    private static Result<EventsFiltersSaveModel> Refused(string message) => Refused<EventsFiltersSaveModel>(message);
 
     private static Result<T> Refused<T>(string message) where T : notnull => Result<T>.Fail(OcharoEventsErrors.Invalid(message));
 }

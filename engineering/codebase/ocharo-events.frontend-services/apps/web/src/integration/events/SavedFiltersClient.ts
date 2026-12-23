@@ -11,32 +11,52 @@ export interface SavedFiltersRecord {
   readonly updatedAtUtc: string;
 }
 
+/** What the route answers: the stored set, `null` for none, and the revision it stands at. */
+export interface StoredSavedFilters {
+  readonly record: SavedFiltersRecord | null;
+  /** 0 with nothing stored; `null` from a service that counts no revisions. */
+  readonly revision: number | null;
+}
+
 /** One call's answer: its value, or the failure the transport or the service gave. No call throws. */
 export type SavedFiltersResult<T> = Result<T, ApiFailure>;
 
+/** Defines what a save may carry besides the filters. */
+export interface SavedFiltersWriteOptions {
+  /** The revision the set was chosen over; `null` replaces whatever is stored. */
+  readonly expectedRevision?: number | null;
+  readonly signal?: AbortSignal;
+}
+
 /** Defines the calls on the person's saved events filters in an organization. */
 export interface SavedFiltersClient {
-  /** `GET`: the saved set, or `null` when nothing is saved. */
-  read(): Promise<SavedFiltersResult<SavedFiltersRecord | null>>;
-  /** `PUT`: replaces the saved set with `filters`, and answers what is now saved. */
-  write(filters: SavedFilters, signal?: AbortSignal): Promise<SavedFiltersResult<SavedFiltersRecord>>;
+  /** `GET`: the stored set and its revision. */
+  read(): Promise<SavedFiltersResult<StoredSavedFilters>>;
+  /** `PUT`: replaces the saved set with `filters`; 409 when `expectedRevision` is no longer the stored one. */
+  write(filters: SavedFilters, options?: SavedFiltersWriteOptions): Promise<SavedFiltersResult<StoredSavedFilters>>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const protocolFailure = <T>(): SavedFiltersResult<T> => ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+
 /** @internal Accepts a saved set as the service sends it; a key it leaves out reads as none. */
 function decodeRecord(value: unknown): SavedFiltersResult<SavedFiltersRecord> {
-  if (!isRecord(value) || !isRecord(value.filters)) return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+  if (!isRecord(value) || !isRecord(value.filters)) return protocolFailure();
   return ResultExtensions.ok({
     filters: savedFiltersOf(value.filters),
     updatedAtUtc: typeof value.updatedAtUtc === 'string' ? value.updatedAtUtc : '',
   });
 }
 
-/** @internal Accepts what `GET` answers: a saved set, or `null` for none. */
-function decodeMaybeRecord(value: unknown): SavedFiltersResult<SavedFiltersRecord | null> {
-  return value === null ? ResultExtensions.ok(null) : decodeRecord(value);
+/** @internal Accepts the whole answer: the set or `null` under `data`, and the revision beside it. */
+function decodeStored(value: unknown): SavedFiltersResult<StoredSavedFilters> {
+  if (!isRecord(value) || !('data' in value)) return protocolFailure();
+  const revision = typeof value.revision === 'number' ? value.revision : null;
+  if (value.data === null) return ResultExtensions.ok({ record: null, revision });
+  const record = decodeRecord(value.data);
+  return record.ok ? ResultExtensions.ok({ record: record.value, revision }) : record;
 }
 
 /** @internal Runs one call and turns anything it throws into a transport failure. */
@@ -57,10 +77,15 @@ export function createSavedFiltersClient(organizationId: string): SavedFiltersCl
     fetch: (input, init) => globalThis.fetch(input, { ...init, keepalive: init?.method === 'PUT' }),
   });
   return {
-    read: () => settled(() => api.get(path, { decode: decodeMaybeRecord })),
-    write: (filters, signal) =>
+    read: () => settled(() => api.get(path, { unwrap: false, decode: decodeStored })),
+    write: (filters, { expectedRevision = null, signal } = {}) =>
       settled(() =>
-        api.put(path, { body: { filters: savedFiltersOf(filters) }, decode: decodeRecord, signal: signal ?? null }),
+        api.put(path, {
+          body: { filters: savedFiltersOf(filters), ...(expectedRevision === null ? {} : { expectedRevision }) },
+          unwrap: false,
+          decode: decodeStored,
+          signal: signal ?? null,
+        }),
       ),
   };
 }

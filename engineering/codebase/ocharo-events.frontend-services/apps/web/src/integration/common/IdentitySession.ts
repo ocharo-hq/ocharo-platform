@@ -1,4 +1,5 @@
 import {
+  AuthStatus,
   BffSessionExtensions,
   createAuthBridge,
   createBffStrategy,
@@ -35,4 +36,41 @@ export const identityStrategy: BffStrategy = {
 /** Re-reads the session without leaving it, so the permissions follow a refusal; a no-op before the app mounts. */
 export async function revalidateSession(): Promise<void> {
   await sessionHost?.revalidate();
+}
+
+/** The user last signed in at this tab; a session ending in between leaves them standing. */
+let tabUser: BffUser | null = null;
+/** How many times another person or organization has taken the tab over. */
+let takeovers = 0;
+const takeoverListeners = new Set<() => void>();
+
+identityBridge.subscribeSession(({ status, user }) => {
+  if (status !== AuthStatus.Authenticated || !user) return;
+  const previous = tabOwner();
+  tabUser = user;
+  if (previous === null || previous === tabOwner()) return;
+  takeovers += 1;
+  for (const listener of [...takeoverListeners]) listener();
+});
+
+/** The user last signed in at this tab, an ended session's included; `null` before anyone has. */
+export function lastSignedInUser(): BffUser | null {
+  return tabUser;
+}
+
+/** The person and organization last signed in at this tab, as one key; `null` before anyone has. */
+export function tabOwner(): string | null {
+  return tabUser && BffSessionExtensions.identity(tabUser);
+}
+
+/** Runs `listener` when another person or organization signs in at this tab; returns what stops it. */
+export function onPersonChange(listener: () => void): () => void {
+  takeoverListeners.add(listener);
+  return () => void takeoverListeners.delete(listener);
+}
+
+/** Captures whose tab this is; the check answers false once another person or organization has signed in. */
+export function holdTab(): () => boolean {
+  const held = takeovers;
+  return () => takeovers === held;
 }

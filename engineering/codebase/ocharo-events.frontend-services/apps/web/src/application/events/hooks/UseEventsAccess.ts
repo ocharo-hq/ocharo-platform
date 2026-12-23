@@ -20,4 +20,6 @@ export interface EventsWorkspace {
   /** `events:read`: the session may use the saved filters. */
   readonly canRead: { readonly value: boolean };
   readonly canEdit: { readonly value: boolean };
+  /** Whether the session has ended under the page, which stays open for the person to sign in again. */
+  readonly isEnded?: { readonly value: boolean };
 }

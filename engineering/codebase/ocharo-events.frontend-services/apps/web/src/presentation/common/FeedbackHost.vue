@@ -5,7 +5,7 @@ import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
 import { AlertModal, AlertModalContent, ModalDescription, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
-import { confirmation, feedbackBus, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
+import { confirmation, feedbackBus, resolveConfirmation, toastScope } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
 /** Mounts the app's toast host and the one confirmation dialog `requestConfirmation` opens. */
@@ -15,7 +15,8 @@ onScopeDispose(() => resolveConfirmation(false));
 </script>
 
 <template>
-  <FeedbackToastHost :bus="feedbackBus" />
+  <!-- A reset alone leaves the last words in the host's screen-reader region. -->
+  <FeedbackToastHost :key="toastScope" :bus="feedbackBus" />
   <AlertModal
     :open="!!confirmation"
     @update:open="

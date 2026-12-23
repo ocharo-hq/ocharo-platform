@@ -5,11 +5,18 @@ import {
   type RouteGuard,
   type RouteHandle,
 } from '@wod-sdk-beta/fe/router';
+import type { Router } from 'vue-router';
 
+import { ownPath } from '../application/common/hooks/UseNextPerson';
 import { useUiLocale } from '../application/common/hooks/UseUiLocale';
 import { eventsPath } from '../domain/common/EventsAddresses';
 import type { EventsSection } from '../domain/common/EventsSections';
-import { identityBridge, identityStrategy, SignInErrorParameter } from '../integration/common/IdentitySession';
+import {
+  identityBridge,
+  identityStrategy,
+  SignInErrorParameter,
+  tabOwner,
+} from '../integration/common/IdentitySession';
 import AppLayout from './AppLayout.vue';
 
 /** The app name after each place's title in the document title. */
@@ -78,7 +85,34 @@ export const eventsRoutes: RouteConfig = [
   },
 ];
 
+/** The history state key naming the person and organization an entry was last open to. */
+const EntryOwnerKey = 'eventsOwner';
+
+/** Keeps an entry's query to its owner: anyone else going back to it gets the place without it. */
+function keepEntriesToTheirOwner(router: Router): void {
+  router.beforeResolve((to) => {
+    const entry = router.options.history.state;
+    // The state is the target's own only for an entry gone back or forward to, or loaded.
+    if (entry.current !== to.fullPath) return true;
+    const owner = entry[EntryOwnerKey];
+    if (owner === undefined || owner === tabOwner()) return true;
+    const path = ownPath(to);
+    return path === to.fullPath ? true : { path, replace: true };
+  });
+  router.afterEach((_to, _from, failure) => {
+    const owner = tabOwner();
+    if (failure || !owner || window.history.state?.[EntryOwnerKey] === owner) return;
+    window.history.replaceState({ ...window.history.state, [EntryOwnerKey]: owner }, '');
+  });
+}
+
 /** Creates the router over `eventsRoutes`; tests pass memory history. */
 export function createEventsRouter(options: Parameters<typeof createAppRouter>[1] = {}) {
-  return createAppRouter(eventsRoutes, { titleSuffix: DocumentTitleSuffix, routePersistence: false, ...options });
+  const router = createAppRouter(eventsRoutes, {
+    titleSuffix: DocumentTitleSuffix,
+    routePersistence: false,
+    ...options,
+  });
+  keepEntriesToTheirOwner(router);
+  return router;
 }

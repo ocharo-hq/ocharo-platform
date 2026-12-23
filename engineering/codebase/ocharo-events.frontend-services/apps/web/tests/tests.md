@@ -36,6 +36,8 @@ routes). The test names tell each case; this page says where a subject lives. Sc
 - `EventPillHints`, `EventPillIcons`, `EventPillOrder`: the pills' one-liners, icons and fixed order.
 - `SavedFilters`, `SavedFiltersClient`, `SavedFiltersStore`, `UseSavedFilters`: the saved set from its model and its
   calls, through the order of reads and writes, to what a page does with it.
+- `SavedFiltersRevision`: the revision a save names, a stale one read again and resent or yielded, a lost answer, a
+  service rolled back, the tab being left.
 
 ## Frame and the rest
 
@@ -43,6 +45,10 @@ routes). The test names tell each case; this page says where a subject lives. Sc
 - `EventsRouter`, `EventsModel`: the routes and their guards; the addresses, Ocharo's workflow and the kit's settings.
   The workflow spec must equal `deployment/events/ocharo-workflow.json`.
 - `EventImages`, `OcharoAppsConfig`, `RemindersPage`, `TelegramDelivery`: one subject each, as named.
+- `OcharoAppsProduction`: a production build links nothing to `localhost`, and lists only the apps given an address.
+- `EventsPersonChange`: another person at the tab, with or without an expiry between: nothing of the first one stays,
+  nothing of theirs is sent, their history entries lose filters and search, and another organization gets its own page.
+- `EventsSessionExpiry`: a session that ends keeps the open page, its typed digest, selection and undo bar.
 - `UiMessages`, `UseUiLocale`: the interface is English only (developer, 2026-11-20); a new string needs English alone.
 - `ReplayQuery`: the replay server's query engine (`dev/ReplayQuery.ts`).
 - [Helpers](helpers/helpers.md): the mounts and the stub servers.
