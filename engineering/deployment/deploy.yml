@@ -425,6 +425,8 @@ services:
         Identity:Server:Clients:4:ExchangeResources:0: { default: files }
         Identity:Server:Clients:4:Scopes:1: { default: files.read }
         Identity:Server:Clients:4:Scopes:2: { default: files.write }
+        Identity:Server:Clients:4:Resources:2: { default: marketing }
+        Identity:Server:Clients:4:Scopes:3: { default: marketing.inquiries.relay }
         Identity:Server:Clients:5:Grants:0: { default: authorization_code }
         Identity:Server:Clients:5:Grants:1: { default: token_exchange }
         Identity:Server:Clients:5:ExchangeResources:0: { default: files }
@@ -549,6 +551,11 @@ services:
         Identity:Server:Resources:5:Uri: { type: url, required: true }
         Identity:Server:Resources:5:Scopes:0: { default: identity.notices.send }
         Identity:Server:Resources:5:Scopes:1: { default: identity.members.read }
+        # Marketing's audience, typed per environment as its site URL with the slash: Editorial (client 4) relays the
+        # public sites' enquiries to it. Only service tokens reach it, so it has no permission namespace and no signal URL.
+        Identity:Server:Resources:6:Name: { default: marketing }
+        Identity:Server:Resources:6:Uri: { type: url, required: true }
+        Identity:Server:Resources:6:Scopes:0: { default: marketing.inquiries.relay }
     sites:
       identity: { paths: [/, /api] }
   brand:
