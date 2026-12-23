@@ -30,10 +30,10 @@ describe('catalogue rules', () => {
     expect(tierProblem([{ minimumQuantity: 0, maximumQuantity: null, unitPrice: 1 }])).toMatch(/at least 1/);
   });
 
-  it('requires an Uzbek name and an image before activation', () => {
+  it('requires a name and an image before activation', () => {
     const locales = { uz: emptyLocale(), ru: emptyLocale(), en: emptyLocale() };
-    expect(activationProblem({ locales, media: [] })).toMatch(/Uzbek name/);
-    locales.uz.name = 'Nimcha';
+    expect(activationProblem({ locales, media: [] })).toBe('An active product needs a name.');
+    locales.en.name = 'Waistcoat';
     expect(activationProblem({ locales, media: [] })).toMatch(/active image/);
   });
 

@@ -16,16 +16,21 @@ export function usePublishedCatalogue(api: PublishedCatalogueApi = publishedCata
   let identity = '';
   let request = 0,
     controller: AbortController | null = null;
-  async function load(slug: string, locale: string, release?: string) {
+  /** Loads an edition in `locale`, or in the catalogue's own language when it is omitted. */
+  async function load(slug: string, locale?: string, release?: string) {
     const ticket = ++request;
     controller?.abort();
     controller = new AbortController();
-    const nextIdentity = JSON.stringify([slug, locale, release ?? '']);
+    const nextIdentity = JSON.stringify([slug, locale ?? '', release ?? '']);
     if (identity !== nextIdentity) edition.value = null;
     identity = nextIdentity;
     error.value = null;
     notFound.value = false;
-    if (!validPublishedSlug(slug) || !catalogueLanguageSupported(locale) || (release && !validReleaseId(release))) {
+    if (
+      !validPublishedSlug(slug) ||
+      (locale !== undefined && !catalogueLanguageSupported(locale)) ||
+      (release && !validReleaseId(release))
+    ) {
       edition.value = null;
       loading.value = false;
       notFound.value = true;

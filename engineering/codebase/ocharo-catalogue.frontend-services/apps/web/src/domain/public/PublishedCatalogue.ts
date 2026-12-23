@@ -1,19 +1,25 @@
 import { catalogueLanguages } from '../catalogue/CatalogueLanguages';
-import type { PriceTier, PublicProduct, PublicImage } from '../catalogue/CatalogueModels';
+import { CatalogueLimits } from '../catalogue/CatalogueLimits';
+import type { PublicProduct, PublicImage } from '../catalogue/CatalogueModels';
+import { WebLayoutImageLimits, type WebLayout } from '../shared/WebLayouts';
 
+/** Represents a product image pinned to its release. */
 export interface PublishedImage extends PublicImage {
   group?: string | null;
   isActive?: boolean;
 }
+/** Represents a product as it was when its release was prepared. */
 export interface PublishedProduct extends Omit<PublicProduct, 'images'> {
   images: PublishedImage[];
 }
+/** Represents one page of a published web edition. */
 export interface PublishedWebPage {
   id: string;
   title: string;
-  layout: 'spread' | 'grid' | 'collage';
+  layout: WebLayout;
   productIds: string[];
 }
+/** Represents a published web edition. */
 export interface PublishedWeb {
   theme: 'editorial' | 'grid';
   pages: PublishedWebPage[];
@@ -28,6 +34,7 @@ export interface PublishedWeb {
   copy: Record<string, string>;
   productMedia: Record<string, string[]>;
 }
+/** Represents one page of a published PDF. */
 export interface PublishedPdfPage {
   id: string;
   number: number;
@@ -35,9 +42,13 @@ export interface PublishedPdfPage {
   widthMm: number;
   heightMm: number;
   productIds: string[];
+  /** The page's original image, which print uses. */
   imageUrl: string;
+  /** The page's smaller image for the screen, or `null` when the edition offers none of its own. */
+  previewUrl: string | null;
   pdfUrl: string;
 }
+/** Represents a published release as its readers get it. */
 export interface PublishedCatalogue {
   id: string;
   slug: string;
@@ -50,6 +61,7 @@ export interface PublishedCatalogue {
   web: PublishedWeb | null;
   pdf: { pdfUrl: string; pages: PublishedPdfPage[] } | null;
 }
+const MaximumSlugLength = 100;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const token = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 const hash = /^[a-f0-9]{64}$/;
@@ -61,14 +73,24 @@ const strings = (value: unknown): string[] =>
 const orNull = (value: unknown): unknown => (value === undefined ? null : value);
 const withNulls = (value: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> =>
   Object.fromEntries([...Object.entries(value), ...keys.map((key) => [key, orNull(value[key])])]);
+/** Whether a value names a content language. */
 export const catalogueLanguageSupported = (value: string): boolean =>
   catalogueLanguages.some((language) => language.code === value);
+/** Whether a value can be a published catalogue's address. */
 export const validPublishedSlug = (value: string): boolean =>
-  /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 100;
+  /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= MaximumSlugLength;
+/** Whether a value can be a release's id. */
 export const validReleaseId = (value: string): boolean => uuid.test(value);
 
 /** A release may link only its own same-origin, pinned PDF assets. */
-function asset(value: unknown, slug: string, locale: string, release: string, file: string): value is string {
+function asset(
+  value: unknown,
+  slug: string,
+  locale: string,
+  release: string,
+  file: string,
+  variant: '' | '/preview' = '',
+): value is string {
   if (typeof value !== 'string' || !value.startsWith('/api/public/catalogue/editions/')) return false;
   try {
     const url = new URL(value, 'https://catalogue.invalid');
@@ -76,7 +98,7 @@ function asset(value: unknown, slug: string, locale: string, release: string, fi
       url.origin === 'https://catalogue.invalid' &&
       !url.hash &&
       url.pathname ===
-        `/api/public/catalogue/editions/${encodeURIComponent(slug)}/assets/${encodeURIComponent(file)}` &&
+        `/api/public/catalogue/editions/${encodeURIComponent(slug)}/assets/${encodeURIComponent(file)}${variant}` &&
       url.searchParams.get('locale') === locale &&
       url.searchParams.get('release') === release &&
       [...url.searchParams.keys()].length === 2
@@ -100,7 +122,7 @@ function validPricing(value: unknown): value is NonNullable<PublishedProduct['pr
     value.currency !== 'UZS' ||
     !Array.isArray(value.tiers) ||
     !value.tiers.length ||
-    value.tiers.length > 100
+    value.tiers.length > CatalogueLimits.PriceTiers
   )
     return false;
   let prior: number | null = 0;
@@ -113,7 +135,7 @@ function validPricing(value: unknown): value is NonNullable<PublishedProduct['pr
       (tier.minimumQuantity as number) <= prior ||
       !Number.isSafeInteger(tier.unitPrice) ||
       (tier.unitPrice as number) < 0 ||
-      (tier.unitPrice as number) > 1_000_000_000 ||
+      (tier.unitPrice as number) > CatalogueLimits.UnitPrice ||
       (orNull(tier.maximumQuantity) !== null &&
         (!Number.isSafeInteger(tier.maximumQuantity) ||
           (tier.maximumQuantity as number) < (tier.minimumQuantity as number)))
@@ -127,7 +149,7 @@ function validPricing(value: unknown): value is NonNullable<PublishedProduct['pr
 export function decodePublishedCatalogue(
   value: unknown,
   slug: string,
-  locale: string,
+  requestedLocale?: string,
   release?: string,
 ): PublishedCatalogue | null {
   if (
@@ -136,8 +158,9 @@ export function decodePublishedCatalogue(
     !uuid.test(value.id) ||
     (release && release !== value.id) ||
     value.slug !== slug ||
-    value.locale !== locale ||
-    !catalogueLanguageSupported(locale) ||
+    typeof value.locale !== 'string' ||
+    (requestedLocale !== undefined && value.locale !== requestedLocale) ||
+    !catalogueLanguageSupported(value.locale) ||
     typeof value.title !== 'string' ||
     !value.title.trim() ||
     typeof value.description !== 'string' ||
@@ -145,6 +168,7 @@ export function decodePublishedCatalogue(
     !Array.isArray(value.products)
   )
     return null;
+  const locale = value.locale;
   const products: PublishedProduct[] = value.products
     .filter(record)
     .filter(
@@ -172,7 +196,11 @@ export function decodePublishedCatalogue(
                 hash.test(image.sha256) &&
                 image.url === `/api/catalogue/media/${image.sha256}`,
             )
-            .map((image) => ({ ...withNulls(image, ['width', 'height', 'alt', 'group']), previewUrl: null })),
+            .map((image) => ({
+              ...withNulls(image, ['width', 'height', 'alt', 'group']),
+              // Only the pinned image's own preview: the same address and hash, never another file.
+              previewUrl: image.previewUrl === `${image.url as string}/preview` ? image.previewUrl : null,
+            })),
         }) as unknown as PublishedProduct,
     )
     .filter((product) => product.images.length > 0);
@@ -205,7 +233,7 @@ export function decodePublishedCatalogue(
       .map((page) => ({
         id: page.id as string,
         title: page.title as string,
-        layout: page.layout as PublishedWebPage['layout'],
+        layout: page.layout as WebLayout,
         productIds: [...new Set(strings(page.productIds).filter((id) => ids.has(id)))],
       }))
       .filter((page) => page.productIds.length > 0);
@@ -254,7 +282,13 @@ export function decodePublishedCatalogue(
         !asset(page.pdfUrl, slug, locale, value.id, `page-${page.id}.pdf`)
       )
         return null;
-      pages.push(page as unknown as PublishedPdfPage);
+      pages.push({
+        ...(page as unknown as PublishedPdfPage),
+        // Only this page's own preview, pinned to this release; any other address falls back to the original.
+        previewUrl: asset(page.previewUrl, slug, locale, value.id, `page-${page.id}.png`, '/preview')
+          ? page.previewUrl
+          : null,
+      });
     }
     pdf = { pdfUrl: source.pdfUrl, pages };
   }
@@ -272,24 +306,16 @@ export function decodePublishedCatalogue(
     pdf,
   };
 }
+/** Lists a web page's products in the page's order. */
 export function pageProducts(edition: PublishedCatalogue, page: PublishedWebPage): PublishedProduct[] {
   return page.productIds
     .map((id) => edition.products.find((product) => product.id === id))
     .filter((product): product is PublishedProduct => !!product);
 }
-export function chosenImages(
-  product: PublishedProduct,
-  web: PublishedWeb,
-  layout: PublishedWebPage['layout'],
-): PublishedImage[] {
+/** Lists the images a layout shows of a product: the edition's image group, up to the layout's limit. */
+export function chosenImages(product: PublishedProduct, web: PublishedWeb, layout: WebLayout): PublishedImage[] {
   return (web.productMedia[product.id] ?? [])
     .map((sha) => product.images.find((image) => image.sha256 === sha))
     .filter((image): image is PublishedImage => !!image)
-    .slice(0, layout === 'grid' ? 1 : layout === 'collage' ? 6 : 3);
-}
-export function visiblePrices(product: PublishedProduct, web: PublishedWeb): PriceTier[] {
-  if (!web.priceDisplay.show || !validPricing(product.pricing)) return [];
-  return product.pricing.tiers.filter((tier) =>
-    tier.minimumQuantity === 1 ? web.priceDisplay.showRetail : web.priceDisplay.showWholesale,
-  );
+    .slice(0, WebLayoutImageLimits[layout]);
 }

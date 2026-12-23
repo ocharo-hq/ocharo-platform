@@ -22,10 +22,6 @@ export const catalogueLegacyUiMessages: UiMessageTable = {
     uz: 'O‘zgarish izohi',
     ru: 'Примечание об изменении',
   },
-  'An active product needs an Uzbek name.': {
-    uz: 'Faol mahsulotga o‘zbekcha nom kerak.',
-    ru: 'Для активного товара нужно название на узбекском.',
-  },
   'An active product needs at least one active image.': {
     uz: 'Faol mahsulotga kamida bitta faol rasm kerak.',
     ru: 'Для активного товара нужно хотя бы одно активное изображение.',
@@ -37,10 +33,6 @@ export const catalogueLegacyUiMessages: UiMessageTable = {
   'Maximum quantity cannot be less than minimum quantity.': {
     uz: 'Maksimal miqdor minimal miqdordan kichik bo‘lishi mumkin emas.',
     ru: 'Максимальное количество не может быть меньше минимального.',
-  },
-  'Enter a valid price.': {
-    uz: 'To‘g‘ri narx kiriting.',
-    ru: 'Введите корректную цену.',
   },
   'Price ranges overlap; only the last range can be open-ended.': {
     uz: 'Narx oraliqlari kesishmoqda; faqat oxirgi oraliqning yuqori chegarasi bo‘lmasligi mumkin.',

@@ -1,6 +1,7 @@
-import { ApiFailureFactory, type ApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import type { ApiClient, ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueSettings, productDetail } from '../catalogue/CatalogueWire';
+import { isRecord, shape } from '../common/EnvelopeDecoder';
 import { catalogueHttp } from '../common/IdentitySession';
 import type { DesignSource } from '../../domain/design/CatalogueDesign';
 import {
@@ -10,11 +11,22 @@ import {
   type DesignSummary,
 } from '../../domain/design/EditorModels';
 import type { CatalogueRenderBundle } from './DesignExport';
+import { withDeadline } from './RequestDeadline';
+
+/** How long one design request may run before the designer stops waiting for it (ms). */
+export const DesignRequestTimeoutMs = 60_000;
+/** How long a prepared release's upload may run (ms). */
+export const ReleaseUploadTimeoutMs = 600_000;
+
+/** Represents what a release must be rendered from: the saved revision, its fingerprint and its PDF pages. */
 export interface Preparation {
   designRevision: number;
   fingerprint: string;
   pdfPageIds: string[];
+  /** The catalogue's products the release leaves out, because they are not confirmed for its language. */
+  excludedProductIds: string[];
 }
+/** Represents a release waiting to be published. */
 export interface PreparedRelease {
   id: string;
   designId: string;
@@ -27,6 +39,7 @@ export interface PreparedRelease {
   pdfUrl?: string | null;
   pages: unknown[];
 }
+/** Represents one edition in a catalogue's history: prepared, published or withdrawn. */
 export interface ReleaseSummary {
   id: string;
   designRevision: number;
@@ -36,18 +49,11 @@ export interface ReleaseSummary {
   publishedAtUtc: string | null;
   withdrawnAtUtc?: string | null;
 }
+/** Represents one saved revision in a catalogue's history. */
 export interface DesignRevision {
   revision: number;
   title: string;
-  createdAtUtc?: string;
-  updatedAtUtc?: string;
-}
-const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-/** Checks the `data` of the API's success envelope and maps it to the app's model; anything else is a protocol failure. */
-function decode<T>(value: unknown, check: (v: unknown) => boolean, map: (v: never) => T = (v) => v as T) {
-  return check(value)
-    ? ResultExtensions.ok(map(value as never))
-    : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+  savedAtUtc: string;
 }
 /** The API's JSON leaves a null field out; a release keeps reading `null` for a time it never reached. */
 function releaseSummary(raw: Record<string, unknown>): ReleaseSummary {
@@ -65,7 +71,7 @@ function designSource(raw: Record<string, unknown>): DesignSource {
   };
 }
 function validDocument(v: unknown) {
-  if (!object(v) || typeof v.id !== 'string' || typeof v.title !== 'string' || !Number.isSafeInteger(v.revision))
+  if (!isRecord(v) || typeof v.id !== 'string' || typeof v.title !== 'string' || !Number.isSafeInteger(v.revision))
     return false;
   try {
     validateSnapshot(v.snapshot);
@@ -74,27 +80,28 @@ function validDocument(v: unknown) {
     return false;
   }
 }
-/**
- * The retained Catalogue API is the sole writer; all requests remain same-origin and local, over `client`, by default the
- * session's {@link catalogueHttp}. Payloads arrive in the API's `{ data }` envelope and failures as ProblemDetails; every
- * endpoint returns a `Result`, so an expected failure never throws.
- */
+/** Creates the client of the saved catalogues, their revisions and their releases; no call throws. */
 export function createDesignApi(client: ApiClient = catalogueHttp) {
   const root = '/api/catalogue/designs',
-    path = (id: string) => `${root}/${encodeURIComponent(id)}`;
-  const isRelease = (v: unknown) => object(v) && typeof v.id === 'string';
+    path = (id: string) => `${root}/${encodeURIComponent(id)}`,
+    bounded = (signal?: AbortSignal) => withDeadline(DesignRequestTimeoutMs, signal);
+  const isRelease = (v: unknown) => isRecord(v) && typeof v.id === 'string';
   return {
-    /** `GET /api/catalogue/designs`: every saved catalogue, newest first. */
-    list: (signal?: AbortSignal): Promise<Result<DesignSummary[], ApiFailure>> =>
-      client.get<DesignSummary[]>(root, { signal, decode: (v) => decode(v, Array.isArray) }),
+    /** `GET /api/catalogue/designs`: the saved catalogues, newest first; `archived` adds the archived ones. */
+    list: (signal?: AbortSignal, archived = false): Promise<Result<DesignSummary[], ApiFailure>> =>
+      client.get<DesignSummary[]>(root, {
+        query: archived ? { archived } : undefined,
+        signal: bounded(signal),
+        decode: shape(Array.isArray),
+      }),
     /** `GET /api/catalogue/designs/{id}`: one catalogue with its validated snapshot. */
     get: (id: string, signal?: AbortSignal): Promise<Result<DesignDocument, ApiFailure>> =>
-      client.get<DesignDocument>(path(id), { signal, decode: (v) => decode(v, validDocument) }),
+      client.get<DesignDocument>(path(id), { signal: bounded(signal), decode: shape(validDocument) }),
     /** `GET /api/catalogue/design-source`: every product and the settings the designers place. */
     source: (signal?: AbortSignal): Promise<Result<DesignSource, ApiFailure>> =>
       client.get<DesignSource>('/api/catalogue/design-source', {
-        signal,
-        decode: (v) => decode(v, (v) => object(v) && Array.isArray(v.products) && object(v.settings), designSource),
+        signal: bounded(signal),
+        decode: shape((v) => isRecord(v) && Array.isArray(v.products) && isRecord(v.settings), designSource),
       }),
     /** `POST /api/catalogue/designs` creates a catalogue; `PUT /api/catalogue/designs/{id}` saves one at a revision. */
     save: (
@@ -108,56 +115,76 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
         snapshot: validateSnapshot(snapshot),
         ...(expectedRevision !== undefined ? { expectedRevision } : {}),
       };
-      return id
-        ? client.put<DesignDocument>(path(id), { body, decode: (v) => decode(v, validDocument) })
-        : client.post<DesignDocument>(root, { body, decode: (v) => decode(v, validDocument) });
+      const request = { body, signal: bounded(), decode: shape<DesignDocument>(validDocument) };
+      return id ? client.put<DesignDocument>(path(id), request) : client.post<DesignDocument>(root, request);
     },
     /** `POST /api/catalogue/designs/{id}/duplicate`: copies a catalogue. */
     duplicate: (id: string): Promise<Result<DesignDocument, ApiFailure>> =>
-      client.post<DesignDocument>(`${path(id)}/duplicate`, { body: {}, decode: (v) => decode(v, validDocument) }),
+      client.post<DesignDocument>(`${path(id)}/duplicate`, {
+        body: {},
+        signal: bounded(),
+        decode: shape(validDocument),
+      }),
     /** `DELETE /api/catalogue/designs/{id}?expectedRevision=`: archives a catalogue at its revision. */
     archive: (id: string, revision: number): Promise<Result<void, ApiFailure>> =>
-      client.delete(`${path(id)}?expectedRevision=${revision}`, { response: 'empty' }),
-    /** `GET /api/catalogue/designs/{id}/releases`: the catalogue's prepared and published editions. */
-    releases: (id: string): Promise<Result<ReleaseSummary[], ApiFailure>> =>
-      client.get<ReleaseSummary[]>(`${path(id)}/releases`, {
-        decode: (v) => decode(v, Array.isArray, (list: Record<string, unknown>[]) => list.map(releaseSummary)),
+      client.delete(`${path(id)}?expectedRevision=${revision}`, { signal: bounded(), response: 'empty' }),
+    /** `POST /api/catalogue/designs/{id}/restore`: brings an archived catalogue back; its releases stay withdrawn. */
+    restore: (id: string, revision: number): Promise<Result<DesignDocument, ApiFailure>> =>
+      client.post<DesignDocument>(`${path(id)}/restore`, {
+        body: { expectedRevision: revision },
+        signal: bounded(),
+        decode: shape(validDocument),
       }),
-    /** `POST /api/catalogue/designs/{id}/withdraw`: withdraws every published edition. */
+    /** `GET /api/catalogue/designs/{id}/releases`: the catalogue's prepared and published editions. */
+    releases: (id: string, signal?: AbortSignal): Promise<Result<ReleaseSummary[], ApiFailure>> =>
+      client.get<ReleaseSummary[]>(`${path(id)}/releases`, {
+        signal: bounded(signal),
+        decode: shape(Array.isArray, (list: Record<string, unknown>[]) => list.map(releaseSummary)),
+      }),
+    /** `POST /api/catalogue/designs/{id}/withdraw`: withdraws every published edition, in every language. */
     withdraw: (id: string, revision: number): Promise<Result<void, ApiFailure>> =>
-      client.post(`${path(id)}/withdraw`, { body: { expectedRevision: revision }, response: 'empty' }),
+      client.post(`${path(id)}/withdraw`, {
+        body: { expectedRevision: revision },
+        signal: bounded(),
+        response: 'empty',
+      }),
     /** `GET /api/catalogue/designs/{id}/revisions`: the catalogue's saved revisions. */
     revisions: (id: string): Promise<Result<DesignRevision[], ApiFailure>> =>
-      client.get<DesignRevision[]>(`${path(id)}/revisions`, { decode: (v) => decode(v, Array.isArray) }),
+      client.get<DesignRevision[]>(`${path(id)}/revisions`, {
+        signal: bounded(),
+        decode: shape(Array.isArray),
+      }),
     /** `GET /api/catalogue/designs/{id}/revisions/{revision}`: one saved revision's document. */
     revision: (id: string, revision: number): Promise<Result<DesignDocument, ApiFailure>> =>
-      client.get<DesignDocument>(`${path(id)}/revisions/${revision}`, { decode: (v) => decode(v, validDocument) }),
-    /** `GET /api/catalogue/designs/{id}/preparation`: the revision, fingerprint and PDF pages a release must carry. */
-    preparation: (id: string): Promise<Result<Preparation, ApiFailure>> =>
-      client.get<Preparation>(`${path(id)}/preparation`, {
-        decode: (v) =>
-          decode(
-            v,
-            (v) =>
-              object(v) &&
-              typeof v.fingerprint === 'string' &&
-              Number.isSafeInteger(v.designRevision) &&
-              Array.isArray(v.pdfPageIds),
-          ),
+      client.get<DesignDocument>(`${path(id)}/revisions/${revision}`, {
+        signal: bounded(),
+        decode: shape(validDocument),
       }),
-    /**
-     * `POST /api/catalogue/designs/{id}/prepare`: prepares a release. A web-only edition sends the metadata as JSON; one
-     * with a PDF sends it as multipart, with the whole PDF and each page's PDF and PNG, the browser setting the boundary.
-     */
+    /** `GET /api/catalogue/designs/{id}/preparation`: what a release must carry, and the products it leaves out. */
+    preparation: (id: string, signal?: AbortSignal): Promise<Result<Preparation, ApiFailure>> =>
+      client.get<Preparation>(`${path(id)}/preparation`, {
+        signal: bounded(signal),
+        decode: shape(
+          (v) =>
+            isRecord(v) &&
+            typeof v.fingerprint === 'string' &&
+            Number.isSafeInteger(v.designRevision) &&
+            Array.isArray(v.pdfPageIds) &&
+            Array.isArray(v.excludedProductIds),
+        ),
+      }),
+    /** `POST /api/catalogue/designs/{id}/prepare`: prepares a release, with its rendered files when it has a PDF. */
     prepare(
       id: string,
       metadata: { expectedRevision: number; fingerprint: string },
       bundle?: CatalogueRenderBundle,
+      signal?: AbortSignal,
     ): Promise<Result<PreparedRelease, ApiFailure>> {
       if (!bundle)
         return client.post<PreparedRelease>(`${path(id)}/prepare`, {
           body: metadata,
-          decode: (v) => decode(v, isRelease),
+          signal: bounded(signal),
+          decode: shape(isRelease),
         });
       const form = new FormData();
       form.append('metadata', JSON.stringify(metadata));
@@ -166,15 +193,21 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
         form.append('files', new File([page.pdf], `page-${page.id}.pdf`, { type: 'application/pdf' }));
         form.append('files', new File([page.png], `page-${page.id}.png`, { type: 'image/png' }));
       }
-      return client.post<PreparedRelease>(`${path(id)}/prepare`, { body: form, decode: (v) => decode(v, isRelease) });
+      return client.post<PreparedRelease>(`${path(id)}/prepare`, {
+        body: form,
+        signal: withDeadline(ReleaseUploadTimeoutMs, signal),
+        decode: shape(isRelease),
+      });
     },
-    /** `POST /api/catalogue/designs/{id}/releases/{release}/publish`: publishes a prepared release. */
-    publish: (id: string, release: string, revision: number): Promise<Result<PreparedRelease, ApiFailure>> =>
-      client.post<PreparedRelease>(`${path(id)}/releases/${encodeURIComponent(release)}/publish`, {
+    /** `POST /api/catalogue/designs/{id}/releases/{release}/publish`: publishes a release in its own language. */
+    publish: (id: string, release: string, revision: number): Promise<Result<ReleaseSummary, ApiFailure>> =>
+      client.post<ReleaseSummary>(`${path(id)}/releases/${encodeURIComponent(release)}/publish`, {
         body: { expectedRevision: revision },
-        decode: (v) => decode(v, object),
+        signal: bounded(),
+        decode: shape(isRelease, releaseSummary),
       }),
   };
 }
 export type DesignApi = ReturnType<typeof createDesignApi>;
+/** The saved catalogues over the session's transport. */
 export const designApi = createDesignApi();

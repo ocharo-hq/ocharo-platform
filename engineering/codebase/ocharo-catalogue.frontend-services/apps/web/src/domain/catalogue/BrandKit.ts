@@ -7,10 +7,7 @@ export interface BrandKit {
   logos: Record<string, { url: string; fileUrl: string; width: number | null; height: number | null }>;
 }
 
-/**
- * Brand links first (`Instagram: ocharostile`), then catalogue contact lines that do not repeat
- * a brand handle or URL — a phone line added for print survives, a stale handle copy does not.
- */
+/** Lists the brand's links, then the catalogue's contact lines that repeat none of them. */
 export function brandContactLines(kit: BrandKit | null, extraLines: readonly string[]): string[] {
   if (!kit) return [...extraLines];
   const brandLines = kit.links.map((link) => `${link.label}: ${link.handle ?? link.url}`);

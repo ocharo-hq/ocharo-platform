@@ -63,6 +63,17 @@
     overflow: visible !important;
     background: white !important;
   }
+  /* Paper stays light whatever the screen shows: the theme's light ink and lines on white, over its dark tokens. */
+  .dark.theme-ocharo {
+    color-scheme: light !important;
+    --color-background: white;
+    --color-card: white;
+    --color-foreground: #13262d;
+    --color-card-foreground: #13262d;
+    --color-muted: #ece4d6;
+    --color-muted-foreground: #55666c;
+    --color-border: #e0d8cb;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,

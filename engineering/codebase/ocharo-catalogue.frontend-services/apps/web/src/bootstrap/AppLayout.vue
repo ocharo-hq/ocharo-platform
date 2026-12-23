@@ -12,6 +12,7 @@ import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
 import { useCatalogueSettings, useCatalogueStore } from '../application/catalogue';
 import { useBuildIdentity } from '../application/common/UseBuildIdentity';
+import { resolveConfirmation } from '../application/common/UseFeedback';
 import { useIdentitySession, useSessionActions } from '../application/common/UseIdentitySession';
 import { useOcharoApps } from '../application/shared/UseOcharoApps';
 import { useUiLocale } from '../application/shared/UseUiLocale';
@@ -26,18 +27,14 @@ import { AppIcons } from '../presentation/frame/ShellIcons';
 /** Where this browser remembers the desktop sidebar's rail choice; the key predates the shared frame. @internal */
 const SidebarCollapsedKey = 'ocharo.catalogue.sidebar-collapsed';
 
-/**
- * Catalogue inside the frame every Ocharo app shares (the fe sdk's `AppFrame`): the bar, the sidebar and the page column
- * are the suite's, at one size in every app. Catalogue passes what is its own: the app list, its sections, where you
- * are, notifications, the account (no language choice: the interface is English only), and its notices above the page.
- */
+/** Renders Catalogue inside the frame every Ocharo app shares: its app list, sections, notices and account. */
 defineOptions({ name: 'AppLayout' });
 const { t, uiLocale } = useUiLocale();
 const route = useRoute();
 const store = useCatalogueStore();
 // The frame reads the catalogue settings once for every place, from the session-bound query cache.
 useCatalogueSettings();
-const { isAuthenticated, person } = useIdentitySession();
+const { isAuthenticated, identity, person } = useIdentitySession();
 const { signingOut, signOut } = useSessionActions();
 const { backendVersion, refresh: refreshBackendVersion, readRunningVersion } = useBuildIdentity();
 const apps = useOcharoApps();
@@ -71,6 +68,14 @@ const crumbs = computed(() => {
   const place = typeof route.meta.label === 'string' ? route.meta.label : null;
   const labels = [group, entry?.label ?? null, place].filter((label): label is string => Boolean(label));
   return labels.filter((label, index) => labels.indexOf(label) === index).map((label) => t(label));
+});
+
+/** A new page per person and path, so nothing typed outlives the person who typed it; a hash or a query keeps it. */
+const placeKey = computed(() => `${identity.value ?? ''}\n${route.path}`);
+// A question waiting for the last person, and what they were told, are not the next one's.
+watch(identity, () => {
+  resolveConfirmation(false);
+  store.notice.value = null;
 });
 
 /** Who is signed in, and sign-out, exist only with an Ocharo session. */
@@ -150,10 +155,10 @@ watch(accountOpen, (open) => {
           <Icon :icon="X" :size="16" />
         </Button>
       </div>
-      <SessionConnection />
+      <SessionConnection class="mb-4" />
     </template>
     <AppErrorBoundary>
-      <RouterView v-slot="{ Component }"><component :is="Component" :key="route.fullPath" /></RouterView>
+      <RouterView v-slot="{ Component }"><component :is="Component" :key="placeKey" /></RouterView>
       <template #fallback="{ reset }">
         <Card
           v-bind="{ role: 'region', 'aria-labelledby': 'page-error-heading' }"

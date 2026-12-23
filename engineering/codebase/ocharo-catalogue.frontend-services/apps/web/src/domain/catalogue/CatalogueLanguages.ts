@@ -29,6 +29,7 @@ export const catalogueLanguages = [
   { code: 'ms', label: 'Bahasa Melayu', dir: 'ltr' },
   { code: 'hi', label: 'हिन्दी', dir: 'ltr' },
 ] as const;
+/** Defines the languages a catalogue can be authored in. */
 export type CatalogueLanguage = (typeof catalogueLanguages)[number]['code'];
 
 /** Returns exact-language copy without silently substituting a different language. */

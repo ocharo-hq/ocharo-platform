@@ -1,48 +1,30 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { ProductPricing } from '../../../domain/catalogue/CatalogueModels';
-import { formatUzs } from '../../../domain/catalogue/CatalogueRules';
-import { useUiLocale } from '../../../application/shared/UseUiLocale';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { CheckboxField, Field, NumberInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { CatalogueLimits } from '../../../domain/catalogue/CatalogueLimits';
+import type { ProductPricing } from '../../../domain/catalogue/CatalogueModels';
+import { formatUzs } from '../../../domain/catalogue/CatalogueRules';
+import { PricingExtensions, QuantityBand } from '../../../domain/catalogue/PricingExtensions';
+import { useUiLocale } from '../../../application/shared/UseUiLocale';
 defineOptions({ name: 'PriceTiersEditor' });
 const pricing = defineModel<ProductPricing | null>({ required: true });
 const { t } = useUiLocale();
-const retail = computed(() => pricing.value?.tiers.find((tier) => tier.minimumQuantity === 1)?.unitPrice ?? 0);
-const wholesale = computed(() => pricing.value?.tiers.find((tier) => tier.minimumQuantity === 10)?.unitPrice ?? 0);
-const legacy = computed(
-  () =>
-    pricing.value &&
-    (pricing.value.tiers.length !== 2 ||
-      pricing.value.tiers[0]?.maximumQuantity !== 9 ||
-      pricing.value.tiers[1]?.minimumQuantity !== 10),
-);
-function setPrice(band: 'retail' | 'wholesale', value: number | string | null) {
-  if (!pricing.value) return;
-  pricing.value = {
-    ...pricing.value,
-    currency: 'UZS',
-    status: 'draft',
-    tiers: [
-      { minimumQuantity: 1, maximumQuantity: 9, unitPrice: band === 'retail' ? Number(value) : retail.value },
-      { minimumQuantity: 10, maximumQuantity: null, unitPrice: band === 'wholesale' ? Number(value) : wholesale.value },
-    ],
-  };
+const priceOf = (band: QuantityBand) => PricingExtensions.priceOf(pricing.value, band) ?? 0;
+const bands = computed(() => [
+  { band: QuantityBand.Retail, label: t('1–9 pieces · UZS per piece'), price: priceOf(QuantityBand.Retail) },
+  { band: QuantityBand.Wholesale, label: t('10+ pieces · UZS per piece'), price: priceOf(QuantityBand.Wholesale) },
+]);
+const legacy = computed(() => !!pricing.value && !PricingExtensions.isStandard(pricing.value));
+function setPrice(band: QuantityBand, value: number | null) {
+  if (pricing.value) pricing.value = PricingExtensions.withPrices(pricing.value, { [band]: value ?? 0 });
 }
 function enable() {
-  pricing.value = {
-    currency: 'UZS',
-    status: 'draft',
-    tiers: [
-      { minimumQuantity: 1, maximumQuantity: 9, unitPrice: 0 },
-      { minimumQuantity: 10, maximumQuantity: null, unitPrice: 0 },
-    ],
-    wording: null,
-  };
+  pricing.value = PricingExtensions.withPrices(null);
 }
 function confirm(value: boolean) {
   if (!pricing.value) return;
-  if (legacy.value) setPrice('retail', String(retail.value));
+  if (legacy.value) pricing.value = PricingExtensions.withPrices(pricing.value);
   pricing.value.status = value ? 'confirmed' : 'draft';
 }
 </script>
@@ -53,11 +35,13 @@ function confirm(value: boolean) {
   </div>
   <div v-else class="space-y-4">
     <div class="grid gap-4 sm:grid-cols-2">
-      <Field :label="t('1–9 pieces · UZS per piece')" :helper="formatUzs(retail)">
-        <NumberInput :model-value="retail" min="0" @update:model-value="setPrice('retail', $event ?? 0)" />
-      </Field>
-      <Field :label="t('10+ pieces · UZS per piece')" :helper="formatUzs(wholesale)">
-        <NumberInput :model-value="wholesale" min="0" @update:model-value="setPrice('wholesale', $event ?? 0)" />
+      <Field v-for="{ band, label, price } in bands" :key="band" :label="label" :helper="formatUzs(price)">
+        <NumberInput
+          :model-value="price"
+          min="0"
+          :max="CatalogueLimits.UnitPrice"
+          @update:model-value="setPrice(band, $event)"
+        />
       </Field>
     </div>
     <p v-if="legacy" class="text-sm text-warning">
@@ -77,7 +61,11 @@ function confirm(value: boolean) {
       {{ t('Changing a price resets its confirmation. Only confirmed prices appear publicly.') }}
     </p>
     <Field :label="t('Price note')">
-      <TextInput :model-value="pricing.wording ?? ''" @update:model-value="pricing.wording = $event" />
+      <TextInput
+        :model-value="pricing.wording ?? ''"
+        :maxlength="CatalogueLimits.TextLength"
+        @update:model-value="pricing.wording = $event"
+      />
     </Field>
   </div>
 </template>

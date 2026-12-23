@@ -40,4 +40,15 @@ describe('CatalogueSelect', () => {
 
     expect(wrapper.get('[aria-label="Interface language"]').text().trim()).toBe('O‘zbekcha');
   });
+
+  it('takes the width its caller asks for, and fills its place otherwise', () => {
+    const box = (width?: string) => {
+      wrapper?.unmount();
+      wrapper = mount(CatalogueSelect, { props: { modelValue: 'en', options, label: 'Language', width } });
+      return wrapper.get<HTMLElement>('[role="combobox"]').element.parentElement!;
+    };
+    expect(box('9rem').style.width).toBe('9rem');
+    expect([...box('9rem').classList]).not.toContain('w-full');
+    expect([...box().classList]).toContain('w-full');
+  });
 });

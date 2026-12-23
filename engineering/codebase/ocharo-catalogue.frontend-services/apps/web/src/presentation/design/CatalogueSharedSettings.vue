@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { CheckboxField, Field, TextAreaInput } from '@wod-sdk-beta/fe/presentation/forms';
 import type { CatalogueDocumentControls } from '../../application/design/UseCatalogueDocument';
+import { useUiLocale } from '../../application/shared/UseUiLocale';
 import {
   catalogueCopy,
   catalogueSettings,
@@ -10,32 +12,28 @@ import {
   randomizeImages,
   refreshCatalogue,
 } from '../../domain/design/CatalogueDesign';
+import { DesignLimits } from '../../domain/design/DesignBounds';
 import type { CatalogueCopy, CatalogueMediaGroup, CatalogueSettings } from '../../domain/design/EditorModels';
-import { Card } from '@wod-sdk-beta/fe/presentation/display';
-import { CheckboxField, Field, TextAreaInput } from '@wod-sdk-beta/fe/presentation/forms';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
+import { DeferredCommitAttributes } from './UseDeferredCommit';
+
+/** Defines props for the settings both designers share. */
+interface CatalogueSharedSettingsProps {
+  readonly editor: CatalogueDocumentControls;
+}
+
+/** Renders the catalogue's own copy, its image group and what its prices show. */
 defineOptions({ name: 'CatalogueSharedSettings' });
-const props = defineProps<{ editor: CatalogueDocumentControls }>(),
-  { t } = useUiLocale();
-const copy = computed(() => (props.editor.snapshot.value ? catalogueCopy(props.editor.snapshot.value) : null)),
-  settings = computed(() => catalogueSettings(props.editor.snapshot.value ?? undefined));
-const groups = computed(() =>
-  mediaGroups.map((value) => ({
-    value,
-    label: t(
-      value === 'all'
-        ? 'All active images'
-        : value === 'model'
-          ? 'Model images'
-          : value === 'product'
-            ? 'Product images'
-            : value === 'detail'
-              ? 'Detail images'
-              : 'Fabric images',
-    ),
-  })),
-);
-const labels: Record<keyof CatalogueCopy, string> = {
+/** The name of each image group. @internal */
+const GroupLabels: Readonly<Record<CatalogueMediaGroup, string>> = {
+  all: 'All active images',
+  model: 'Model images',
+  product: 'Product images',
+  detail: 'Detail images',
+  fabric: 'Fabric images',
+};
+/** The name of each piece of copy. @internal */
+const CopyLabels: Readonly<Record<keyof CatalogueCopy, string>> = {
   collection: 'Collection title',
   coverNote: 'Cover note',
   header: 'Header',
@@ -47,29 +45,36 @@ const labels: Record<keyof CatalogueCopy, string> = {
   materials: 'Fabric label',
   decoration: 'Decoration label',
 };
-const prices: { key: keyof CatalogueSettings['priceDisplay']; label: string }[] = [
-  { key: 'show', label: 'Show prices' },
-  { key: 'showCurrency', label: 'Show currency' },
-  { key: 'showQuantity', label: 'Show quantity' },
-  { key: 'showRetail', label: 'Show retail price' },
-  { key: 'showWholesale', label: 'Show wholesale price' },
-];
-function setCopy(field: keyof CatalogueCopy, value: string) {
+/** The name of each price flag. @internal */
+const PriceLabels: Readonly<Record<keyof CatalogueSettings['priceDisplay'], string>> = {
+  show: 'Show prices',
+  showCurrency: 'Show currency',
+  showQuantity: 'Show quantity',
+  showRetail: 'Show retail price',
+  showWholesale: 'Show wholesale price',
+};
+const priceFlags = Object.keys(PriceLabels) as ReadonlyArray<keyof CatalogueSettings['priceDisplay']>;
+const props = defineProps<CatalogueSharedSettingsProps>();
+const { t } = useUiLocale();
+const copy = computed(() => (props.editor.snapshot.value ? catalogueCopy(props.editor.snapshot.value) : null));
+const settings = computed(() => catalogueSettings(props.editor.snapshot.value ?? undefined));
+const groups = computed(() => mediaGroups.map((value) => ({ value, label: t(GroupLabels[value]) })));
+
+function setCopy(field: keyof CatalogueCopy, value: string): void {
   props.editor.change((next) => {
     next.catalogueSettings = catalogueSettings(next);
     next.catalogueSettings.copyByLocale[next.locale] = { ...catalogueCopy(next), [field]: value };
-    const updated = refreshCatalogue(next, props.editor.source.value?.products ?? []);
-    next.pages = updated.pages;
-  });
-}
-function price(key: keyof CatalogueSettings['priceDisplay'], value: boolean) {
-  props.editor.change((next) => {
-    next.catalogueSettings = catalogueSettings(next);
-    next.catalogueSettings.priceDisplay[key] = value;
     next.pages = refreshCatalogue(next, props.editor.source.value?.products ?? []).pages;
   });
 }
-function group(value: string) {
+function setPriceFlag(flag: keyof CatalogueSettings['priceDisplay'], isShown: boolean): void {
+  props.editor.change((next) => {
+    next.catalogueSettings = catalogueSettings(next);
+    next.catalogueSettings.priceDisplay[flag] = isShown;
+    next.pages = refreshCatalogue(next, props.editor.source.value?.products ?? []).pages;
+  });
+}
+function setGroup(value: string): void {
   props.editor.change((next) => {
     next.catalogueSettings = catalogueSettings(next);
     next.catalogueSettings.mediaGroup = value as CatalogueMediaGroup;
@@ -77,11 +82,14 @@ function group(value: string) {
   });
 }
 </script>
+
 <template>
-  <Card radius="2xl" padding="xl" class="shared-settings"
-    ><details>
-      <summary>{{ t('Catalogue copy and price display') }}</summary>
-      <p>
+  <Card radius="2xl" padding="xl" class="my-4">
+    <details>
+      <summary class="cursor-pointer font-semibold pointer-coarse:py-2.5">
+        {{ t('Catalogue copy and price display') }}
+      </summary>
+      <p class="my-3 text-[13px] leading-relaxed text-muted-foreground">
         {{
           t(
             'These labels belong to the catalogue language. Product names, materials and prices are edited in Products.',
@@ -93,57 +101,32 @@ function group(value: string) {
           :model-value="settings.mediaGroup"
           :options="groups"
           :label="t('Image group for all products')"
-          :disabled="editor.busy.value"
-          @update:model-value="group"
+          :disabled="props.editor.busy.value"
+          @update:model-value="setGroup"
         />
       </Field>
-      <div class="price-options">
+      <div class="my-4 flex flex-wrap gap-4">
         <CheckboxField
-          v-for="flag in prices"
-          :key="flag.key"
-          :model-value="settings.priceDisplay[flag.key]"
-          :is-disabled="editor.busy.value"
-          :label="t(flag.label)"
-          @update:model-value="(checked) => price(flag.key, checked)"
+          v-for="flag in priceFlags"
+          :key="flag"
+          :model-value="settings.priceDisplay[flag]"
+          :is-disabled="props.editor.busy.value"
+          :label="t(PriceLabels[flag])"
+          @update:model-value="(isShown) => setPriceFlag(flag, isShown)"
         />
       </div>
-      <div class="copy-fields">
-        <Field v-for="field in copyFields" :key="field" :label="t(labels[field])">
+      <div class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3.5">
+        <Field v-for="field in copyFields" :key="field" :label="t(CopyLabels[field])">
           <TextAreaInput
+            v-bind="DeferredCommitAttributes"
             :model-value="copy?.[field] ?? ''"
             :rows="field === 'coverNote' || field === 'footer' ? 2 : 1"
-            maxlength="1000"
-            :is-disabled="editor.busy.value"
+            :maxlength="DesignLimits.CopyLength"
+            :is-disabled="props.editor.busy.value"
             @change="setCopy(field, ($event.target as HTMLTextAreaElement).value)"
           />
         </Field>
-      </div></details
-  ></Card>
+      </div>
+    </details>
+  </Card>
 </template>
-<style scoped>
-.shared-settings {
-  margin: 16px 0;
-}
-.shared-settings summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-.shared-settings p {
-  font-size: 13px;
-  line-height: 1.6;
-  margin: 12px 0;
-  color: var(--color-muted-foreground);
-}
-.copy-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin-top: 16px;
-}
-.price-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin: 16px 0;
-}
-</style>

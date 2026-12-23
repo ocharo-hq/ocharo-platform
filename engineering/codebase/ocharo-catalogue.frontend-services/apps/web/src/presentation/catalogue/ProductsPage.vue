@@ -1,50 +1,68 @@
 <script setup lang="ts">
-import { useIdentitySession } from '../../application/common/UseIdentitySession';
-const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wod-sdk-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
-import RefreshButton from '../common/RefreshButton.vue';
-import ResultEmpty from '../common/ResultEmpty.vue';
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { computed, onMounted, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { CheckSquare, CirclePlus, Copy, ImageOff, Square } from 'lucide-vue-next';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Button, RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
-import { NumberInput, SearchInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
+import { SearchInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueSettings, useProductList, useCollections } from '../../application/catalogue';
-import { formatUzs, statusLabels } from '../../domain/catalogue/CatalogueRules';
-import ContentSkeleton from '../common/ContentSkeleton.vue';
+import { BulkPriceRoundToUzs } from '../../application/catalogue/UseProductList';
+import { filterFromQuery, useProductListAddress } from '../../application/catalogue/UseProductListLocation';
+import { useProductListSnapshot, type ProductListSnapshot } from '../../application/catalogue/UseProductListSnapshot';
+import { useIdentitySession } from '../../application/common/UseIdentitySession';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
+import { formatUzs, statusLabels } from '../../domain/catalogue/CatalogueRules';
+import { ProductNameExtensions } from '../../domain/catalogue/ProductNameExtensions';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
+import ContentSkeleton from '../common/ContentSkeleton.vue';
+import ResultEmpty from '../common/ResultEmpty.vue';
+import ProductBulkActions from './components/ProductBulkActions.vue';
 import StatusBadge from './components/StatusBadge.vue';
+
+interface ProductsPageProps {
+  /** A grid to show without reading anything: the inert backdrop behind the editor. */
+  readonly initialSnapshot?: ProductListSnapshot;
+}
 
 /** Product grid with filters, selection and bulk status/price actions. */
 defineOptions({ name: 'ProductsPage' });
-const settings = useCatalogueSettings();
-const { t, uiLocale } = useUiLocale();
-const router = useRouter();
-const collections = useCollections();
-const collectionNames = computed(
-  () =>
-    new Map(
-      collections.collections.value.map((item) => [
-        item.document.id,
-        item.document.names[uiLocale.value] || item.document.names.uz,
-      ]),
-    ),
-);
+const props = withDefaults(defineProps<ProductsPageProps>(), { initialSnapshot: undefined });
 const availabilityNames: Record<string, string> = {
   'in-stock': 'In stock',
   'sold-out': 'Sold out',
   'made-to-order': 'Made to order',
   unknown: 'Stock not tracked',
 };
-const list = useProductList({ q: '', garmentType: '', status: '' });
+const settings = useCatalogueSettings();
+const { t, uiLocale } = useUiLocale();
+const { canEdit: sessionCanEdit } = useIdentitySession();
+const route = useRoute();
+const router = useRouter();
+const collections = useCollections();
+const snapshots = useProductListSnapshot();
+const initialFilter = props.initialSnapshot
+  ? { ...filterFromQuery({}), ...props.initialSnapshot.filter }
+  : filterFromQuery(route.query);
+const kept = props.initialSnapshot ?? snapshots.read(initialFilter);
+const list = useProductList(initialFilter, kept?.products ?? null);
 const { refresh, refreshing } = useRefresh(() => list.load());
 const resultBusy = computed(() => list.loading.value || refreshing.value);
-const percent = ref(10);
-const tier = ref<'retail' | 'wholesale' | ''>('');
+const shownCollections = computed(() =>
+  collections.loaded.value ? collections.collections.value : (kept?.collections ?? []),
+);
+const collectionNames = computed(
+  () =>
+    new Map(
+      shownCollections.value.map((item) => [
+        item.document.id,
+        item.document.names[uiLocale.value] || item.document.names.uz,
+      ]),
+    ),
+);
+const selectedProducts = computed(() => list.products.value.filter((p) => list.selected.value.has(p.id)));
 const counts = computed(() => {
   const all = list.products.value;
   return {
@@ -56,11 +74,23 @@ const counts = computed(() => {
     ),
   };
 });
+if (!props.initialSnapshot) {
+  useProductListAddress(list.filter);
+  // Keeps what is on screen for the way back from a product.
+  watch([() => list.products.value, shownCollections], () => {
+    if (list.loaded.value)
+      snapshots.write({
+        filter: list.shownFilter.value,
+        products: list.products.value,
+        collections: shownCollections.value,
+      });
+  });
+  onMounted(() => Promise.all([list.load(), collections.load()]));
+}
 async function duplicate(id: string) {
   const created = await list.duplicate(id);
   if (created) await router.push(`/products/${created}`);
 }
-onMounted(() => Promise.all([list.load(), collections.load()]));
 </script>
 
 <template>
@@ -80,7 +110,7 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <RefreshButton :busy="resultBusy" :disabled="!!list.pending.value" @refresh="refresh" />
+        <RefreshButton size="md" :is-refreshing="resultBusy" :is-disabled="!!list.pending.value" @click="refresh" />
         <Button v-if="sessionCanEdit" as-child>
           <RouterLink to="/products/new"><Icon :icon="CirclePlus" :size="16" />{{ t('New product') }}</RouterLink>
         </Button>
@@ -126,70 +156,16 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
       </Button>
     </Card>
 
-    <Card
-      v-if="list.selectedCount.value"
-      variant="soft"
-      tone="primary"
-      radius="2xl"
-      padding="lg"
-      class="mt-3 flex flex-wrap items-center gap-3 text-sm"
-    >
-      <span class="font-semibold">{{ list.selectedCount.value }} · {{ t('Products') }}:</span>
-      <Button
-        variant="outline"
-        tone="neutral"
-        :is-disabled="!sessionCanEdit || (!!list.pending.value && list.pending.value !== 'status:active')"
-        :is-loading="list.pending.value === 'status:active'"
-        @click="list.setStatus('active')"
-      >
-        {{ list.pending.value === 'status:active' ? t('Working…') : t('Activate') }}
-      </Button>
-      <Button
-        variant="outline"
-        tone="neutral"
-        :is-disabled="!sessionCanEdit || (!!list.pending.value && list.pending.value !== 'status:draft')"
-        :is-loading="list.pending.value === 'status:draft'"
-        @click="list.setStatus('draft')"
-      >
-        {{ list.pending.value === 'status:draft' ? t('Working…') : t('Move to drafts') }}
-      </Button>
-      <Button
-        variant="outline"
-        tone="neutral"
-        :is-disabled="!sessionCanEdit || (!!list.pending.value && list.pending.value !== 'status:archived')"
-        :is-loading="list.pending.value === 'status:archived'"
-        @click="list.setStatus('archived')"
-      >
-        {{ list.pending.value === 'status:archived' ? t('Working…') : t('Archive') }}
-      </Button>
-      <span class="mx-2 h-6 w-px bg-border" />
-      <span class="flex items-center gap-2"
-        >{{ t('Price') }}
-        <NumberInput
-          :model-value="percent"
-          class="w-28"
-          :aria-label="t('Percentage')"
-          @update:model-value="percent = $event ?? 0"
-        />%
-      </span>
-      <CatalogueSelect
-        v-model="tier"
-        :label="t('Price')"
-        class="w-40"
-        :options="[
-          { value: '', label: t('All bands') },
-          { value: 'retail', label: t('1–9 pieces') },
-          { value: 'wholesale', label: t('10+ pieces') },
-        ]"
-      />
-      <Button
-        :is-disabled="!sessionCanEdit || (!!list.pending.value && list.pending.value !== 'prices')"
-        :is-loading="list.pending.value === 'prices'"
-        @click="list.adjustPrices('percent', percent, 1000, tier || null)"
-      >
-        {{ list.pending.value === 'prices' ? t('Working…') : t('Apply (round to 1,000)') }}
-      </Button>
-    </Card>
+    <ProductBulkActions
+      :count="list.selectedCount.value"
+      :products="selectedProducts"
+      :pending="list.pending.value"
+      :can-edit="sessionCanEdit"
+      :refusals="list.refusals.value"
+      @status="list.setStatus"
+      @prices="(percent, band) => list.adjustPrices('percent', percent, BulkPriceRoundToUzs, band)"
+      @dismiss="list.clearRefusals"
+    />
 
     <div class="catalogue-result-region">
       <ContentSkeleton
@@ -232,7 +208,7 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
               tone="neutral"
               shape="square"
               size="sm"
-              class="catalogue-image-action absolute right-3 top-3 z-10 opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100"
+              class="catalogue-image-action absolute right-3 top-3 z-10 opacity-0 shadow-sm group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
               :aria-label="`${t('Duplicate')} ${product.id}`"
               :title="t('Duplicate as a new variant')"
               :is-disabled="
@@ -251,7 +227,7 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
                   <img
                     v-if="product.primaryPreviewUrl"
                     :src="product.primaryPreviewUrl"
-                    :alt="product.nameUz ?? product.id"
+                    :alt="ProductNameExtensions.resolveListed(product, uiLocale) ?? product.id"
                     loading="lazy"
                     class="h-full w-full object-contain p-4"
                   />
@@ -262,7 +238,7 @@ onMounted(() => Promise.all([list.load(), collections.load()]));
                 <div class="flex items-center justify-between gap-2">
                   <p class="font-editorial text-lg leading-tight">
                     {{
-                      (uiLocale === 'ru' ? product.nameRu : uiLocale === 'en' ? product.nameEn : product.nameUz) ??
+                      ProductNameExtensions.resolveListed(product, uiLocale) ??
                       settings.garmentName(product.garmentType, uiLocale)
                     }}
                   </p>

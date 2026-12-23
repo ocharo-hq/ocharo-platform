@@ -1,10 +1,38 @@
 import { computed, ref, shallowRef } from 'vue';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { useUiLocale } from '../shared/UseUiLocale';
-import type { MediaRole, ProductDetail, ProductInput, RevisionSummary } from '../../domain/catalogue/CatalogueModels';
+import type {
+  MediaRole,
+  ProductDetail,
+  ProductInput,
+  ProductLocale,
+  RevisionSummary,
+} from '../../domain/catalogue/CatalogueModels';
 import { activationProblem, emptyLocale, tierProblem, toInput } from '../../domain/catalogue/CatalogueRules';
-import { catalogueLanguages, productLocale } from '../../domain/catalogue/CatalogueLanguages';
-import { catalogueApi, describeFailure } from '../../integration/catalogue';
+import {
+  catalogueLanguages,
+  ensureProductLocale,
+  productLocale,
+  type CatalogueLanguage,
+} from '../../domain/catalogue/CatalogueLanguages';
+import { catalogueApi, describeFailure, describeRefusal } from '../../integration/catalogue';
 import { useCatalogueStore } from './CatalogueStore';
+import { ProductInputExtensions } from './ProductInputExtensions';
+
+/** Represents a save that met another: the content both sides started from, and the saved product. */
+export interface ProductConflict {
+  readonly base: ProductInput;
+  readonly theirs: ProductDetail;
+}
+
+/** Represents unsaved edits with the content they started from. */
+export interface ProductEdits {
+  readonly base: ProductInput;
+  readonly input: ProductInput;
+}
+
+/** Defines the authored fields of a language's copy. */
+export type CopyField = Exclude<keyof ProductLocale, 'status'>;
 
 /** Edits one product: load, dirty tracking, revision-checked save, images, history and restore. */
 export function useProductEditor() {
@@ -17,8 +45,14 @@ export function useProductEditor() {
   const uploading = ref(false);
   const history = shallowRef<RevisionSummary[]>([]);
   const isNew = ref(false);
+  const conflict = shallowRef<ProductConflict | null>(null);
 
   const dirty = computed(() => draft.value !== null && JSON.stringify(draft.value) !== baseline.value);
+  const differences = computed(() => {
+    const met = conflict.value;
+    if (!met || !draft.value) return [];
+    return ProductInputExtensions.differences(met.base, draft.value, toInput(met.theirs.document, met.theirs.revision));
+  });
   const problems = computed(() => {
     const value = draft.value;
     if (!value) return [];
@@ -49,6 +83,7 @@ export function useProductEditor() {
     draft.value = toInput(next.document, next.revision);
     baseline.value = JSON.stringify(draft.value);
     isNew.value = false;
+    conflict.value = null;
   }
 
   async function refreshAcknowledged(next: ProductDetail) {
@@ -64,6 +99,26 @@ export function useProductEditor() {
     if (result.ok) history.value = result.value;
   }
 
+  /** The content the draft started from. */
+  function base(): ProductInput {
+    return JSON.parse(baseline.value) as ProductInput;
+  }
+
+  /** The saved product when its revision moved past `revision`; null when it did not, or could not be read. */
+  async function readNewer(id: string, revision: number) {
+    const current = await catalogueApi.getProduct(id);
+    return current.ok && current.value.revision !== revision ? current.value : null;
+  }
+
+  /** Shows the saved product after an image or a restore lost to another write; these start with nothing unsaved. */
+  async function reloadAfter(failure: ApiFailure, shown: ProductDetail): Promise<boolean> {
+    const newer = failure.status === 409 ? await readNewer(shown.document.id, shown.revision) : null;
+    if (newer) adopt(newer);
+    return newer !== null;
+  }
+
+  const newerShown = () => t('This product changed elsewhere; the latest version is shown. Try again.');
+
   return {
     detail,
     draft,
@@ -73,6 +128,9 @@ export function useProductEditor() {
     history,
     isNew,
     problems,
+    conflict,
+    differences,
+    base,
     async load(id: string) {
       const result = await catalogueApi.getProduct(id);
       if (!result.ok) {
@@ -88,6 +146,7 @@ export function useProductEditor() {
       detail.value = null;
       history.value = [];
       isNew.value = true;
+      conflict.value = null;
       draft.value = {
         garmentType,
         status: 'draft',
@@ -103,21 +162,44 @@ export function useProductEditor() {
       };
       baseline.value = JSON.stringify(draft.value);
     },
+    /** Writes changed fields into the draft. */
+    update(fields: Partial<ProductInput>) {
+      if (draft.value) Object.assign(draft.value, fields);
+    },
+    /** Writes one field of a language's copy, which then needs review; the first text in a language creates it. */
+    updateCopy(code: CatalogueLanguage, field: CopyField, value: string) {
+      const locales = draft.value?.locales;
+      if (!locales || (!value && !productLocale(locales, code))) return;
+      const copy = ensureProductLocale(locales, code);
+      copy[field] = value;
+      copy.status = 'draft';
+    },
+    /** Confirms or reopens a language's copy. */
+    updateCopyApproval(code: CatalogueLanguage, approved: boolean) {
+      const copy = draft.value && productLocale(draft.value.locales, code);
+      if (copy) copy.status = approved ? 'approved' : 'draft';
+    },
     async save(changeSummary?: string) {
-      if (!draft.value || saving.value) return null;
+      if (!draft.value || saving.value || conflict.value) return null;
       if (problems.value.length) {
         store.fail(problems.value.join(' '));
         return null;
       }
       saving.value = true;
-      const payload = { ...draft.value, changeSummary };
-      const result =
-        isNew.value || !detail.value
-          ? await catalogueApi.createProduct(payload)
-          : await catalogueApi.updateProduct(detail.value.document.id, payload);
+      const payload = { ...ProductInputExtensions.withOfferedStock(draft.value), changeSummary };
+      const shown = isNew.value ? null : detail.value;
+      const result = shown
+        ? await catalogueApi.updateProduct(shown.document.id, payload)
+        : await catalogueApi.createProduct(payload);
       if (!result.ok) {
+        const theirs =
+          result.failure.status === 409 && shown ? await readNewer(shown.document.id, shown.revision) : null;
+        if (theirs) {
+          // The edits stay as they are; the person decides what happens to them.
+          conflict.value = { base: base(), theirs };
+          await loadHistory();
+        } else store.fail(describeRefusal(result.failure, t));
         saving.value = false;
-        store.fail(describeFailure(result.failure, t));
         return null;
       }
       const refreshError = await refreshAcknowledged(result.value);
@@ -127,15 +209,39 @@ export function useProductEditor() {
       saving.value = false;
       return result.value.document.id;
     },
+    /** Rebases the edits onto the saved revision; fields only the saved product changed take its value. */
+    keepMine() {
+      const met = conflict.value;
+      if (!met || !draft.value) return;
+      const theirs = toInput(met.theirs.document, met.theirs.revision);
+      const rebased = ProductInputExtensions.rebase(met.base, draft.value, theirs);
+      adopt(met.theirs);
+      draft.value = rebased;
+    },
+    /** Gives up the edits for the saved product. */
+    takeTheirs() {
+      if (conflict.value) adopt(conflict.value.theirs);
+    },
+    /** Puts back edits kept from an earlier visit; edits made on an older revision meet the saved one as a conflict. */
+    restoreEdits(kept: ProductEdits) {
+      const loaded = detail.value;
+      draft.value = kept.input;
+      if (loaded && kept.base.expectedRevision !== loaded.revision) {
+        baseline.value = JSON.stringify(kept.base);
+        conflict.value = { base: kept.base, theirs: loaded };
+      }
+    },
     async upload(files: FileList | File[], role: MediaRole) {
       if (saving.value || uploading.value) return;
       if (!detail.value) return store.fail(t('Save the product before adding images.'));
       if (dirty.value) return store.fail(t('Save your changes before adding images.'));
       uploading.value = true;
       for (const file of Array.from(files)) {
-        const result = await catalogueApi.uploadImage(detail.value.document.id, file, role, detail.value.revision);
+        const shown = detail.value;
+        const result = await catalogueApi.uploadImage(shown.document.id, file, role, shown.revision);
         if (!result.ok) {
-          store.fail(`${file.name}: ${describeFailure(result.failure, t)}`);
+          const newer = await reloadAfter(result.failure, shown);
+          store.fail(newer ? newerShown() : `${file.name}: ${describeRefusal(result.failure, t)}`);
           break;
         }
         const refreshError = await refreshAcknowledged(result.value);
@@ -145,12 +251,15 @@ export function useProductEditor() {
       await loadHistory();
     },
     async restore(revision: number) {
-      if (!detail.value || saving.value || uploading.value) return;
+      const shown = detail.value;
+      if (!shown || saving.value || uploading.value) return;
       saving.value = true;
-      const result = await catalogueApi.restore(detail.value.document.id, revision, detail.value.revision);
+      const result = await catalogueApi.restore(shown.document.id, revision, shown.revision);
       if (!result.ok) {
+        const newer = await reloadAfter(result.failure, shown);
+        if (newer) await loadHistory();
         saving.value = false;
-        return store.fail(describeFailure(result.failure, t));
+        return store.fail(newer ? newerShown() : describeRefusal(result.failure, t));
       }
       const refreshError = await refreshAcknowledged(result.value);
       await loadHistory();
@@ -164,7 +273,11 @@ export function useProductEditor() {
       if (refreshError) store.fail(refreshError);
     },
     reset() {
-      if (detail.value) adopt(detail.value);
+      const latest = conflict.value?.theirs ?? detail.value;
+      if (latest) adopt(latest);
     },
   };
 }
+
+/** Defines the editor a page and its companions work with. */
+export type ProductEditorControls = ReturnType<typeof useProductEditor>;

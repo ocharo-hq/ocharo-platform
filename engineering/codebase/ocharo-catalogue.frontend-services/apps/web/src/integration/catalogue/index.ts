@@ -1,1 +1,8 @@
-export { catalogueApi, catalogueExports, createCatalogueApi, describeFailure, type CatalogueApi } from './CatalogueApi';
+export {
+  catalogueApi,
+  catalogueExports,
+  createCatalogueApi,
+  describeFailure,
+  describeRefusal,
+  type CatalogueApi,
+} from './CatalogueApi';

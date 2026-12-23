@@ -1,16 +1,44 @@
 import type { DesignElement, DesignPage } from './EditorModels';
 
+/** Defines how much a finding of the page check weighs. */
+export const PreflightSeverity = {
+  /** Refers to a finding the export may go past. */
+  Warning: 'warning',
+  /** Refers to a finding that stops the export. */
+  Error: 'error',
+} as const;
+
+export type PreflightSeverity = (typeof PreflightSeverity)[keyof typeof PreflightSeverity];
+
+/** Defines what the page check looks for. */
+export const PreflightCode = {
+  /** Refers to an element that crosses the page's edge. */
+  OutsidePage: 'outside-page',
+  /** Refers to text its frame cuts. */
+  TextOverflow: 'text-overflow',
+  /** Refers to an image that is unset or does not load. */
+  MissingImage: 'missing-image',
+  /** Refers to catalogue text the design's language lacks. */
+  MissingTranslation: 'missing-translation',
+  /** Refers to a text kept apart from its product. */
+  IndependentCopy: 'independent-copy',
+} as const;
+
+export type PreflightCode = (typeof PreflightCode)[keyof typeof PreflightCode];
+
+/** Represents one finding of the page check, on one element. */
 export interface DesignPreflightIssue {
   pageId: string;
   pageNumber: number;
   pageTitle: string;
   elementId: string;
   elementLabel: string;
-  severity: 'warning' | 'error';
-  code: 'outside-page' | 'text-overflow' | 'missing-image' | 'missing-translation' | 'independent-copy';
+  severity: PreflightSeverity;
+  code: PreflightCode;
   message: string;
   variables?: Record<string, string | number>;
 }
+/** Represents what the page check found. */
 export interface DesignPreflightReport {
   pageCount: number;
   issues: DesignPreflightIssue[];

@@ -1,7 +1,7 @@
 import { h, readonly, shallowRef, watch, type Ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { useUiLocale } from '../shared/UseUiLocale';
 import { createFeedbackBus, NoticeCategory } from '@wod-sdk-beta/fe/feedback';
+import { useUiLocale } from '../shared/UseUiLocale';
 
 interface Confirmation {
   message: string;
@@ -10,7 +10,9 @@ interface Confirmation {
 }
 const pending = shallowRef<Confirmation | null>(null);
 let settle: ((accepted: boolean) => void) | null = null;
+/** The question waiting for an answer, or null. */
 export const confirmation = readonly(pending);
+/** The app's notices: errors as toasts, saved catalogues kept in the notification menu. */
 export const feedbackBus = createFeedbackBus();
 const recentErrors = new Map<string, number>();
 const errorDurationMs = 10_000;

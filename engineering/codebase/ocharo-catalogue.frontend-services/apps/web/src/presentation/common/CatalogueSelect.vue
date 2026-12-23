@@ -13,6 +13,8 @@ defineProps<{
   label: string;
   disabled?: boolean;
   id?: string;
+  /** The control's own width, such as `9rem`; it fills its place when omitted. */
+  width?: string;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 </script>
@@ -26,7 +28,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
       }
     "
   >
-    <SelectPickerTrigger v-bind="{ ...$attrs, id, 'aria-label': label }" class="w-full min-w-0"
+    <SelectPickerTrigger :width="width" v-bind="{ ...$attrs, id, 'aria-label': label }" class="w-full min-w-0"
       ><SelectPickerValue
     /></SelectPickerTrigger>
     <SelectPickerContent variant="glass-outline" class="z-[100] max-h-80 overflow-auto">

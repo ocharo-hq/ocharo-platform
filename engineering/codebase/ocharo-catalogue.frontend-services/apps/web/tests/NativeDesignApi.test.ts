@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { describeFailure } from '../src/integration/catalogue';
 import { createDesignApi } from '../src/integration/design/DesignApi';
-import { fetchDesignImage } from '../src/integration/design/DesignExport';
+import { fetchDesignImage } from '../src/integration/design/DesignImageLoader';
 import { documentFixture } from './NativeDesignFixture';
 import { httpOver } from './helpers/TestHttp';
 const reply = (status: number, value: unknown) =>
@@ -31,6 +31,22 @@ describe('native catalogue design API', () => {
       expect(describeFailure(saved.failure)).toBe('This item changed elsewhere. Reload before saving.');
     }
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('lists the archived catalogues on request and restores one at its revision', async () => {
+    const value = documentFixture(),
+      fetch = vi.fn(async (url: string) => reply(200, { data: url.endsWith('/restore') ? value : [value] })),
+      api = createDesignApi(httpOver(fetch as unknown as typeof globalThis.fetch));
+    await api.list();
+    await api.list(undefined, true);
+    const restored = await api.restore(value.id, 3);
+    const calls = fetch.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [init.method, url])).toEqual([
+      ['GET', '/api/catalogue/designs'],
+      ['GET', '/api/catalogue/designs?archived=true'],
+      ['POST', `/api/catalogue/designs/${value.id}/restore`],
+    ]);
+    expect(JSON.parse(String(calls[2]![1].body))).toEqual({ expectedRevision: 3 });
+    expect(restored.ok).toBe(true);
   });
   it('sends fingerprint and exact page artifact filenames', async () => {
     const fetch = vi.fn(async () => reply(200, { data: { id: 'release' } })),
@@ -67,7 +83,7 @@ describe('native catalogue design API', () => {
     const image = vi.fn(async () => new Response(new Blob(['png'], { type: 'image/png' }), { status: 200 }));
     const read = await fetchDesignImage(media, undefined, httpOver(image as unknown as typeof globalThis.fetch));
     expect(read.ok && read.value.type).toBe('image/png');
-    expect(String((image.mock.calls[0] as unknown as [string])[0])).toBe(media);
+    expect(String((image.mock.calls[0] as unknown as [string])[0])).toBe(`${media}/content`);
 
     const remote = await fetchDesignImage('https://example.test/a.png', undefined, httpOver(image as never));
     expect(!remote.ok && remote.failure.code).toBe('validation');

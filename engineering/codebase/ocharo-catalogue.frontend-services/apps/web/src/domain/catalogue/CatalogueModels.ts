@@ -1,11 +1,17 @@
-/** Catalogue wire and view models, mirroring the OcharoCatalogue API documents. */
+/** Defines where a product stands: only an active one reaches the public feed. */
 export type ProductStatus = 'draft' | 'active' | 'archived';
+/** Defines the core content languages. */
 export type LocaleCode = 'uz' | 'ru' | 'en';
+/** Defines whether a language's copy may be published. */
 export type LocaleStatus = 'draft' | 'approved';
+/** Defines whether the owner confirmed a product's prices. */
 export type PricingStatus = 'draft' | 'confirmed';
+/** Defines whether a product's fact check is settled. */
 export type IssueStatus = 'open' | 'resolved';
+/** Defines what an image shows. */
 export type MediaRole = 'cutout' | 'model' | 'reference' | 'photo' | 'detail' | 'fabric';
 
+/** Represents a product's copy in one language. */
 export interface ProductLocale {
   status: LocaleStatus;
   name: string | null;
@@ -14,6 +20,7 @@ export interface ProductLocale {
   description: string | null;
 }
 
+/** Represents a product's copy in every authored language. */
 export interface ProductLocales {
   uz: ProductLocale;
   ru: ProductLocale;
@@ -21,12 +28,14 @@ export interface ProductLocales {
   additional?: Record<string, ProductLocale>;
 }
 
+/** Represents the unit price of a quantity range; no maximum means any larger quantity. */
 export interface PriceTier {
   minimumQuantity: number;
   maximumQuantity: number | null;
   unitPrice: number;
 }
 
+/** Represents a product's price sheet. */
 export interface ProductPricing {
   currency: string;
   status: PricingStatus;
@@ -34,6 +43,7 @@ export interface ProductPricing {
   wording: string | null;
 }
 
+/** Represents one image of a product. */
 export interface ProductMedia {
   id: string;
   role: MediaRole;
@@ -50,6 +60,7 @@ export interface ProductMedia {
   group?: string | null;
 }
 
+/** Represents a fact about a product that somebody has to check. */
 export interface ReviewIssue {
   id: string;
   field: string;
@@ -57,6 +68,7 @@ export interface ReviewIssue {
   question: string;
 }
 
+/** Represents where an imported product came from. */
 export interface ProductSource {
   kind: string;
   path: string | null;
@@ -64,6 +76,7 @@ export interface ProductSource {
   importedAt: string | null;
 }
 
+/** Represents a product as stored at one revision. */
 export interface ProductDocument {
   id: string;
   garmentType: string;
@@ -88,15 +101,18 @@ export interface ProductDocument {
   availableSizes: string[];
 }
 
+/** Defines what buyers learn about a product's stock. */
 export type Availability = 'in-stock' | 'sold-out' | 'made-to-order' | 'unknown';
 
-/** One row of the stock sheet. */
+/** Represents one row of the stock sheet. */
 export interface StockRow {
   id: string;
   garmentType: string;
   status: ProductStatus;
   revision: number;
   nameUz: string | null;
+  nameRu: string | null;
+  nameEn: string | null;
   previewUrl: string | null;
   sizes: string[];
   stock: Record<string, number> | null;
@@ -104,12 +120,14 @@ export interface StockRow {
   availability: Availability;
 }
 
+/** Represents an image with the addresses it is served at. */
 export interface MediaView {
   media: ProductMedia;
   url: string;
   previewUrl: string | null;
 }
 
+/** Represents a product with its revision, images and collections. */
 export interface ProductDetail {
   document: ProductDocument;
   revision: number;
@@ -119,6 +137,7 @@ export interface ProductDetail {
   collectionIds: string[];
 }
 
+/** Represents one card of the product grid. */
 export interface ProductSummary {
   id: string;
   garmentType: string;
@@ -146,18 +165,21 @@ export interface ProductSummary {
   stockTotal: number | null;
 }
 
+/** Represents one entry of a product's history. */
 export interface RevisionSummary {
   revision: number;
   savedAt: string;
   summary: string;
 }
 
+/** Represents a collection's name in each core language. */
 export interface CollectionNames {
   uz: string;
   ru: string | null;
   en: string | null;
 }
 
+/** Represents an ordered selection of products as stored. */
 export interface CollectionDocument {
   id: string;
   names: CollectionNames;
@@ -167,12 +189,14 @@ export interface CollectionDocument {
   sortOrder: number;
 }
 
+/** Represents a collection with its revision. */
 export interface CollectionDetail {
   document: CollectionDocument;
   revision: number;
   updatedAt: string;
 }
 
+/** Represents a kind of garment and its name in each core language. */
 export interface GarmentType {
   key: string;
   uz: string;
@@ -180,6 +204,7 @@ export interface GarmentType {
   en: string;
 }
 
+/** Represents the catalogue's defaults: brand name, price note, sizes, contact lines and garment types. */
 export interface CatalogueSettings {
   brandName: string;
   currency: string;
@@ -189,17 +214,20 @@ export interface CatalogueSettings {
   priceNote: string | null;
 }
 
+/** Represents the settings with their revision and the import folder. */
 export interface SettingsEnvelope {
   settings: CatalogueSettings;
   revision: number;
   sourceRoot: string | null;
 }
 
+/** Represents a bulk command's outcome: how many products changed, and why the rest did not. */
 export interface BulkResult {
   changed: number;
   skipped: string[];
 }
 
+/** Represents what a workspace import did. */
 export interface ImportReport {
   sourceRoot: string;
   scanned: number;
@@ -210,6 +238,7 @@ export interface ImportReport {
   warnings: string[];
 }
 
+/** Represents a product image in the public feed. */
 export interface PublicImage {
   role: MediaRole;
   url: string;
@@ -220,6 +249,7 @@ export interface PublicImage {
   sha256: string;
 }
 
+/** Represents a product's price sheet in the public feed. */
 export interface PublicPricing {
   currency: string;
   status: PricingStatus;
@@ -229,6 +259,7 @@ export interface PublicPricing {
   wording: string | null;
 }
 
+/** Represents a product in the public feed. */
 export interface PublicProduct {
   id: string;
   garmentType: string;
@@ -247,6 +278,7 @@ export interface PublicProduct {
   availableSizes: string[] | null;
 }
 
+/** Represents a published collection in the public feed. */
 export interface PublicCollection {
   id: string;
   name: string;
@@ -254,6 +286,7 @@ export interface PublicCollection {
   productIds: string[];
 }
 
+/** Represents the public feed in one language. */
 export interface PublicCatalogue {
   brand: string;
   currency: string;
@@ -265,7 +298,7 @@ export interface PublicCatalogue {
   products: PublicProduct[];
 }
 
-/** Editable product payload sent on create/update. */
+/** Defines the product fields a create or an update sends. */
 export interface ProductInput {
   expectedRevision?: number;
   id?: string;
@@ -288,6 +321,7 @@ export interface ProductInput {
   changeSummary?: string;
 }
 
+/** Defines the filters of the product grid. */
 export interface ProductFilter {
   q?: string;
   garmentType?: string;
@@ -296,7 +330,7 @@ export interface ProductFilter {
   tag?: string;
 }
 
-/** One row of the copy grid. */
+/** Represents one row of the copy grid. */
 export interface ProductCopyRow {
   id: string;
   garmentType: string;

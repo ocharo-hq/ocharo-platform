@@ -1,11 +1,11 @@
-import { ref, shallowRef } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef } from 'vue';
 import type {
   CatalogueSettings,
   ImportReport,
   LocaleCode,
   PublicCatalogue,
 } from '../../domain/catalogue/CatalogueModels';
-import { catalogueApi, catalogueExports, describeFailure } from '../../integration/catalogue';
+import { catalogueApi, catalogueExports, describeFailure, describeRefusal } from '../../integration/catalogue';
 import { useCatalogueStore } from './CatalogueStore';
 import { useCatalogueSettings } from './UseCatalogueSettings';
 import { useUiLocale } from '../shared/UseUiLocale';
@@ -16,22 +16,39 @@ export function useCatalogueAdmin() {
   const catalogueSettings = useCatalogueSettings();
   const { t } = useUiLocale();
   const busy = ref(false);
+  const saving = ref(false);
   const report = shallowRef<ImportReport | null>(null);
   return {
     busy,
+    /** True while the settings are being saved and re-read. */
+    saving,
     report,
     exports: catalogueExports,
-    async saveSettings(settings: CatalogueSettings) {
-      if (busy.value) return;
+    /** Saves the settings over the revision they were edited from; null when they were not saved. */
+    async saveSettings(settings: CatalogueSettings, expectedRevision = catalogueSettings.settingsRevision.value) {
+      if (busy.value) return null;
       busy.value = true;
+      saving.value = true;
       try {
-        const result = await catalogueApi.saveSettings(settings, catalogueSettings.settingsRevision.value);
-        if (!result.ok) return store.fail(describeFailure(result.failure, t));
+        const result = await catalogueApi.saveSettings(settings, expectedRevision);
+        if (!result.ok) {
+          const isStale = result.failure.status === 409;
+          // The newer settings are read at once, so the form can offer the choice between them.
+          if (isStale) await catalogueSettings.reload();
+          store.fail(
+            isStale
+              ? t('Settings changed elsewhere. Choose which values to keep.')
+              : describeRefusal(result.failure, t),
+          );
+          return null;
+        }
         catalogueSettings.accept(result.value);
         store.succeed(t('Settings saved.'));
         await catalogueSettings.reload();
+        return result.value;
       } finally {
         busy.value = false;
+        saving.value = false;
       }
     },
     async importWorkspace(updateExisting: boolean, includeReferenceImages: boolean) {
@@ -39,7 +56,7 @@ export function useCatalogueAdmin() {
       busy.value = true;
       const result = await catalogueApi.importWorkspace(updateExisting, includeReferenceImages);
       busy.value = false;
-      if (!result.ok) return store.fail(describeFailure(result.failure, t));
+      if (!result.ok) return store.fail(describeRefusal(result.failure, t));
       report.value = result.value;
       store.succeed(
         t('Import: {created} created, {updated} updated, {unchanged} unchanged.', {
@@ -52,25 +69,37 @@ export function useCatalogueAdmin() {
   };
 }
 
-/** The public feed, as the print/lookbook view and sibling apps see it. */
+/** The public feed, as the print/lookbook view and sibling apps see it; only the latest chosen language answers. */
 export function usePublicCatalogue() {
   const store = useCatalogueStore();
   const { t } = useUiLocale();
   const catalogue = shallowRef<PublicCatalogue | null>(null);
   const loading = ref(false);
-  const loaded = ref(false);
+  let shown: LocaleCode | null = null;
+  let request = 0;
+  let controller: AbortController | null = null;
+  onScopeDispose(() => {
+    ++request;
+    controller?.abort();
+  });
   return {
     catalogue,
     loading,
-    loaded,
+    loaded: computed(() => catalogue.value !== null),
     async load(locale: LocaleCode) {
+      const ticket = ++request;
+      controller?.abort();
+      controller = new AbortController();
+      // Another language's products never stay under the chosen language's labels.
+      if (shown !== locale) catalogue.value = null;
       loading.value = true;
-      const result = await catalogueApi.publicCatalogue(locale);
+      const result = await catalogueApi.publicCatalogue(locale, controller.signal);
+      if (ticket !== request) return;
       loading.value = false;
       if (result.ok) {
         catalogue.value = result.value;
-        loaded.value = true;
-      } else store.fail(describeFailure(result.failure, t));
+        shown = locale;
+      } else if (result.failure.code !== 'cancelled') store.fail(describeFailure(result.failure, t));
     },
   };
 }

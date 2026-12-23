@@ -1,5 +1,4 @@
-import { ApiFailureFactory, type ApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { ApiFailureExtensions, type ApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type {
   BulkResult,
   CatalogueSettings,
@@ -27,24 +26,13 @@ import {
   settingsEnvelope,
   stockRow,
 } from './CatalogueWire';
+import { isRecord, shape } from '../common/EnvelopeDecoder';
 import { catalogueHttp } from '../common/IdentitySession';
 
-/**
- * Structural guard over the `data` of the API's success envelope: accepts the expected shape and maps it to the app's
- * model, restoring the null fields the API's JSON leaves out; anything else is a protocol failure.
- */
-function shape<T>(check: (value: unknown) => boolean, map: (value: never) => T = (value) => value as T) {
-  return (value: unknown) =>
-    check(value)
-      ? ResultExtensions.ok(map(value as never))
-      : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
-}
 function list<T>(map: (value: never) => T) {
   return (values: unknown[]) => values.map((value) => map(value as never));
 }
-const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isArray = (value: unknown) => Array.isArray(value);
-const hasDocument = (value: unknown) => isObject(value) && isObject((value as { document?: unknown }).document);
+const hasDocument = (value: unknown) => isRecord(value) && isRecord(value.document);
 
 /** Maps request failures to safe interface copy; diagnostic ProblemDetails remain on the failure object. */
 export function describeFailure(
@@ -69,11 +57,19 @@ export function describeFailure(
     : translate(failure.message);
 }
 
-/**
- * Same-origin catalogue endpoints over `client`, by default the session's {@link catalogueHttp}; mutations are never
- * retried automatically. Payloads arrive in the API's `{ data }` envelope and failures as ProblemDetails; the public feed
- * alone keeps its unenveloped shape. Reads take the caller's cancellation signal.
- */
+/** @internal The refusals whose reason the API writes for the person: a broken rule, a lost write, an unusable file. */
+const ExplainedStatuses: readonly number[] = [400, 409, 413, 415, 422];
+
+/** Reads why a write was refused: the API's own sentence, which names the field or the rule, else `fallback`. */
+export function describeRefusal(
+  failure: ApiFailure,
+  translate?: Parameters<typeof describeFailure>[1],
+  fallback = describeFailure(failure, translate),
+): string {
+  return ExplainedStatuses.includes(failure.status) ? ApiFailureExtensions.reason(failure, { fallback }) : fallback;
+}
+
+/** Creates the client of products, collections, settings, import and the public feed; no write is retried. */
 export function createCatalogueApi(client: ApiClient = catalogueHttp) {
   const root = '/api/catalogue';
   const id = (value: string) => encodeURIComponent(value);
@@ -83,7 +79,7 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
       return client.get<ProductSummary[]>(`${root}/products`, {
         query: { ...filter },
         signal,
-        decode: shape(isArray, list(productSummary)),
+        decode: shape(Array.isArray, list(productSummary)),
       });
     },
     /** `GET /api/catalogue/products/{id}`: one product with its document and revision. */
@@ -113,40 +109,40 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
     },
     /** `GET /api/catalogue/products/stock`: every product's stock row. */
     stockRows(signal?: AbortSignal) {
-      return client.get<StockRow[]>(`${root}/products/stock`, { signal, decode: shape(isArray, list(stockRow)) });
+      return client.get<StockRow[]>(`${root}/products/stock`, { signal, decode: shape(Array.isArray, list(stockRow)) });
     },
     /** `PUT /api/catalogue/products/{id}/stock`: saves one product's stock. */
     saveStock(productId: string, expectedRevision: number, stock: Record<string, number> | null, madeToOrder: boolean) {
       return client.put<StockRow>(`${root}/products/${id(productId)}/stock`, {
         body: { expectedRevision, stock, madeToOrder },
-        decode: shape(isObject, stockRow),
+        decode: shape(isRecord, stockRow),
       });
     },
     /** `GET /api/catalogue/products/copy`: every product's copy row. */
     copyRows(signal?: AbortSignal) {
       return client.get<ProductCopyRow[]>(`${root}/products/copy`, {
         signal,
-        decode: shape(isArray, list(productCopyRow)),
+        decode: shape(Array.isArray, list(productCopyRow)),
       });
     },
     /** `PUT /api/catalogue/products/{id}/copy`: saves one product's copy in every language. */
     saveCopy(productId: string, expectedRevision: number, locales: ProductLocales) {
       return client.put<ProductCopyRow>(`${root}/products/${id(productId)}/copy`, {
         body: { expectedRevision, locales },
-        decode: shape(isObject, productCopyRow),
+        decode: shape(isRecord, productCopyRow),
       });
     },
     /** `GET /api/catalogue/products/{id}/revisions`: a product's saved revisions. */
     revisions(productId: string, signal?: AbortSignal) {
       return client.get<RevisionSummary[]>(`${root}/products/${id(productId)}/revisions`, {
         signal,
-        decode: shape(isArray),
+        decode: shape(Array.isArray),
       });
     },
     /** `GET /api/catalogue/products/{id}/revisions/{revision}`: one saved revision's document. */
     revision(productId: string, revision: number) {
       return client.get<ProductDocument>(`${root}/products/${id(productId)}/revisions/${revision}`, {
-        decode: shape(isObject, productDocument),
+        decode: shape(isRecord, productDocument),
       });
     },
     /** `POST /api/catalogue/products/{id}/revisions/{revision}/restore`: restores a revision as the next one. */
@@ -160,7 +156,7 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
     bulkStatus(productIds: string[], status: string) {
       return client.post<BulkResult>(`${root}/products/bulk/status`, {
         body: { productIds, status },
-        decode: shape(isObject),
+        decode: shape(isRecord),
       });
     },
     /** `POST /api/catalogue/products/bulk/pricing`: adjusts the prices of a selection. */
@@ -173,13 +169,10 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
     ) {
       return client.post<BulkResult>(`${root}/products/bulk/pricing`, {
         body: { productIds, mode, value, roundTo, tier },
-        decode: shape(isObject),
+        decode: shape(isRecord),
       });
     },
-    /**
-     * `POST /api/catalogue/products/{id}/media`: a multipart image upload; the client sends `FormData` as it is, with the
-     * browser's boundary.
-     */
+    /** `POST /api/catalogue/products/{id}/media`: uploads one image over the revision the product was read at. */
     uploadImage(productId: string, file: File, role: string, expectedRevision: number) {
       const form = new FormData();
       form.append('file', file);
@@ -194,7 +187,14 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
     listCollections(signal?: AbortSignal) {
       return client.get<CollectionDetail[]>(`${root}/collections`, {
         signal,
-        decode: shape(isArray, list(collectionDetail)),
+        decode: shape(Array.isArray, list(collectionDetail)),
+      });
+    },
+    /** `GET /api/catalogue/collections/{id}`: one collection with its revision. */
+    getCollection(collectionId: string, signal?: AbortSignal) {
+      return client.get<CollectionDetail>(`${root}/collections/${id(collectionId)}`, {
+        signal,
+        decode: shape(hasDocument, collectionDetail),
       });
     },
     /** `POST /api/catalogue/collections` creates a collection; `PUT /api/catalogue/collections/{id}` saves one. */
@@ -217,26 +217,29 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
           })
         : client.post<CollectionDetail>(`${root}/collections`, { body, decode: shape(hasDocument, collectionDetail) });
     },
-    /** `DELETE /api/catalogue/collections/{id}`: deletes a collection; its products remain. */
-    deleteCollection(collectionId: string) {
-      return client.delete(`${root}/collections/${id(collectionId)}`, { response: 'empty' });
+    /** `DELETE /api/catalogue/collections/{id}?expectedRevision=`: deletes a collection at the revision seen. */
+    deleteCollection(collectionId: string, expectedRevision: number) {
+      return client.delete(`${root}/collections/${id(collectionId)}`, {
+        query: { expectedRevision },
+        response: 'empty',
+      });
     },
     /** `GET /api/catalogue/settings`: the catalogue settings, their revision and the import source. */
     getSettings(signal?: AbortSignal) {
-      return client.get<SettingsEnvelope>(`${root}/settings`, { signal, decode: shape(isObject, settingsEnvelope) });
+      return client.get<SettingsEnvelope>(`${root}/settings`, { signal, decode: shape(isRecord, settingsEnvelope) });
     },
     /** `PUT /api/catalogue/settings`: saves the settings against the revision they were edited from. */
     saveSettings(settings: CatalogueSettings, expectedRevision: number) {
       return client.put<SettingsEnvelope>(`${root}/settings`, {
         body: { settings, expectedRevision },
-        decode: shape(isObject, settingsEnvelope),
+        decode: shape(isRecord, settingsEnvelope),
       });
     },
     /** `POST /api/catalogue/import/workspace`: imports the configured products folder. */
     importWorkspace(updateExisting: boolean, includeReferenceImages: boolean) {
       return client.post<ImportReport>(`${root}/import/workspace`, {
-        body: { sourceRoot: null, updateExisting, includeReferenceImages },
-        decode: shape(isObject),
+        body: { updateExisting, includeReferenceImages },
+        decode: shape(isRecord),
       });
     },
     /** `GET /api/public/catalogue`: the public feed, unenveloped, as Marketing and Blog read it. */
@@ -246,7 +249,7 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
         query: { locale },
         signal,
         unwrap: false,
-        decode: shape(isObject),
+        decode: shape(isRecord),
       });
     },
   } as const;
@@ -254,8 +257,10 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
 
 export type CatalogueApi = ReturnType<typeof createCatalogueApi>;
 
+/** The catalogue endpoints over the session's transport. */
 export const catalogueApi = createCatalogueApi();
 
+/** The addresses of the data downloads; the browser opens them as links. */
 export const catalogueExports = {
   json: '/api/catalogue/export/catalogue.json',
   csv: '/api/catalogue/export/prices.csv',

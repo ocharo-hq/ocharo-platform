@@ -1,10 +1,6 @@
 import type { BrandKit } from '../../domain/catalogue/BrandKit';
 
-/**
- * Reads the published brand kit from the Brand API root (`OCHARO_BRAND_API_URL`, not the Brand app's address); public
- * brand endpoints allow cross-origin reads. Null when no root is configured or the Brand service is not running, so
- * print falls back to text.
- */
+/** Reads the published brand kit from the Brand API; null when none is configured or it does not answer. */
 export async function fetchBrandKit(
   brandApiUrl: string | null,
   fetchImplementation: typeof fetch = globalThis.fetch,

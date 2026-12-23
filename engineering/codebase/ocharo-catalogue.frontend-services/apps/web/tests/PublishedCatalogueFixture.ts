@@ -79,6 +79,7 @@ export function fixture() {
           heightMm: 297,
           productIds: [],
           imageUrl: pinned('page-one.png'),
+          previewUrl: pinned('page-one.png/preview'),
           pdfUrl: pinned('page-one.pdf'),
         },
       ],

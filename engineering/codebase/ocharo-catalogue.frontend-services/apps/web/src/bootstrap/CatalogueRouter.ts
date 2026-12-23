@@ -8,17 +8,13 @@ import {
 
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import type { CatalogueSection } from '../domain/shared/CatalogueSections';
+import { DocumentTitleSuffix } from '../domain/shared/DocumentTitle';
 import {
   ensureSession,
   identityStrategy,
   sessionReachable,
   SignInErrorParameter,
 } from '../integration/common/IdentitySession';
-import AppLayout from './AppLayout.vue';
-import PublicReaderLayout from './PublicReaderLayout.vue';
-
-/** The app name after each place's title in the document title. */
-export const DocumentTitleSuffix = 'Ocharo Catalogue';
 
 /** Whether `pathname` is the published reader (`/c/{slug}`): anonymous, with no operator session or app menu. */
 export function isPublicReaderPath(pathname: string): boolean {
@@ -27,20 +23,12 @@ export function isPublicReaderPath(pathname: string): boolean {
 
 const { t } = useUiLocale();
 
-/**
- * A place's metadata. `label` is the English source the breadcrumb and the document title translate; `section` names
- * the sidebar entry the place belongs to, `null` for a place outside every section.
- */
+/** Builds a place's metadata: its English name, and the sidebar section it belongs to, or `null` for none. */
 function place(label: string, section: CatalogueSection | null): RouteHandle {
   return { label, section, title: () => t(label) };
 }
 
-/**
- * Lets a signed-in person into the operator frame once the session settles. Without a session it leaves for sign-in at
- * Ocharo's Identity, replacing this address, and holds the navigation while the browser leaves, so the splash stays
- * up. A failed sign-in's return (`signInError`) and a session read the API did not answer open the frame instead, which
- * offers sign-in; a misconfigured client never loops. The published reader is outside this guard.
- */
+/** Lets a signed-in person into the operator frame, and sends anyone else to sign in at Ocharo's Identity. */
 export const requireCatalogueSession: RouteGuard = async ({ to }): Promise<GuardDecision> => {
   if (await ensureSession()) return true;
   if (SignInErrorParameter in to.query || !sessionReachable()) return true;
@@ -48,15 +36,11 @@ export const requireCatalogueSession: RouteGuard = async ({ to }): Promise<Guard
   return new Promise<never>(() => {});
 };
 
-/**
- * Code-split, directly addressable places. Every authoring place renders inside the operator frame; the published
- * reader keeps its own header. Prices, product copy and the print sheet are retained product-wide tools: they sit
- * under Products and stay out of the sidebar, as the product editor and the PDF designer supersede them.
- */
+/** The app's code-split places: the authoring ones inside the operator frame, the published reader in its own. */
 export const catalogueRoutes: RouteConfig = [
   {
     path: '/c/:slug',
-    layout: PublicReaderLayout,
+    lazy: () => import('./PublicReaderLayout.vue'),
     children: [
       {
         index: true,
@@ -66,7 +50,8 @@ export const catalogueRoutes: RouteConfig = [
     ],
   },
   {
-    layout: AppLayout,
+    // Code-split like the pages, so a published edition's visitor never downloads the operator's frame.
+    lazy: () => import('./AppLayout.vue'),
     guard: requireCatalogueSession,
     children: [
       {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import CatalogueEditionPage from '../src/presentation/public/CatalogueEditionPage.vue';
@@ -78,7 +79,9 @@ describe('native published catalogue reader', () => {
     const button = wrapper.findAll('button').find((item) => item.text() === 'PDF pages')!;
     await button.trigger('click');
     expect(wrapper.find('.pdf-reader').exists()).toBe(true);
-    expect(wrapper.find('.pdf-reader img').attributes('src')).toBe(pinned('page-one.png'));
+    expect(wrapper.find('.pdf-reader img').attributes('src')).toBe(pinned('page-one.png/preview'));
+    const print = wrapper.find('.pdf-reader source[media="print"]');
+    expect(print.attributes('srcset')).toBe(pinned('page-one.png'));
     expect(wrapper.find('.pdf-reader a[download]').attributes('href')).toBe(pinned('page-one.pdf'));
     wrapper.unmount();
   });
@@ -105,7 +108,7 @@ describe('native published catalogue reader', () => {
     expect(notices).toHaveBeenCalledOnce();
     expect(notices.mock.calls[0]?.[0].description).toContain('Please retry');
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     await flushPromises();
     await vi.advanceTimersByTimeAsync(400);
     await flushPromises();

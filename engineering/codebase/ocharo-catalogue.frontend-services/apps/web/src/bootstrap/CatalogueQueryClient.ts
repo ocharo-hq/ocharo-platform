@@ -3,11 +3,7 @@ import { createQueryClient } from '@wod-sdk-beta/fe/query';
 
 import { identityBridge } from '../integration/common/IdentitySession';
 
-/**
- * Pins Catalogue's query engine: one client bound to the session, so a sign-out, an expiry or another person or
- * organization clears every private read. Reads never retry on their own; each reports its own failure in Catalogue's
- * copy, so the client has no global error seam.
- */
+/** Creates the query client bound to the session, so another session never reads this one's cache. */
 export function createCatalogueQueryClient() {
   return createQueryClient({ scope: identityBridge.scope, retry: { ...DefaultRetryPolicy, maxRetries: 0 } });
 }

@@ -1,4 +1,5 @@
 import type { UiMessageTable } from './UiMessages';
+/** Maps the loading, empty and unavailable phrases to Uzbek and Russian. */
 export const catalogueResultUiMessages: UiMessageTable = {
   'Pieces by size': { uz: 'O‘lchamlar bo‘yicha donalar', ru: 'Количество по размерам' },
   'Only availability is public; exact quantities stay private.': {

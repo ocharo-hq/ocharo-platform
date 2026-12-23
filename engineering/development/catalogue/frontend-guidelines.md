@@ -1,6 +1,6 @@
 # ventures.ocharo-catalogue — Frontend Development Guidelines
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
 Defer to `wow-two-ws/conventions/development/frontend/`.
 
@@ -16,8 +16,8 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   JSON leaves null fields out, so `integration/catalogue/CatalogueWire.ts` (and the edition decoder) restore them as
   `null` for the app's models. The public feed (`/api/public/catalogue`) alone stays unenveloped (`unwrap: false`).
 - Every endpoint returns a `Result`: `integration/catalogue/CatalogueApi.ts`, `integration/design/DesignApi.ts` (multipart
-  release preparation included), the design images an export reads (`fetchDesignImage` in `DesignExport.ts`) and the API
-  status (`BuildIdentityApi.ts`); none throws for a request failure. `describeFailure` maps a failure to safe copy.
+  release preparation included), the design images an export reads (`fetchDesignImage` in `DesignImageLoader.ts`) and the
+  API status (`BuildIdentityApi.ts`); none throws for a request failure. `describeFailure` maps a failure to safe copy.
 - Session: `integration/common/IdentitySession.ts` holds the SDK `createBffStrategy` (`/api/identity`: `GET /session`,
   `GET /sign-in?returnUrl=`, `POST /sign-out`, tab sync, refresh before `expiresAt`), the `createAuthBridge` keyed by
   person and organization, and `catalogueHttp`, the one `createApiClient` every private call rides (CSRF token on unsafe
@@ -26,13 +26,21 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   commands through `useBffAuth`. The layout route's guard (`requireCatalogueSession` in `CatalogueRouter.ts`) awaits the
   session and leaves for sign-in without one; a `signInError` return or a session read the API did not answer opens the
   frame, which says so and offers sign-in in another tab. The published reader reads no session until the frame is entered.
+- One tab, several people: `AppLayout.vue` keys every page by person, organization and path, so another person who signs
+  in gets a page of their own. An ended session keeps the page, its edits and its owner. What a page keeps goes through
+  `usePersonalStorage()`, called in its setup; a write that follows another one asks `usePageOwner()` first. A page in a
+  modal shows `SessionConnection` inside it, where it can be reached.
 - Server reads: the catalogue settings (`application/catalogue/UseCatalogueSettings.ts`, key
   `CatalogueQueryKeys.settings`) and the Brand kit sit in the SDK query cache; `bootstrap/CatalogueQueryClient.ts` binds
   the client to the bridge's scope, so sign-out, expiry or another person or organization clears them. Reads do not
   retry on their own. Page grids keep their own reads, refreshed through the toolbar.
 - Local state goes through the SDK storage seam (JSON): the interface language (`ocharo.operator.locale`) and a guest's
-  saved pieces (`ocharo.catalogue.saved-pieces`) in `localStorage`, a designer's recovery copy
-  (`ocharo-catalogue-design:{id}`) in this tab's `sessionStorage` through `integration/common/SessionStorageBroker.ts`.
+  saved pieces (`ocharo.catalogue.saved-pieces`) in `localStorage`; recovery copies of unsaved edits in this tab's
+  `sessionStorage` under `ocharo-catalogue:{person and organization}:`, then `product:{id|new}`, `copy`, `stock`,
+  `prices`, `settings`, `collection`, `gallery` (the catalogue settings dialog) or `design:{id}`.
+  `application/common/UseRecoveryCopy.ts` keeps a page's copy and offers it back; editing waits for the answer.
+- A save refused as stale is joined with the stored version part by part: `domain/catalogue/PartExtensions.ts` joins
+  images and questions by id and stock by size. Only a part both changed keeps the operator's, and the choice names it.
 - Controls: SDK `Button`, `Card`, `Badge`, `Field`, `LabelText` and form fields (`TextInput`, `TextAreaInput`,
   `NumberInput`, `SearchInput`, `CheckboxField`, `SliderInput`, `ColorPicker`, `TagsInput`, `SegmentedPicker`,
   `SelectPicker` through `CatalogueSelect`); `index.css` keeps no hand-styled control utilities. The designer canvases,
@@ -47,7 +55,9 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   `colorModeScript` for `ocharo.catalogue.theme`. The sidebar rail choice is stored under
   `ocharo.catalogue.sidebar-collapsed`.
 - `application/shared/UseOcharoApps.ts` is the config seam. Startup reads `/api/runtime-config` (3 s bound) ahead of
-  the `VITE_` build values and the local defaults. Keys: `OCHARO_DESK_URL`, `OCHARO_CATALOGUE_URL`, `OCHARO_STUDIO_URL`,
+  the `VITE_` build values, and in development alone the local-run addresses. An app without an address is left out of
+  the menu, and without a Brand API root the print sheet says that Brand is not connected.
+  Keys: `OCHARO_DESK_URL`, `OCHARO_CATALOGUE_URL`, `OCHARO_STUDIO_URL`,
   `OCHARO_MARKETING_URL`, `OCHARO_EDITORIAL_URL`, `OCHARO_BRAND_URL`, `OCHARO_ATLAS_URL`, `OCHARO_WEAR_URL`,
   `OCHARO_BLOG_URL` (served at runtime) and `OCHARO_BRAND_API_URL` (build-time only, the print sheet's Brand API).
 - The account menu holds appearance, interface language and the Catalogue and API versions; with an Ocharo session it

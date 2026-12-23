@@ -1,23 +1,25 @@
 <script setup lang="ts">
-import CatalogueSelect from '../common/CatalogueSelect.vue';
-import { useRefresh } from '@wod-sdk-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
-import RefreshButton from '../common/RefreshButton.vue';
-import ResultEmpty from '../common/ResultEmpty.vue';
-import TableSkeletonRows from '../common/TableSkeletonRows.vue';
-import ContentSkeleton from '../common/ContentSkeleton.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { Printer } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Button, RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
 import { CheckboxField, ToggleGroup, ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
 import { useBrandKit, useCatalogueSettings, usePublicCatalogue } from '../../application/catalogue';
+import { useUiLocale } from '../../application/shared/UseUiLocale';
 import type { LocaleCode, PublicProduct } from '../../domain/catalogue/CatalogueModels';
 import { formatUzs, locales } from '../../domain/catalogue/CatalogueRules';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
+import { orderProductSizes } from '../../domain/catalogue/ProductSizes';
+import CatalogueSelect from '../common/CatalogueSelect.vue';
+import ContentSkeleton from '../common/ContentSkeleton.vue';
+import ResultEmpty from '../common/ResultEmpty.vue';
+import TableSkeletonRows from '../common/TableSkeletonRows.vue';
 
-/** Print-ready lookbook / price sheet built from the public feed (what other platforms see). */
+/** Renders a lookbook or an order sheet to print, built from the public feed. */
 defineOptions({ name: 'PrintPage' });
+/** @internal The longest a print waits for the sheet's images (ms). */
+const ImageWaitLimitMs = 10_000;
 const settings = useCatalogueSettings();
 const feed = usePublicCatalogue();
 const brand = useBrandKit();
@@ -30,19 +32,21 @@ const resultBusy = computed(() => feed.loading.value || refreshing.value);
 const collection = ref('');
 const showPrices = ref(true);
 const mode = ref<'lookbook' | 'order'>('lookbook');
-const orderSizes = computed(() => {
-  const all = new Set<string>();
-  for (const p of products.value) for (const size of p.sizes) all.add(size);
-  const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-  return [...all].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b));
-});
+const sheetRegion = useTemplateRef<HTMLElement>('sheet');
+const printing = ref(false);
+let isLeft = false;
+const orderSizes = computed(() =>
+  orderProductSizes(
+    products.value.flatMap((p) => p.sizes),
+    settings.settings.value?.sizePreset,
+  ),
+);
 const labels = {
   uz: {
     title: 'Katalog',
     sizes: 'O‘lchamlar',
     piece: '1 dona',
     bulk: 'dan ortiq',
-    from: 'dan',
     order: 'Buyurtma varag‘i',
     product: 'Mahsulot',
     wholesale: 'Ulgurji narx',
@@ -58,7 +62,6 @@ const labels = {
     sizes: 'Размеры',
     piece: '1 шт.',
     bulk: 'и более',
-    from: 'от',
     order: 'Бланк заказа',
     product: 'Изделие',
     wholesale: 'Оптовая цена',
@@ -74,7 +77,6 @@ const labels = {
     sizes: 'Sizes',
     piece: '1 piece',
     bulk: 'and more',
-    from: 'from',
     order: 'Order sheet',
     product: 'Product',
     wholesale: 'Wholesale price',
@@ -107,11 +109,32 @@ function sizeOpen(p: PublicProduct, size: string) {
 function chooseMode(value: string | readonly string[] | null) {
   if (value === 'lookbook' || value === 'order') mode.value = value;
 }
-function printSheet() {
-  window.print();
+/** Settles once every image of the sheet is decoded or has failed, or the wait runs out. */
+async function imagesReady() {
+  const images = [...(sheetRegion.value?.querySelectorAll('img') ?? [])];
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.all(images.map((image) => image.decode().catch(() => undefined))),
+    new Promise((resolve) => {
+      limit = setTimeout(resolve, ImageWaitLimitMs);
+    }),
+  ]);
+  clearTimeout(limit);
+}
+/** Prints the sheet with its images in place; a language change or a leave during the wait cancels the print. */
+async function printSheet() {
+  if (printing.value) return;
+  const clicked = feed.catalogue.value;
+  printing.value = true;
+  await imagesReady();
+  printing.value = false;
+  if (!isLeft && feed.catalogue.value === clicked) window.print();
 }
 watch(locale, (value) => feed.load(value));
 onMounted(() => feed.load(locale.value));
+onBeforeUnmount(() => {
+  isLeft = true;
+});
 </script>
 
 <template>
@@ -123,19 +146,22 @@ onMounted(() => feed.load(locale.value));
         <p class="text-sm text-muted-foreground">
           {{ t('Only active products are included. Choose “Save as PDF” in the print dialog.') }}
         </p>
+        <p v-if="!brand.isConnected" role="status" class="mt-1 text-sm text-muted-foreground">
+          {{ t('Brand is not connected here, so the sheet prints without its logo and links.') }}
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <CatalogueSelect
           :model-value="locale"
           :label="t('Content language')"
-          class="w-36"
+          width="9rem"
           :options="locales.map((code) => ({ value: code, label: languageNames[code] }))"
           @update:model-value="locale = $event as LocaleCode"
         />
         <CatalogueSelect
           v-model="collection"
           :label="t('Collection')"
-          class="w-48"
+          width="12rem"
           :options="[
             { value: '', label: t('All products') },
             ...(feed.catalogue.value?.collections ?? []).map((item) => ({ value: item.id, label: item.name })),
@@ -151,8 +177,9 @@ onMounted(() => feed.load(locale.value));
           <ToggleInput value="order">{{ t('Order sheet') }}</ToggleInput>
         </ToggleGroup>
         <CheckboxField v-if="mode === 'lookbook'" v-model="showPrices" :label="t('Prices')" />
-        <RefreshButton :busy="resultBusy" @refresh="refresh" /><Button
+        <RefreshButton size="md" :is-refreshing="resultBusy" @click="refresh" /><Button
           :is-disabled="resultBusy || !feed.loaded.value"
+          :is-loading="printing"
           @click="printSheet"
         >
           <template #leading><Icon :icon="Printer" :size="15" /></template>
@@ -161,7 +188,7 @@ onMounted(() => feed.load(locale.value));
       </div>
     </div>
 
-    <div class="catalogue-result-region">
+    <div ref="sheet" class="catalogue-result-region">
       <ContentSkeleton
         v-if="resultBusy && !feed.loaded.value && mode === 'lookbook'"
         :cards="6"

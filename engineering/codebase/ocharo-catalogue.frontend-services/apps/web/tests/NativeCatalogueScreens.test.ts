@@ -5,6 +5,7 @@ import CatalogueGalleryPage from '../src/presentation/design/CatalogueGalleryPag
 import CatalogueWebDesignerPage from '../src/presentation/design/CatalogueWebDesignerPage.vue';
 import CatalogueWebPreview from '../src/presentation/design/CatalogueWebPreview.vue';
 import { designApi } from '../src/integration/design/DesignApi';
+import { RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import type { DesignDocument } from '../src/domain/design/EditorModels';
@@ -35,7 +36,7 @@ vi.mock('../src/integration/design/DesignApi', async (importOriginal) => ({
     duplicate: vi.fn(),
     archive: vi.fn(),
     revisions: vi.fn(),
-    releases: vi.fn(),
+    releases: vi.fn(async () => ResultExtensions.ok([])),
     preparation: vi.fn(),
     prepare: vi.fn(),
     publish: vi.fn(),
@@ -243,7 +244,7 @@ describe('native catalogue screens', () => {
     const { wrapper } = await open(CatalogueWebDesignerPage, '/catalogues/' + documentFixture().id + '/web');
     const title = wrapper.find('input[maxlength="160"]').element;
     vi.mocked(designApi.get).mockResolvedValue(unreachable());
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     await flushPromises();
     expect(wrapper.find('input[maxlength="160"]').element).toBe(title);
     expect(wrapper.find('input[maxlength="160"]').element).toHaveProperty('value', 'Woven days');
@@ -270,7 +271,7 @@ describe('native catalogue screens', () => {
     expect(wrapper.text()).toContain('Content unavailable');
     expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false);
     expect(messages).toContain(UnreachableCopy);
-    expect(wrapper.find('.catalogue-refresh').text()).toContain('Refresh');
+    expect(wrapper.findComponent(RefreshButton).text()).toContain('Refresh');
     expect(wrapper.text()).not.toContain('Create your first catalogue.');
     wrapper.unmount();
   });
@@ -292,15 +293,15 @@ describe('native catalogue screens', () => {
   it('cancels dirty designer refresh before starting skeletons or replacing the draft', async () => {
     const { wrapper } = await open(CatalogueWebDesignerPage, '/catalogues/' + documentFixture().id + '/web');
     await wrapper.find('input[maxlength="160"]').setValue('Local catalogue title');
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     expect(confirmation.value).not.toBeNull();
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).not.toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).not.toBe('true');
     expect(wrapper.findAll('[data-loading="true"]')).toHaveLength(0);
     resolveConfirmation(false);
     await flushPromises();
     expect(designApi.get).toHaveBeenCalledTimes(1);
     expect(wrapper.find('input[maxlength="160"]').element).toHaveProperty('value', 'Local catalogue title');
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).not.toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).not.toBe('true');
     expect(wrapper.findAll('[data-loading="true"]')).toHaveLength(0);
     wrapper.unmount();
   });

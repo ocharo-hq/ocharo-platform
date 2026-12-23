@@ -1,3 +1,4 @@
+import { CatalogueLimits } from './CatalogueLimits';
 import type {
   LocaleCode,
   MediaRole,
@@ -6,14 +7,16 @@ import type {
   ProductLocale,
   ProductStatus,
 } from './CatalogueModels';
+import { ProductNameExtensions } from './ProductNameExtensions';
 
-/** English vocabulary for the operator interface: the product statuses and the media roles. */
+/** Maps each product status to its name. */
 export const statusLabels: Record<ProductStatus, string> = {
   draft: 'Draft',
   active: 'In catalogue',
   archived: 'Archived',
 };
 
+/** Maps each image role to its name. */
 export const roleLabels: Record<MediaRole, string> = {
   cutout: 'Cutout',
   model: 'On model',
@@ -23,6 +26,7 @@ export const roleLabels: Record<MediaRole, string> = {
   fabric: 'Fabric',
 };
 
+/** The core content languages, each part of every product. */
 export const locales: LocaleCode[] = ['uz', 'ru', 'en'];
 
 /** Formats an UZS amount with thin grouping: 130 000 UZS. */
@@ -33,7 +37,7 @@ export function formatUzs(value: number | null | undefined): string {
 
 /** Why a product cannot be activated yet, or null. Mirrors the API rule. */
 export function activationProblem(document: Pick<ProductDocument, 'locales' | 'media'>): string | null {
-  if (!document.locales.uz.name?.trim()) return 'An active product needs an Uzbek name.';
+  if (!ProductNameExtensions.resolve(document.locales)) return 'An active product needs a name.';
   if (!document.media.some((media) => media.isActive !== false))
     return 'An active product needs at least one active image.';
   return null;
@@ -74,6 +78,12 @@ export function toInput(document: ProductDocument, expectedRevision?: number): P
   };
 }
 
+/** Why the API would refuse a unit price, or null: it takes whole UZS up to its limit. */
+export function priceProblem(value: number): string | null {
+  const isPrice = Number.isInteger(value) && value >= 0 && value <= CatalogueLimits.UnitPrice;
+  return isPrice ? null : `Enter a whole price from 0 to ${formatUzs(CatalogueLimits.UnitPrice)}.`;
+}
+
 /** Validates price tiers the same way the API does; returns a message or null. */
 export function tierProblem(
   tiers: { minimumQuantity: number; maximumQuantity: number | null; unitPrice: number }[],
@@ -85,7 +95,8 @@ export function tierProblem(
       return 'Minimum quantity must be a whole number of at least 1.';
     if (tier.maximumQuantity !== null && tier.maximumQuantity < tier.minimumQuantity)
       return 'Maximum quantity cannot be less than minimum quantity.';
-    if (!Number.isFinite(tier.unitPrice) || tier.unitPrice < 0) return 'Enter a valid price.';
+    const problem = priceProblem(tier.unitPrice);
+    if (problem) return problem;
     const next = sorted[i + 1];
     if (next && (tier.maximumQuantity === null || tier.maximumQuantity >= next.minimumQuantity))
       return 'Price ranges overlap; only the last range can be open-ended.';

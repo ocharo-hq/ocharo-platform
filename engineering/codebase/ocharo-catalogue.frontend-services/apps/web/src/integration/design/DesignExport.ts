@@ -1,69 +1,41 @@
-import { ApiFailureFactory, type ApiClient, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { ReleaseByteLimits, toMebibytes } from '../../domain/design/DesignBounds';
 import { selectDesignPages } from '../../domain/design/DesignPageSelection';
 import {
-  isSafeDesignSource,
+  DesignRefusal,
   type DesignElement,
   type DesignPage,
   type DesignSnapshot,
 } from '../../domain/design/EditorModels';
-
-import { catalogueHttp } from '../common/IdentitySession';
+import { createDesignImageLoader, type DesignImageLoader } from './DesignImageLoader';
+import { pageUnit, pdfResolution, RenderResolution } from './DesignRaster';
 import { layoutDesignText } from './DesignTextLayout';
 
-/** How long an export waits for one image before calling it unavailable. */
-export const DesignImageTimeoutMs = 30_000;
-
-/** The image types an export draws; anything else in a design is refused. */
-const DesignImageType = /^image\/(png|jpeg|svg\+xml|webp)/;
-
-/**
- * `GET {src}` over the session's client, for a bundled template image or an organization-protected media route only,
- * never a remote URL: the image's bytes, with cancellation and a bounded wait. A refused source and an image of another
- * type are `validation` and `protocol` failures.
- */
-export async function fetchDesignImage(
-  src: string,
-  signal?: AbortSignal,
-  client: ApiClient = catalogueHttp,
-): Promise<Result<Blob, ApiFailure>> {
-  if (!isSafeDesignSource(src)) return ResultExtensions.fail(ApiFailureFactory.create('validation'));
-  const timeout = AbortSignal.timeout(DesignImageTimeoutMs);
-  const image = await client.get(src, {
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-    response: 'blob',
-  });
-  if (!image.ok || DesignImageType.test(image.value.type)) return image;
-  return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+/** Defines how one export runs beside the interface. */
+export interface DesignExportOptions {
+  /** Stops the work before its next image, element or page. */
+  readonly signal?: AbortSignal;
+  /** The image loads shared with the page check; the export's own when omitted. */
+  readonly images?: DesignImageLoader;
+  /** Emits the page being drawn, counted from 1, and how many there are. */
+  readonly onPage?: (page: number, total: number) => void;
 }
 
-/**
- * Decodes a design image for the canvas. A failed read stops the export with the designer's copy for it: a refused
- * source, an unsupported type or an unavailable image.
- */
-export async function loadDesignImage(src: string, signal?: AbortSignal): Promise<HTMLImageElement> {
-  const read = await fetchDesignImage(src, signal);
-  if (!read.ok) {
-    if (read.failure.code === 'validation') throw new Error('This image source cannot be exported.');
-    if (read.failure.code === 'protocol') throw new Error('Unsupported image in design.');
-    throw new Error('An image is unavailable. Refresh the product library and retry the export.');
-  }
-  const blob = read.value;
-  const url = URL.createObjectURL(blob);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return image;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/** Represents the files a prepared release uploads. */
+export interface CatalogueRenderBundle {
+  pdf: Blob;
+  pages: { id: string; png: Blob; pdf: Blob }[];
 }
+
+const PdfCreator = 'Ocharo Catalogue';
+const PageImageType = 'image/jpeg';
+const PageImageQuality = 0.96;
+const Base64BytesPerCharacter = 3 / 4;
+
 async function drawElement(
   context: CanvasRenderingContext2D,
   element: DesignElement,
   unit: number,
-  imageLoader: typeof loadDesignImage,
+  images: DesignImageLoader,
 ): Promise<void> {
   if (element.opacity === 0) return;
   const { x, y, width, height } = element;
@@ -82,7 +54,7 @@ async function drawElement(
   }
   context.clip();
   if (element.type === 'image' && element.src) {
-    const image = await imageLoader(element.src);
+    const image = await images.load(element.src);
     const fit =
       element.fit === 'contain'
         ? Math.min(w / image.width, h / image.height)
@@ -118,28 +90,76 @@ async function drawElement(
   }
   context.restore();
 }
-/** Renders the same normalized millimetre geometry used by the editable preview. */
-export async function renderDesignPage(
+
+/** Draws a page with the editable preview's millimetre geometry and frees its canvas once `use` is done. */
+async function withPageCanvas<T>(
   page: DesignPage,
-  dpi = 240,
-  imageLoader: typeof loadDesignImage = loadDesignImage,
-): Promise<HTMLCanvasElement> {
+  resolution: RenderResolution,
+  { signal, images = createDesignImageLoader(signal) }: DesignExportOptions,
+  use: (canvas: HTMLCanvasElement) => Promise<T> | T,
+): Promise<T> {
   await document.fonts.ready;
-  const unit = Math.min(
-    dpi / 25.4,
-    8192 / Math.max(page.width, page.height),
-    Math.sqrt(12_000_000 / (page.width * page.height)),
-  );
+  const unit = pageUnit(page, resolution);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(page.width * unit);
-  canvas.height = Math.round(page.height * unit);
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas export is unavailable in this browser.');
-  context.fillStyle = page.background;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  for (const element of page.elements) await drawElement(context, element, unit, imageLoader);
-  return canvas;
+  try {
+    canvas.width = Math.round(page.width * unit);
+    canvas.height = Math.round(page.height * unit);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Canvas export is unavailable in this browser.');
+    context.fillStyle = page.background;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    for (const element of page.elements) {
+      signal?.throwIfAborted();
+      await drawElement(context, element, unit, images);
+    }
+    signal?.throwIfAborted();
+    return await use(canvas);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }
+
+/** Draws the pages in order, handing the browser a turn before each so the progress shows and Cancel is heard. */
+async function drawPages(
+  snapshot: DesignSnapshot,
+  options: DesignExportOptions,
+  use: (canvas: HTMLCanvasElement, page: DesignPage, index: number) => Promise<void> | void,
+): Promise<void> {
+  const { signal, onPage, images = createDesignImageLoader(signal) } = options;
+  signal?.throwIfAborted();
+  images.preload(snapshot.pages);
+  for (const [index, page] of snapshot.pages.entries()) {
+    onPage?.(index + 1, snapshot.pages.length);
+    await new Promise((resolve) => setTimeout(resolve));
+    await withPageCanvas(page, pdfResolution(snapshot.kind), { signal, images }, (canvas) => use(canvas, page, index));
+  }
+}
+
+const orientation = (page: DesignPage) => (page.width > page.height ? 'landscape' : 'portrait');
+
+/** Loads the PDF writer and answers a factory of documents that open on a page. */
+async function pdfFactory(title: string) {
+  const { jsPDF } = await import('jspdf');
+  return (page: DesignPage) => {
+    const pdf = new jsPDF({
+      orientation: orientation(page),
+      unit: 'mm',
+      format: [page.width, page.height],
+      compress: true,
+    });
+    pdf.setProperties({ title, creator: PdfCreator });
+    return pdf;
+  };
+}
+
+function toPng(canvas: HTMLCanvasElement, failure: string): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((value) => (value ? resolve(value) : reject(new Error(failure))), 'image/png'),
+  );
+}
+
+/** Downloads a file under a name, and frees it once the browser has taken it. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -148,6 +168,8 @@ export function downloadBlob(blob: Blob, filename: string): void {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
+
+/** Builds a file name from a catalogue's title. */
 export function safeFilename(title: string): string {
   return (
     title
@@ -157,115 +179,107 @@ export function safeFilename(title: string): string {
       .slice(0, 100) || 'ocharo-design'
   );
 }
-/** PDF uses high-resolution page images to retain source scripts and exact image crops. */
+
+/** Downloads the chosen pages as one PDF of page images, which keep source scripts and exact image crops. */
 export async function exportDesignPdf(
   snapshot: DesignSnapshot,
   title: string,
-  progress: (page: number, total: number) => void,
-  pageIds?: readonly string[],
+  options: DesignExportOptions & { readonly pageIds?: ReadonlyArray<string> } = {},
 ): Promise<void> {
-  const checked = selectDesignPages(snapshot, pageIds),
-    first = checked.pages[0]!;
-  const loadedImages = new Map<string, Promise<HTMLImageElement>>();
-  const imageLoader: typeof loadDesignImage = (src) => {
-    let image = loadedImages.get(src);
-    if (!image) {
-      image = loadDesignImage(src);
-      loadedImages.set(src, image);
-    }
-    return image;
-  };
-  const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({
-    orientation: first.width > first.height ? 'landscape' : 'portrait',
-    unit: 'mm',
-    format: [first.width, first.height],
-    compress: true,
+  const { pageIds, signal } = options;
+  const checked = selectDesignPages(snapshot, pageIds);
+  const createPdf = await pdfFactory(title);
+  const pdf = createPdf(checked.pages[0]!);
+  await drawPages(checked, options, (canvas, page, index) => {
+    if (index) pdf.addPage([page.width, page.height], orientation(page));
+    pdf.addImage(canvas.toDataURL(PageImageType, PageImageQuality), 'JPEG', 0, 0, page.width, page.height);
   });
-  pdf.setProperties({ title, creator: 'Ocharo Catalogue' });
-  for (let i = 0; i < checked.pages.length; i++) {
-    const page = checked.pages[i]!;
-    progress(i + 1, checked.pages.length);
-    if (i) pdf.addPage([page.width, page.height], page.width > page.height ? 'landscape' : 'portrait');
-    const canvas = await renderDesignPage(page, checked.kind === 'business-card' ? 600 : 240, imageLoader);
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, page.width, page.height);
-    canvas.width = 0;
-    canvas.height = 0;
-  }
-  downloadBlob(
-    pdf.output('blob'),
-    `${safeFilename(title)}${pageIds ? `-pages-${checked.pages.map((page) => snapshot.pages.findIndex((item) => item.id === page.id) + 1).join('-')}` : ''}.pdf`,
-  );
-}
-export async function exportDesignPng(page: DesignPage, title: string): Promise<void> {
-  const canvas = await renderDesignPage(page, 300);
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((value) => (value ? resolve(value) : reject(new Error('PNG export failed.'))), 'image/png'),
-  );
-  downloadBlob(blob, `${safeFilename(title)}-${safeFilename(page.title)}.png`);
-  canvas.width = 0;
-  canvas.height = 0;
+  signal?.throwIfAborted();
+  const numbers = checked.pages.map((page) => snapshot.pages.findIndex((item) => item.id === page.id) + 1);
+  downloadBlob(pdf.output('blob'), `${safeFilename(title)}${pageIds ? `-pages-${numbers.join('-')}` : ''}.pdf`);
 }
 
-export interface CatalogueRenderBundle {
-  pdf: Blob;
-  pages: { id: string; png: Blob; pdf: Blob }[];
+/** Downloads one page as a PNG. */
+export async function exportDesignPng(
+  page: DesignPage,
+  title: string,
+  options: DesignExportOptions = {},
+): Promise<void> {
+  const blob = await withPageCanvas(page, RenderResolution.Image, options, (canvas) =>
+    toPng(canvas, 'PNG export failed.'),
+  );
+  options.signal?.throwIfAborted();
+  downloadBlob(blob, `${safeFilename(title)}-${safeFilename(page.title)}.png`);
 }
-/** Uses one rendered page for its preview PNG, standalone PDF and place inside the complete PDF. */
+
+/** Tracks a release's size as its pages are drawn, refusing the page that passes a limit of the API. */
+function releaseMeter(total: number) {
+  let pageBytes = 0;
+  const passed = (documentBytes: number): number | undefined => {
+    if (documentBytes > ReleaseByteLimits.Document) return ReleaseByteLimits.Document;
+    return pageBytes + documentBytes > ReleaseByteLimits.Total ? ReleaseByteLimits.Total : undefined;
+  };
+  const refusal = (copy: string, page: DesignPage, index: number, limit: number) =>
+    new DesignRefusal(copy, { page: index + 1, total, title: page.title, limit: toMebibytes(limit) });
+  return {
+    /** Adds one page's own files. */
+    addPage(page: DesignPage, index: number, files: ReadonlyArray<Blob>): void {
+      for (const file of files) {
+        if (file.size > ReleaseByteLimits.PageFile)
+          throw refusal(
+            'Page {page} of {total}, “{title}”, is over the {limit} MB a release page may hold. Use lighter images on it.',
+            page,
+            index,
+            ReleaseByteLimits.PageFile,
+          );
+        pageBytes += file.size;
+      }
+    },
+    /** Whether the whole PDF would pass a limit at an estimated size. */
+    isNearLimit: (documentBytes: number): boolean => passed(documentBytes) !== undefined,
+    /** Checks the whole PDF at its measured size, as it stands after a page. */
+    checkDocument(page: DesignPage, index: number, documentBytes: number): void {
+      const limit = passed(documentBytes);
+      if (limit !== undefined)
+        throw refusal(
+          'Page {page} of {total}, “{title}”, takes the release past its {limit} MB limit. Use fewer pages or lighter images.',
+          page,
+          index,
+          limit,
+        );
+    },
+  };
+}
+
+/** Renders a release's files: each page's PNG and PDF, drawn once, and the whole PDF. */
 export async function renderCatalogueBundle(
   snapshot: DesignSnapshot,
   title: string,
-  progress: (page: number, total: number) => void,
-  signal?: AbortSignal,
+  options: DesignExportOptions = {},
 ): Promise<CatalogueRenderBundle> {
-  const checked = selectDesignPages(snapshot),
-    first = checked.pages[0]!;
+  const checked = selectDesignPages(snapshot);
   if (checked.kind !== 'catalogue') throw new Error('Only catalogues can become buyer editions.');
-  const { jsPDF } = await import('jspdf');
-  const create = (page: DesignPage) => {
-    const pdf = new jsPDF({
-      orientation: page.width > page.height ? 'landscape' : 'portrait',
-      unit: 'mm',
-      format: [page.width, page.height],
-      compress: true,
-    });
-    pdf.setProperties({ title, creator: 'Ocharo Catalogue' });
-    return pdf;
-  };
-  const full = create(first),
+  const createPdf = await pdfFactory(title);
+  const full = createPdf(checked.pages[0]!),
     pages: CatalogueRenderBundle['pages'] = [],
-    images = new Map<string, Promise<HTMLImageElement>>();
-  const imageLoader: typeof loadDesignImage = (src) => {
-    let image = images.get(src);
-    if (!image) {
-      image = loadDesignImage(src);
-      images.set(src, image);
-    }
-    return image;
-  };
-  for (let index = 0; index < checked.pages.length; index++) {
-    signal?.throwIfAborted();
-    const page = checked.pages[index]!;
-    progress(index + 1, checked.pages.length);
-    const canvas = await renderDesignPage(page, 240, imageLoader);
-    try {
-      signal?.throwIfAborted();
-      const png = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob(
-          (value) => (value ? resolve(value) : reject(new Error('Unable to render page image.'))),
-          'image/png',
-        ),
-      );
-      const jpeg = canvas.toDataURL('image/jpeg', 0.96),
-        single = create(page);
-      single.addImage(jpeg, 'JPEG', 0, 0, page.width, page.height);
-      if (index) full.addPage([page.width, page.height], page.width > page.height ? 'landscape' : 'portrait');
-      full.addImage(jpeg, 'JPEG', 0, 0, page.width, page.height);
-      pages.push({ id: page.id, png, pdf: single.output('blob') });
-    } finally {
-      canvas.width = 0;
-      canvas.height = 0;
-    }
-  }
-  return { pdf: full.output('blob'), pages };
+    meter = releaseMeter(checked.pages.length);
+  let imageBytes = 0;
+  await drawPages(checked, options, async (canvas, page, index) => {
+    const png = await toPng(canvas, 'Unable to render page image.');
+    const jpeg = canvas.toDataURL(PageImageType, PageImageQuality),
+      single = createPdf(page);
+    single.addImage(jpeg, 'JPEG', 0, 0, page.width, page.height);
+    const pdf = single.output('blob');
+    if (index) full.addPage([page.width, page.height], orientation(page));
+    full.addImage(jpeg, 'JPEG', 0, 0, page.width, page.height);
+    meter.addPage(page, index, [png, pdf]);
+    imageBytes += Math.floor((jpeg.length - jpeg.indexOf(',') - 1) * Base64BytesPerCharacter);
+    // Building the whole PDF is costly, so it is measured only once its page images suggest it is too large.
+    if (meter.isNearLimit(imageBytes)) meter.checkDocument(page, index, full.output('blob').size);
+    pages.push({ id: page.id, png, pdf });
+  });
+  options.signal?.throwIfAborted();
+  const pdf = full.output('blob');
+  meter.checkDocument(checked.pages.at(-1)!, checked.pages.length - 1, pdf.size);
+  return { pdf, pages };
 }

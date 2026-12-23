@@ -52,8 +52,3 @@ export function ocharoApps(addresses: OcharoAppAddresses): OcharoApp[] {
     return url ? [{ ...app, url }] : [];
   });
 }
-
-/** The canonical Desk catalogue destination the retained pilot links to; only a plain HTTPS link is exposed. */
-export function resolveCatalogueDeskUrl(value: string | undefined): string | null {
-  return resolveOcharoAppUrl(value ?? 'https://localhost:8264/catalogue');
-}

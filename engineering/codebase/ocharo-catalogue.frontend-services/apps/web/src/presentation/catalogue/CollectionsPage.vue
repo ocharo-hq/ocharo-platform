@@ -1,54 +1,91 @@
 <script setup lang="ts">
-import { useIdentitySession } from '../../application/common/UseIdentitySession';
-const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wod-sdk-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
-import RefreshButton from '../common/RefreshButton.vue';
-import ResultEmpty from '../common/ResultEmpty.vue';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
-const { t } = useUiLocale();
-import { requestConfirmation } from '../../application/common/UseFeedback';
 import { computed, onMounted, ref } from 'vue';
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-vue-next';
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { Button, RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
+import { LabelText } from '@wod-sdk-beta/fe/presentation/display';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
+import { CheckboxField, NumberInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { CollectionWrite, useCollectionForm, useCollections, useProductList } from '../../application/catalogue';
+import { useCollectionRecovery } from '../../application/catalogue/UseCollectionRecovery';
+import { requestConfirmation } from '../../application/common/UseFeedback';
+import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { useUnsavedGuard } from '../../application/common/UseUnsavedGuard';
+import { useUiLocale } from '../../application/shared/UseUiLocale';
+import { CatalogueLimits, SortOrderBounds, toSortOrder } from '../../domain/catalogue/CatalogueLimits';
+import type { CollectionDifference, CollectionField } from '../../domain/catalogue/CollectionExtensions';
+import { ProductNameExtensions } from '../../domain/catalogue/ProductNameExtensions';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
-import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { Button } from '@wod-sdk-beta/fe/presentation/actions';
-import { LabelText } from '@wod-sdk-beta/fe/presentation/display';
-import { CheckboxField, NumberInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import { useCollections, useProductList, type CollectionDraft } from '../../application/catalogue';
+import RecoveryNotice from '../common/RecoveryNotice.vue';
+import ResultEmpty from '../common/ResultEmpty.vue';
+import SessionConnection from '../common/SessionConnection.vue';
+import RevisionConflict, { type ConflictField } from './RevisionConflict.vue';
 
-/** Ordered product selections: seasons, lookbooks, merchant sheets. */
+/** Renders ordered product selections: seasons, lookbooks, merchant sheets. */
 defineOptions({ name: 'CollectionsPage' });
+const { t } = useUiLocale();
+const { canEdit: sessionCanEdit, isAuthenticated } = useIdentitySession();
 const collections = useCollections();
+const form = useCollectionForm(collections);
+const { draft, busy, dirty, conflict } = form;
+const { offered: keptEdits, restore: restoreKept, discard: discardKept } = useCollectionRecovery(form, collections);
+const keptName = computed(() => keptEdits.value?.draft.names.uz.trim() ?? '');
 const list = useProductList();
-const draft = ref<CollectionDraft | null>(null);
 const pick = ref('');
-const baseline = ref('');
 const loading = ref(true);
 const { refresh, refreshing } = useRefresh(() => Promise.all([collections.load(), list.load()]));
 const resultBusy = computed(() => loading.value || collections.loading.value || refreshing.value);
-function edit(value: CollectionDraft) {
-  draft.value = value;
-  baseline.value = JSON.stringify(value);
-}
-async function close() {
-  if (collections.busy.value) return;
-  if (
-    draft.value &&
-    JSON.stringify(draft.value) !== baseline.value &&
-    !(await requestConfirmation(t('Discard unsaved changes?'), { confirmLabel: t('Discard changes') }))
-  )
-    return;
-  draft.value = null;
-}
+useUnsavedGuard(() => dirty.value);
 const byId = computed(() => new Map(list.products.value.map((p) => [p.id, p])));
+const productName = (id: string) => {
+  const product = byId.value.get(id);
+  return (product && ProductNameExtensions.resolveListed(product)) ?? id;
+};
 const available = computed(() =>
   list.products.value.filter((p) => !draft.value?.productIds.includes(p.id) && p.status !== 'archived'),
 );
+const isFull = computed(() => (draft.value?.productIds.length ?? 0) >= CatalogueLimits.CollectionProducts);
+const conflictMessage = computed(() =>
+  conflict.value?.write === CollectionWrite.Delete
+    ? t('This collection changed elsewhere after you opened it. Delete it anyway, or take their version.')
+    : t('This collection changed elsewhere. Keep your values or take theirs.'),
+);
+const conflictFields = computed<ConflictField[]>(() => {
+  const labels: Record<CollectionField, string> = {
+    uz: t('Name (uz)'),
+    ru: t('Name (ru)'),
+    en: t('Name (en)'),
+    description: t('Description'),
+    sortOrder: t('Order'),
+    isPublished: t('Show in the public catalogue feed'),
+    productIds: t('Product order'),
+  };
+  const text = (value: CollectionDifference['mine']) => {
+    if (typeof value === 'boolean') return value ? t('Yes') : t('No');
+    return Array.isArray(value) ? value.map((id) => productName(id)).join(', ') : String(value);
+  };
+  return form.differences.value.map(({ key, mine, theirs }) => ({
+    key,
+    label: labels[key],
+    mine: text(mine),
+    theirs: text(theirs),
+  }));
+});
+
+async function close() {
+  if (busy.value) return;
+  if (
+    dirty.value &&
+    !(await requestConfirmation(t('Discard unsaved changes?'), { confirmLabel: t('Discard changes') }))
+  )
+    return;
+  form.close();
+}
 function add() {
-  if (draft.value && pick.value) draft.value.productIds.push(pick.value);
+  if (draft.value && pick.value && !isFull.value) draft.value.productIds.push(pick.value);
   pick.value = '';
 }
 function move(index: number, delta: number) {
@@ -59,22 +96,11 @@ function move(index: number, delta: number) {
   const [id] = ids.splice(index, 1);
   if (id) ids.splice(target, 0, id);
 }
-async function save() {
-  if (!draft.value) return;
-  const saved = await collections.save(draft.value);
-  if (saved) {
-    edit(collections.edit(saved));
-    draft.value = null;
-  }
-}
-async function remove(id: string) {
-  if (
-    !(await requestConfirmation(t('Delete this collection? Its products will remain.'), {
-      confirmLabel: t('Delete collection'),
-    }))
-  )
-    return;
-  if (await collections.remove(id)) draft.value = null;
+async function remove() {
+  const isAccepted = await requestConfirmation(t('Delete this collection? Its products will remain.'), {
+    confirmLabel: t('Delete collection'),
+  });
+  if (isAccepted) await form.remove();
 }
 onMounted(async () => {
   await Promise.all([collections.load(), list.load()]);
@@ -93,15 +119,23 @@ onMounted(async () => {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <RefreshButton :busy="resultBusy" :disabled="collections.busy.value" @refresh="refresh" /><Button
-          :is-disabled="!sessionCanEdit"
-          @click="edit(collections.blank())"
+        <RefreshButton size="md" :is-refreshing="resultBusy" :is-disabled="busy" @click="refresh" /><Button
+          :is-disabled="!sessionCanEdit || !!keptEdits || (resultBusy && !collections.loaded.value)"
+          @click="form.create"
         >
           <template #leading><Icon :icon="Plus" :size="15" /></template>
           {{ t('New collection') }}
         </Button>
       </div>
     </div>
+    <RecoveryNotice
+      v-if="keptEdits"
+      class="mt-6 rounded-xl border"
+      :message="t('This tab kept changes to a collection that were not saved.')"
+      :note="keptName ? t('Collection: {name}', { name: keptName }) : undefined"
+      @restore="restoreKept"
+      @discard="discardKept"
+    />
     <div class="catalogue-result-region">
       <ContentSkeleton
         v-if="resultBusy && !collections.loaded.value"
@@ -122,8 +156,9 @@ onMounted(async () => {
               is-full-width
               is-multiline
               class="h-auto flex-col items-start rounded-xl p-4 text-left font-normal text-foreground"
+              :is-disabled="!!keptEdits"
               :aria-pressed="draft?.id === c.document.id"
-              @click="edit(collections.edit(c))"
+              @click="form.edit(c)"
             >
               <p class="font-editorial text-lg">{{ c.document.names.uz }}</p>
               <SkeletonStateSlot class="catalogue-value" :is-block="true"
@@ -140,8 +175,8 @@ onMounted(async () => {
 
     <Modal
       :open="!!draft"
-      :can-dismiss-on-escape="!collections.busy.value"
-      :can-dismiss-on-outside-click="!collections.busy.value"
+      :can-dismiss-on-escape="!busy"
+      :can-dismiss-on-outside-click="!busy"
       @update:open="
         (value) => {
           if (!value) void close();
@@ -160,26 +195,37 @@ onMounted(async () => {
             variant="ghost"
             tone="neutral"
             shape="square"
-            :is-disabled="collections.busy.value"
+            :is-disabled="busy"
             :aria-label="t('Close')"
             @click="close"
           >
             <Icon :icon="X" :size="16" />
           </Button>
         </div>
-        <fieldset :disabled="!sessionCanEdit || collections.busy.value" class="min-w-0 border-0 p-0">
+        <SessionConnection v-if="!isAuthenticated" class="mt-4" />
+        <fieldset :disabled="!sessionCanEdit || busy" class="min-w-0 border-0 p-0">
           <div class="mt-4 grid gap-4 sm:grid-cols-3">
             <div>
               <LabelText for="c-uz" class="mb-1.5 block">{{ t('Name (uz)') }}</LabelText>
-              <TextInput id="c-uz" v-model="draft.names.uz" />
+              <TextInput id="c-uz" v-model="draft.names.uz" :maxlength="CatalogueLimits.NameLength" />
             </div>
             <div>
               <LabelText for="c-ru" class="mb-1.5 block">{{ t('Name (ru)') }}</LabelText>
-              <TextInput id="c-ru" :model-value="draft.names.ru ?? ''" @update:model-value="draft.names.ru = $event" />
+              <TextInput
+                id="c-ru"
+                :model-value="draft.names.ru ?? ''"
+                :maxlength="CatalogueLimits.NameLength"
+                @update:model-value="draft.names.ru = $event"
+              />
             </div>
             <div>
               <LabelText for="c-en" class="mb-1.5 block">{{ t('Name (en)') }}</LabelText>
-              <TextInput id="c-en" :model-value="draft.names.en ?? ''" @update:model-value="draft.names.en = $event" />
+              <TextInput
+                id="c-en"
+                :model-value="draft.names.en ?? ''"
+                :maxlength="CatalogueLimits.NameLength"
+                @update:model-value="draft.names.en = $event"
+              />
             </div>
           </div>
           <div class="mt-4 grid gap-4 sm:grid-cols-[1fr_140px]">
@@ -189,6 +235,7 @@ onMounted(async () => {
                 id="c-desc"
                 :rows="2"
                 :model-value="draft.description ?? ''"
+                :maxlength="CatalogueLimits.DescriptionLength"
                 @update:model-value="draft.description = $event"
               />
             </div>
@@ -197,7 +244,9 @@ onMounted(async () => {
               <NumberInput
                 id="c-order"
                 :model-value="draft.sortOrder"
-                @update:model-value="draft.sortOrder = $event ?? 0"
+                :min="SortOrderBounds.min"
+                :max="SortOrderBounds.max"
+                @update:model-value="draft.sortOrder = toSortOrder($event)"
               />
             </div>
           </div>
@@ -214,11 +263,16 @@ onMounted(async () => {
               :label="t('Choose a product…')"
               :options="[
                 { value: '', label: t('Choose a product…') },
-                ...available.map((p) => ({ value: p.id, label: (p.nameUz ?? p.id) + ' — ' + p.id })),
+                ...available.map((p) => ({ value: p.id, label: productName(p.id) + ' — ' + p.id })),
               ]"
             />
-            <Button variant="outline" tone="neutral" :is-disabled="!pick" @click="add">{{ t('Add') }}</Button>
+            <Button variant="outline" tone="neutral" class="shrink-0" :is-disabled="!pick || isFull" @click="add">{{
+              t('Add')
+            }}</Button>
           </div>
+          <p v-if="isFull" role="status" class="mt-1 text-xs text-muted-foreground">
+            {{ t('A collection holds up to {count} products.', { count: CatalogueLimits.CollectionProducts }) }}
+          </p>
           <ol class="mt-3 space-y-2">
             <li
               v-for="(id, index) in draft.productIds"
@@ -233,7 +287,7 @@ onMounted(async () => {
                 class="h-10 w-8 object-contain"
               />
               <span class="flex-1 text-sm"
-                >{{ byId.get(id)?.nameUz ?? id }} <span class="text-xs text-muted-foreground">{{ id }}</span></span
+                >{{ productName(id) }} <span class="text-xs text-muted-foreground">{{ id }}</span></span
               >
               <Button
                 variant="ghost"
@@ -269,26 +323,35 @@ onMounted(async () => {
           </ol>
           <div class="mt-6 flex items-center gap-3">
             <Button
-              :is-disabled="!sessionCanEdit || !draft.names.uz.trim()"
-              :is-loading="collections.busy.value"
-              @click="save"
+              :is-disabled="!sessionCanEdit || !draft.names.uz.trim() || !!conflict"
+              :is-loading="busy"
+              @click="form.save"
             >
-              {{ collections.busy.value ? t('Saving…') : t('Save') }}
+              {{ busy ? t('Saving…') : t('Save') }}
             </Button>
             <Button
               v-if="draft.expectedRevision !== null && draft.id"
               variant="ghost"
               tone="danger"
               class="ml-auto"
-              :is-disabled="!sessionCanEdit || collections.busy.value"
-              @click="remove(draft.id)"
+              :is-disabled="!sessionCanEdit || busy || !!conflict"
+              @click="remove"
             >
               <template #leading><Icon :icon="Trash2" :size="14" /></template>
               {{ t('Delete') }}
             </Button>
           </div>
-        </fieldset>
-      </ModalContent></Modal
-    >
+          <RevisionConflict
+            v-if="conflict"
+            class="mt-4"
+            :message="conflictMessage"
+            :fields="conflictFields"
+            :keep-label="conflict.write === CollectionWrite.Delete ? t('Delete anyway') : undefined"
+            :is-disabled="!sessionCanEdit"
+            @keep="form.keepMine"
+            @take="form.takeTheirs"
+          />
+        </fieldset> </ModalContent
+    ></Modal>
   </section>
 </template>

@@ -26,7 +26,7 @@ async function check() {
   <div
     v-if="!isAuthenticated"
     role="status"
-    class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm"
+    class="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm"
   >
     <span>{{
       failed
@@ -38,7 +38,7 @@ async function check() {
     </Button>
     <Button variant="outline" tone="neutral" :is-loading="busy" @click="check">{{ t('Check connection') }}</Button>
   </div>
-  <p v-else-if="!canEdit" class="mb-4 text-sm text-muted-foreground">
+  <p v-else-if="!canEdit" class="text-sm text-muted-foreground">
     {{ t('You have read-only access.') }}
   </p>
 </template>

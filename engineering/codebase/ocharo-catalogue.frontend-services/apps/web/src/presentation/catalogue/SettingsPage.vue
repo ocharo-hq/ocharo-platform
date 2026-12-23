@@ -1,35 +1,50 @@
 <script setup lang="ts">
-import { useIdentitySession } from '../../application/common/UseIdentitySession';
-const { canEdit: sessionCanEdit } = useIdentitySession();
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Download, Plus, Trash2, UploadCloud } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
 import { CheckboxField, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useCatalogueAdmin, useCatalogueSettings } from '../../application/catalogue';
+import { useSettingsForm } from '../../application/catalogue/UseSettingsForm';
+import { useSettingsRecovery } from '../../application/catalogue/UseSettingsRecovery';
+import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { useUnsavedGuard } from '../../application/common/UseUnsavedGuard';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
-import type { CatalogueSettings } from '../../domain/catalogue/CatalogueModels';
+import { CatalogueLimits } from '../../domain/catalogue/CatalogueLimits';
+import type { SettingsDifference } from '../../domain/catalogue/SettingsExtensions';
+import RecoveryNotice from '../common/RecoveryNotice.vue';
 import TagInput from './components/TagInput.vue';
+import RevisionConflict from './RevisionConflict.vue';
 
-/**
- * Edits catalogue defaults and imports or downloads product records. Interface language, appearance and versions
- * live in the account menu, so this page holds only catalogue data.
- */
+/** Renders the catalogue defaults and the import and download of product records. */
 defineOptions({ name: 'SettingsPage' });
 const { t } = useUiLocale();
+const { canEdit: sessionCanEdit } = useIdentitySession();
 const settings = useCatalogueSettings();
 const admin = useCatalogueAdmin();
-const form = ref<CatalogueSettings | null>(null);
+const settingsForm = useSettingsForm(admin);
+const { form, dirty, isStale, conflicts, submit, keepMine, takeTheirs } = settingsForm;
+const { offered: keptEdits, restore: restoreKept, discard: discardKept } = useSettingsRecovery(settingsForm);
+useUnsavedGuard(() => dirty.value);
 const updateExisting = ref(false);
 const includeReferences = ref(false);
-watch(
-  () => settings.settings.value,
-  (value) => {
-    form.value = value ? structuredClone(value) : null;
-  },
-  { immediate: true },
-);
+const garmentNames = computed(() => [
+  { field: 'uz' as const, label: t('Garment type in Uzbek') },
+  { field: 'ru' as const, label: t('Garment type in Russian') },
+  { field: 'en' as const, label: t('Garment type in English') },
+]);
+const conflictFields = computed(() => {
+  const labels: Record<SettingsDifference['key'], string> = {
+    brandName: t('Brand name'),
+    priceNote: t('Price note'),
+    sizePreset: t('Default sizes'),
+    contactLines: t('Catalogue contact lines'),
+    garmentTypes: t('Garment types'),
+    currency: t('Currency'),
+  };
+  return conflicts.value.map((difference) => ({ ...difference, label: labels[difference.key] }));
+});
 onMounted(() => void settings.reload());
 </script>
 
@@ -38,6 +53,13 @@ onMounted(() => void settings.reload());
     <!-- The top bar names the page (developer, 2026-11-21): the heading stays for screen readers only. -->
     <h1 class="sr-only">{{ t('Settings') }}</h1>
 
+    <RecoveryNotice
+      v-if="keptEdits"
+      class="rounded-xl border"
+      :message="t('This tab kept settings changes that were not saved.')"
+      @restore="restoreKept"
+      @discard="discardKept"
+    />
     <Card
       v-if="form"
       v-bind="{ role: 'region', 'aria-labelledby': 'catalogue-defaults-heading' }"
@@ -48,69 +70,104 @@ onMounted(() => void settings.reload());
       <p class="mt-2 text-sm text-muted-foreground">
         {{ t('These defaults apply to this catalogue app. They do not change Ocharo’s global brand identity.') }}
       </p>
-      <div class="mt-4 grid gap-4 md:grid-cols-2">
-        <div>
-          <LabelText for="brand" class="mb-1.5 block">{{ t('Brand name') }}</LabelText>
-          <TextInput id="brand" v-model="form.brandName" />
+      <!-- The form waits for the answer about kept edits, so typing cannot replace them. -->
+      <fieldset :disabled="admin.saving.value || !!keptEdits" class="min-w-0 border-0 p-0">
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          <div>
+            <LabelText for="brand" class="mb-1.5 block">{{ t('Brand name') }}</LabelText>
+            <TextInput id="brand" v-model="form.brandName" :maxlength="CatalogueLimits.BrandNameLength" />
+          </div>
+          <div>
+            <LabelText for="note" class="mb-1.5 block">{{ t('Price note') }}</LabelText>
+            <TextInput
+              id="note"
+              :model-value="form.priceNote ?? ''"
+              :maxlength="CatalogueLimits.TextLength"
+              @update:model-value="form.priceNote = $event"
+            />
+          </div>
+          <TagInput
+            v-model="form.sizePreset"
+            :label="t('Default sizes')"
+            :max-length="CatalogueLimits.SizeLength"
+            :max="CatalogueLimits.Codes"
+          />
+          <TagInput
+            v-model="form.contactLines"
+            :label="t('Catalogue contact lines')"
+            :placeholder="t('Instagram: @yourname')"
+            :max-length="CatalogueLimits.ContactLineLength"
+            :max="CatalogueLimits.ContactLines"
+          />
         </div>
-        <div>
-          <LabelText for="note" class="mb-1.5 block">{{ t('Price note') }}</LabelText>
-          <TextInput id="note" :model-value="form.priceNote ?? ''" @update:model-value="form.priceNote = $event" />
+        <h3 class="mt-6 text-sm font-semibold">{{ t('Garment types') }}</h3>
+        <div class="mt-2 overflow-x-auto">
+          <table class="w-full min-w-[40rem] text-sm">
+            <thead class="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+              <tr>
+                <th class="py-2">{{ t('Key') }}</th>
+                <th>{{ t('Uzbek') }}</th>
+                <th>{{ t('Russian') }}</th>
+                <th>{{ t('English') }}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(g, index) in form.garmentTypes" :key="index" class="border-t border-border">
+                <td class="py-2 pr-2">
+                  <TextInput
+                    v-model="g.key"
+                    :maxlength="CatalogueLimits.GarmentKeyLength"
+                    :aria-label="t('Garment type key')"
+                  />
+                </td>
+                <td v-for="name in garmentNames" :key="name.field" class="pr-2">
+                  <TextInput v-model="g[name.field]" :maxlength="CatalogueLimits.NameLength" :aria-label="name.label" />
+                </td>
+                <td>
+                  <Button
+                    variant="ghost"
+                    tone="neutral"
+                    shape="square"
+                    :aria-label="t('Remove garment type')"
+                    @click="form.garmentTypes.splice(index, 1)"
+                  >
+                    <Icon :icon="Trash2" :size="14" />
+                  </Button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <TagInput v-model="form.sizePreset" :label="t('Default sizes')" />
-        <TagInput
-          v-model="form.contactLines"
-          :label="t('Catalogue contact lines')"
-          :placeholder="t('Instagram: @yourname')"
-        />
-      </div>
-      <h3 class="mt-6 text-sm font-semibold">{{ t('Garment types') }}</h3>
-      <div class="mt-2 overflow-x-auto">
-        <table class="w-full min-w-[40rem] text-sm">
-          <thead class="text-left text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-            <tr>
-              <th class="py-2">{{ t('Key') }}</th>
-              <th>{{ t('Uzbek') }}</th>
-              <th>{{ t('Russian') }}</th>
-              <th>{{ t('English') }}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(g, index) in form.garmentTypes" :key="index" class="border-t border-border">
-              <td class="py-2 pr-2"><TextInput v-model="g.key" :aria-label="t('Garment type key')" /></td>
-              <td class="pr-2"><TextInput v-model="g.uz" :aria-label="t('Garment type in Uzbek')" /></td>
-              <td class="pr-2"><TextInput v-model="g.ru" :aria-label="t('Garment type in Russian')" /></td>
-              <td class="pr-2"><TextInput v-model="g.en" :aria-label="t('Garment type in English')" /></td>
-              <td>
-                <Button
-                  variant="ghost"
-                  tone="neutral"
-                  shape="square"
-                  :aria-label="t('Remove garment type')"
-                  @click="form.garmentTypes.splice(index, 1)"
-                >
-                  <Icon :icon="Trash2" :size="14" />
-                </Button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <Button variant="outline" tone="neutral" @click="form.garmentTypes.push({ key: '', uz: '', ru: '', en: '' })">
-          <template #leading><Icon :icon="Plus" :size="14" /></template>
-          {{ t('Add garment type') }}
-        </Button>
-        <Button
-          class="ml-auto"
+        <div class="mt-4 flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            tone="neutral"
+            :is-disabled="form.garmentTypes.length >= CatalogueLimits.GarmentTypes"
+            @click="form.garmentTypes.push({ key: '', uz: '', ru: '', en: '' })"
+          >
+            <template #leading><Icon :icon="Plus" :size="14" /></template>
+            {{ t('Add garment type') }}
+          </Button>
+          <Button
+            class="ml-auto"
+            :is-disabled="!sessionCanEdit || isStale"
+            :is-loading="admin.busy.value"
+            @click="submit"
+          >
+            {{ t(admin.busy.value ? 'Saving…' : 'Save') }}
+          </Button>
+        </div>
+        <RevisionConflict
+          v-if="isStale"
+          class="mt-4"
+          :message="t('Settings changed elsewhere. Choose which values to keep.')"
+          :fields="conflictFields"
           :is-disabled="!sessionCanEdit"
-          :is-loading="admin.busy.value"
-          @click="admin.saveSettings(form)"
-        >
-          {{ t(admin.busy.value ? 'Saving…' : 'Save') }}
-        </Button>
-      </div>
+          @keep="keepMine"
+          @take="takeTheirs"
+        />
+      </fieldset>
     </Card>
 
     <section class="space-y-4" aria-labelledby="catalogue-data-heading">

@@ -1,7 +1,4 @@
-/**
- * Catalogue's server reads in the query cache. The app's query client is bound to the session, so a sign-out or another
- * person or organization clears every key here; no key carries the session itself.
- */
+/** The keys of the server reads in the query cache, which the session clears. */
 export const CatalogueQueryKeys = {
   /** Every Catalogue read. */
   all: ['catalogue'] as const,

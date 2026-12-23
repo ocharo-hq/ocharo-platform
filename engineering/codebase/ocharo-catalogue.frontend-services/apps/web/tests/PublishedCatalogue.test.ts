@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chosenImages, decodePublishedCatalogue, visiblePrices } from '../src/domain/public/PublishedCatalogue';
+import { chosenImages, decodePublishedCatalogue } from '../src/domain/public/PublishedCatalogue';
 import { createPublishedCatalogueApi } from '../src/integration/public/PublishedCatalogueApi';
 
 import { fixture, releaseId, firstHash, secondHash, pinned } from './PublishedCatalogueFixture';
@@ -12,17 +12,14 @@ describe('published catalogue boundary', () => {
     expect(decodePublishedCatalogue(source, 'woven-days', 'fr')).toBeNull();
     expect(decodePublishedCatalogue(source, 'woven-days', 'en', '42')).toBeNull();
   });
-  it('preserves chosen media order, explicit empty groups, and independent confirmed price flags', () => {
+  it('preserves chosen media order and explicit empty groups', () => {
     const edition = decodePublishedCatalogue(fixture(), 'woven-days', 'en')!;
     expect(chosenImages(edition.products[0]!, edition.web!, 'spread').map((image) => image.sha256)).toEqual([
       secondHash,
       firstHash,
     ]);
-    expect(visiblePrices(edition.products[0]!, edition.web!).map((tier) => tier.minimumQuantity)).toEqual([10]);
     edition.web!.productMedia['nimcha-v01'] = [];
     expect(chosenImages(edition.products[0]!, edition.web!, 'spread')).toEqual([]);
-    edition.web!.priceDisplay.show = false;
-    expect(visiblePrices(edition.products[0]!, edition.web!)).toEqual([]);
   });
   it('drops inactive images, unapproved products and empty pages without fetching live data', () => {
     const source = fixture();

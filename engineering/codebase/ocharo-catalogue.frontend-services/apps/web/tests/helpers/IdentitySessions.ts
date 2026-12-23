@@ -1,4 +1,4 @@
-import { AuthStatus, type BffUser } from '@wod-sdk-beta/fe/auth';
+import { AuthStatus, BffSessionExtensions, type BffUser } from '@wod-sdk-beta/fe/auth';
 import { identityBridge } from '../../src/integration/common/IdentitySession';
 
 /** What `GET /api/identity/session` answers for an owner of the catalogue's organization, who edits and approves. */
@@ -26,6 +26,17 @@ export const OwnerUser: BffUser = {
   permissions: [...OwnerSessionData.permissions],
   expiresAt: OwnerSessionData.expiresAt,
 };
+
+/** A colleague in the owner's organization, who edits but does not approve. */
+export const OtherUser: BffUser = {
+  ...OwnerUser,
+  person: { ...OwnerUser.person, sub: 'person-other' },
+  permissions: ['catalogue:edit'],
+};
+
+/** The key this tab keeps `key` under for `user`, apart from everyone else's. */
+export const personalKey = (key: string, user: BffUser = OwnerUser): string =>
+  `ocharo-catalogue:${BffSessionExtensions.identity(user)}:${key}`;
 
 /** Publishes `user` (signed out for `null`) as the settled session, the way the app root's provider does once it resolves. */
 export function publishSession(user: BffUser | null): void {

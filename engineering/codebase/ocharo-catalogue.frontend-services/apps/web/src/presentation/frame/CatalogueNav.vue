@@ -12,10 +12,7 @@ import {
 } from '../../domain/shared/CatalogueSections';
 import { SectionIcons } from './ShellIcons';
 
-/**
- * Catalogue's sidebar: the authoring sections, then Admin under its heading. As an icon rail the labels stay for
- * assistive technology and show as tooltips. The frame owns the collapse control.
- */
+/** Renders the sidebar: the authoring sections, then Admin under its heading, or an icon rail with tooltips. */
 defineOptions({ name: 'CatalogueNav' });
 const props = defineProps<{ current: CatalogueSection | null; collapsed: boolean }>();
 const { t } = useUiLocale();

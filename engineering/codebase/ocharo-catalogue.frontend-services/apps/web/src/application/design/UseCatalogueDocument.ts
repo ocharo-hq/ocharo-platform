@@ -1,443 +1,402 @@
-import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../common/UseFeedback';
-import { useUiLocale } from '../shared/UseUiLocale';
-import {
-  designApi,
-  type DesignRevision,
-  type PreparedRelease,
-  type ReleaseSummary,
-} from '../../integration/design/DesignApi';
-import { sessionStorageStorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
-import { inspectDesign } from '../../integration/design/DesignPreflight';
-import { describeFailure } from '../../integration/catalogue/CatalogueApi';
+import { AppErrorType } from '@wod-sdk-beta/fe/foundation/results';
+
+import { refreshCatalogue, type DesignSource } from '../../domain/design/CatalogueDesign';
+import { DesignRefusal, type DesignDocument, type DesignSnapshot } from '../../domain/design/EditorModels';
 import { uiMessages } from '../../domain/shared/UiMessages';
-import type { DesignPreflightReport } from '../../domain/design/DesignPreflight';
-import { exportDesignPdf, exportDesignPng, renderCatalogueBundle } from '../../integration/design/DesignExport';
-import {
-  cloneSnapshot,
-  validateSnapshot,
-  type DesignDocument,
-  type DesignSnapshot,
-} from '../../domain/design/EditorModels';
-import { eligiblePdf, refreshCatalogue, type DesignSource } from '../../domain/design/CatalogueDesign';
-export { designApi } from '../../integration/design/DesignApi';
+import { describeRefusal } from '../../integration/catalogue/CatalogueApi';
+import { designApi } from '../../integration/design/DesignApi';
+import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../common/UseFeedback';
+import { usePageOwner } from '../common/UseIdentitySession';
+import { useUnsavedGuard } from '../common/UseUnsavedGuard';
+import { useUiLocale } from '../shared/UseUiLocale';
+import { draftOf, useCatalogueDraft, type DesignDraft, type DraftEditOptions } from './UseCatalogueDraft';
+import { useCatalogueExport } from './UseCatalogueExport';
+import { useCatalogueRelease } from './UseCatalogueRelease';
+import { useDeferredFields } from './UseDeferredFields';
+import { useDesignJob } from './UseDesignJob';
+import { RecoveryCondition, useDraftRecovery } from './UseDraftRecovery';
+
+/** Represents a save refused because the catalogue was saved elsewhere first. */
+export interface DesignConflict {
+  /** The revision the refused edits started from. */
+  readonly revision: number;
+}
 
 /** Whether `cause` is a request failure the design API returned, rather than a local render or export error. */
 function isApiFailure(cause: unknown): cause is ApiFailure {
   return typeof cause === 'object' && cause !== null && 'code' in cause && 'status' in cause && 'problem' in cause;
 }
 
-/**
- * Resolves a failure's interface copy in the application while leaving server details unchanged: a design API failure
- * through the catalogue's safe copy, a local export error by its message key, anything else as `fallback`.
- */
+/** Resolves a failure's copy: the API's reason for a refusal, a refused design's, or a local error by its key. */
 export function describeDesignFailure(
   cause: ApiFailure | unknown,
   translate: (source: string, variables?: Record<string, string | number>) => string,
   fallback = 'Unable to save this catalogue.',
 ): string {
-  if (isApiFailure(cause)) return describeFailure(cause, translate);
+  if (isApiFailure(cause)) return describeRefusal(cause, translate);
+  if (cause instanceof DesignRefusal) return translate(cause.message, cause.variables);
   return translate(cause instanceof Error && Object.hasOwn(uiMessages, cause.message) ? cause.message : fallback);
 }
+
+/** Manages the open catalogue: its draft, saves and conflicts, recovery copies, exports and releases. */
 export function useCatalogueDocument() {
-  const route = useRoute(),
-    { t } = useUiLocale(),
-    document = shallowRef<DesignDocument | null>(null),
-    snapshot = ref<DesignSnapshot | null>(null),
-    title = ref(''),
-    source = shallowRef<DesignSource | null>(null),
-    loading = ref(true),
-    busy = ref(false),
-    error = ref(''),
-    notice = ref(''),
-    prepared = shallowRef<PreparedRelease | null>(null),
-    revisions = ref<DesignRevision[]>([]),
-    releases = ref<ReleaseSummary[]>([]),
-    preflight = ref<DesignPreflightReport | null>(null),
-    recovery = ref<{ title: string; snapshot: DesignSnapshot } | null>(null),
-    baseline = ref('');
-  const undoStack = ref<DesignSnapshot[]>([]),
-    redoStack = ref<DesignSnapshot[]>([]),
-    controller = new AbortController();
-  let generation = 0;
-  let loadedIdentity = '';
-  const serialize = () => JSON.stringify({ title: title.value, snapshot: snapshot.value }),
-    dirty = computed(() => !!snapshot.value && serialize() !== baseline.value),
-    id = () => String(route.params.id ?? '');
-  /** This tab's recovery copy of the open catalogue's unsaved edits, through the session-scoped storage seam. */
-  const key = () => `ocharo-catalogue-design:${id()}`;
-  function fail(cause: ApiFailure | unknown): void {
-    error.value = describeDesignFailure(cause, t);
-    notifyError(error.value);
+  const route = useRoute();
+  const router = useRouter();
+  const { t } = useUiLocale();
+  const isOwner = usePageOwner();
+  const document = shallowRef<DesignDocument | null>(null);
+  const source = shallowRef<DesignSource | null>(null);
+  const conflict = shallowRef<DesignConflict | null>(null);
+  const loading = shallowRef(true);
+  const job = useDesignJob((cause) => describeDesignFailure(cause, t));
+  const draft = useCatalogueDraft();
+  const recovery = useDraftRecovery(draft, () => document.value?.revision);
+  const exporter = useCatalogueExport({ draft, source, job, refreshProducts });
+  const release = useCatalogueRelease({ document, draft, source, job, exporter });
+  const fields = useDeferredFields();
+  /** Whether there is work to lose: an edit of the draft, or text a field still holds back. */
+  const dirty = computed(() => draft.dirty.value || fields.isPending.value);
+  let openedId = '';
+  let reading: AbortController | undefined;
+  let isDisposed = false;
+
+  const routeId = () => String(route.params.id ?? '');
+
+  // ── Open ──
+
+  /** Lets go of the open catalogue, so a failed read never shows one catalogue under another's address. */
+  function close(): void {
+    recovery.close();
+    draft.reset(null);
+    document.value = null;
+    source.value = null;
+    conflict.value = null;
+    exporter.reset();
+    release.reset();
+    job.announce('');
+    openedId = '';
   }
-  function accept(value: DesignDocument) {
-    document.value = value;
-    snapshot.value = cloneSnapshot(value.snapshot);
-    title.value = value.title;
-    baseline.value = serialize();
-    undoStack.value = [];
-    redoStack.value = [];
-    prepared.value = null;
-  }
-  async function load() {
-    const run = ++generation;
-    if (loadedIdentity !== id()) {
-      // Route ownership changes atomically: a failed B load must never expose A under B's URL.
-      document.value = null;
-      snapshot.value = null;
-      source.value = null;
-      title.value = '';
-      baseline.value = '';
-      recovery.value = null;
-      revisions.value = [];
-      releases.value = [];
-      prepared.value = null;
-      preflight.value = null;
-      undoStack.value = [];
-      redoStack.value = [];
-      notice.value = '';
-    }
+
+  /** Reads the route's catalogue and replaces the draft with it. */
+  async function load(): Promise<void> {
+    reading?.abort();
+    const current = new AbortController();
+    reading = current;
+    if (openedId !== routeId()) close();
     loading.value = true;
-    error.value = '';
     try {
-      const [value, library] = await Promise.all([
-        designApi.get(id(), controller.signal),
-        designApi.source(controller.signal),
+      const id = routeId();
+      release.open(id, current.signal);
+      const [detail, library] = await Promise.all([
+        designApi.get(id, current.signal),
+        designApi.source(current.signal),
       ]);
-      if (run !== generation || controller.signal.aborted) return;
-      if (!value.ok) return fail(value.failure);
-      if (!library.ok) return fail(library.failure);
-      accept(value.value);
-      loadedIdentity = id();
+      if (current.signal.aborted) return;
+      if (!detail.ok) return job.fail(detail.failure);
+      if (!library.ok) return job.fail(library.failure);
+      openedId = id;
+      document.value = detail.value;
       source.value = library.value;
-      recovery.value = null;
-      const stored = sessionStorageStorageBroker.read<{ title: string; snapshot: unknown }>(key());
-      if (stored)
-        try {
-          const checked = validateSnapshot(stored.snapshot);
-          if (JSON.stringify({ title: stored.title, snapshot: checked }) !== baseline.value)
-            recovery.value = { title: stored.title, snapshot: checked };
-        } catch {
-          sessionStorageStorageBroker.remove(key());
-        }
+      conflict.value = null;
+      draft.reset(draftOf(detail.value));
+      recovery.open(detail.value);
     } catch (cause) {
-      if (run === generation && !controller.signal.aborted) fail(cause);
+      if (!current.signal.aborted) job.fail(cause);
     } finally {
-      if (run === generation) loading.value = false;
+      if (reading === current) loading.value = false;
     }
   }
-  async function reload(refresh: () => Promise<unknown> = load) {
-    if (busy.value) return;
+
+  /** Reads the catalogue again, asking first when that discards unsaved changes. */
+  async function reload(refreshDocument: () => Promise<unknown> = load): Promise<void> {
+    if (job.busy.value) return;
+    settleFields();
     if (
-      dirty.value &&
+      draft.dirty.value &&
       !(await requestConfirmation(t('Discard unsaved changes?'), { confirmLabel: t('Discard changes') }))
     )
       return;
-    busy.value = true;
+    await job.run(async () => void (await refreshDocument()));
+  }
+
+  // ── Edit ──
+
+  /** Takes the text a field still holds into the draft, and the draft into this tab's recovery copy. */
+  function settleFields(): void {
+    fields.commit();
+    if (draft.dirty.value) recovery.store();
+  }
+
+  /** Applies one edit while no action runs; a refused one is reported and leaves the draft as it was. */
+  function attempt(edit: () => boolean): boolean {
+    if (job.busy.value) return false;
     try {
-      await refresh();
-    } finally {
-      busy.value = false;
-    }
-  }
-  function replace(next: DesignSnapshot) {
-    if (!snapshot.value) return;
-    undoStack.value.push(cloneSnapshot(snapshot.value));
-    if (undoStack.value.length > 50) undoStack.value.shift();
-    redoStack.value = [];
-    snapshot.value = cloneSnapshot(next);
-    prepared.value = null;
-  }
-  function change(edit: (next: DesignSnapshot) => void) {
-    if (!snapshot.value || busy.value) return;
-    const next = cloneSnapshot(snapshot.value);
-    edit(next);
-    replace(next);
-  }
-  function undo() {
-    const previous = undoStack.value.pop();
-    if (previous && snapshot.value) {
-      redoStack.value.push(cloneSnapshot(snapshot.value));
-      snapshot.value = previous;
-      prepared.value = null;
-    }
-  }
-  function redo() {
-    const next = redoStack.value.pop();
-    if (next && snapshot.value) {
-      undoStack.value.push(cloneSnapshot(snapshot.value));
-      snapshot.value = next;
-      prepared.value = null;
-    }
-  }
-  async function run(action: () => Promise<void>) {
-    if (busy.value) return;
-    busy.value = true;
-    error.value = '';
-    notice.value = '';
-    try {
-      await action();
+      return edit();
     } catch (cause) {
-      fail(cause);
-    } finally {
-      busy.value = false;
-    }
-  }
-  async function save(): Promise<void> {
-    await run(async () => {
-      if (!document.value || !snapshot.value) return;
-      const next = source.value ? refreshCatalogue(snapshot.value, source.value.products) : snapshot.value;
-      const saved = await designApi.save(document.value.id, title.value.trim(), next, document.value.revision);
-      if (!saved.ok) return fail(saved.failure);
-      if (!controller.signal.aborted) notifyCatalogueSaved(saved.value, route.path.endsWith('/pdf') ? 'pdf' : 'web');
-      // A successful write is durable even when its separate detail refresh fails.
-      document.value = { ...document.value, revision: saved.value.revision };
-      const detail = await designApi.get(saved.value.id);
-      if (!detail.ok) return fail(detail.failure);
-      accept(detail.value);
-      sessionStorageStorageBroker.remove(key());
-      recovery.value = null;
-      notice.value = t('Catalogue saved.');
-    });
-  }
-  async function refresh() {
-    await run(async () => {
-      const library = await designApi.source();
-      if (!library.ok) return fail(library.failure);
-      source.value = library.value;
-      if (snapshot.value) replace(refreshCatalogue(snapshot.value, library.value.products));
-      notice.value = t('Product fields refreshed. Save to keep this version.');
-    });
-  }
-  const exportable = computed(() =>
-    snapshot.value && source.value ? eligiblePdf(snapshot.value, source.value.products) : null,
-  );
-  async function download(pageId?: string, format: 'pdf' | 'png' = 'pdf') {
-    await run(async () => {
-      if (snapshot.value) {
-        const library = await designApi.source();
-        if (!library.ok) return fail(library.failure);
-        source.value = library.value;
-        const refreshed = refreshCatalogue(snapshot.value, library.value.products);
-        if (JSON.stringify(refreshed) !== JSON.stringify(snapshot.value)) replace(refreshed);
-      }
-      const eligible = exportable.value?.snapshot;
-      if (!eligible?.pages.length) throw new Error('No active, approved pages are available for export.');
-      if (pageId && !eligible.pages.some((page) => page.id === pageId))
-        throw new Error('This page contains products that are not approved for the selected language.');
-      if (!(await check(eligible, pageId ? [pageId] : undefined))) return;
-      if (format === 'png') {
-        const page = eligible.pages.find((page) => page.id === pageId);
-        if (!page) throw new Error('Choose a page to export.');
-        await exportDesignPng(page, title.value);
-      } else
-        await exportDesignPdf(
-          eligible,
-          title.value,
-          (page, total) => (notice.value = t('Rendering {page} of {total}', { page, total })),
-          pageId ? [pageId] : undefined,
-        );
-      notice.value = t('Download ready.');
-    });
-  }
-  async function prepare() {
-    if (dirty.value) {
-      notifyError(t('Save your changes before preparing a release.'));
-      return;
-    }
-    await run(async () => {
-      if (!document.value || !snapshot.value) return;
-      const preparation = await designApi.preparation(document.value.id);
-      if (!preparation.ok) return fail(preparation.failure);
-      const token = preparation.value;
-      if (token.designRevision !== document.value.revision)
-        throw new Error('This catalogue changed. Reload before preparing.');
-      const selected = cloneSnapshot(snapshot.value);
-      selected.pages = selected.pages.filter((page) => token.pdfPageIds.includes(page.id));
-      if (snapshot.value.catalogue?.outputs.pdf && !(await check(selected))) return;
-      const bundle = snapshot.value.catalogue?.outputs.pdf
-        ? await renderCatalogueBundle(
-            selected,
-            title.value,
-            (page, total) => (notice.value = t('Rendering {page} of {total}', { page, total })),
-          )
-        : undefined;
-      const release = await designApi.prepare(
-        document.value.id,
-        { expectedRevision: document.value.revision, fingerprint: token.fingerprint },
-        bundle,
-      );
-      if (!release.ok) return fail(release.failure);
-      prepared.value = release.value;
-      notice.value = t('Prepared for review. Publish when ready.');
-    });
-  }
-  async function publish() {
-    if (!prepared.value || dirty.value || !document.value) return;
-    if (
-      !(await requestConfirmation(t('Publish this prepared catalogue? The current public edition will be replaced.'), {
-        confirmLabel: t('Publish catalogue'),
-      }))
-    )
-      return;
-    await run(async () => {
-      const published = await designApi.publish(document.value!.id, prepared.value!.id, document.value!.revision);
-      if (!published.ok) return fail(published.failure);
-      notice.value = t('Catalogue published.');
-    });
-  }
-  async function history() {
-    await run(async () => {
-      if (!document.value) return;
-      const [saved, editions] = await Promise.all([
-        designApi.revisions(document.value.id),
-        designApi.releases(document.value.id),
-      ]);
-      if (!saved.ok) return fail(saved.failure);
-      if (!editions.ok) return fail(editions.failure);
-      revisions.value = saved.value;
-      releases.value = editions.value;
-    });
-  }
-  async function withdraw() {
-    if (
-      !document.value ||
-      dirty.value ||
-      !(await requestConfirmation(
-        t('Withdraw all published editions of this catalogue? Existing public links will stop serving it.'),
-        { confirmLabel: t('Withdraw catalogue') },
-      ))
-    )
-      return;
-    await run(async () => {
-      const withdrawn = await designApi.withdraw(document.value!.id, document.value!.revision);
-      if (!withdrawn.ok) return fail(withdrawn.failure);
-      prepared.value = null;
-      const editions = await designApi.releases(document.value!.id);
-      if (!editions.ok) return fail(editions.failure);
-      releases.value = editions.value;
-      notice.value = t('Published catalogue withdrawn.');
-    });
-  }
-  async function check(value: DesignSnapshot, pageIds?: string[]) {
-    preflight.value = await inspectDesign(value, pageIds);
-    if (preflight.value.issues.some((issue) => issue.severity === 'error')) {
-      notice.value = t('Resolve the export issues before downloading.');
+      if (!(cause instanceof DesignRefusal)) throw cause;
+      job.fail(cause);
       return false;
     }
-    return (
-      !preflight.value.issues.length ||
-      (await requestConfirmation(
-        t('The page check found {count} warnings. Continue with the current layout?', {
-          count: preflight.value.issues.length,
-        }),
-        { confirmLabel: t('Continue export') },
-      ))
-    );
   }
-  async function restore(revision: number) {
+
+  function change(edit: (next: DesignSnapshot) => void, options?: DraftEditOptions): boolean {
+    return attempt(() => draft.change(edit, options));
+  }
+
+  function replace(next: DesignSnapshot, options?: DraftEditOptions): boolean {
+    return attempt(() => draft.record({ title: draft.title.value, snapshot: next }, options));
+  }
+
+  function setTitle(title: string): boolean {
+    const snapshot = draft.snapshot.value;
+    return !!snapshot && attempt(() => draft.record({ title, snapshot }, { coalesceKey: 'title' }));
+  }
+
+  /** Reads the products again and brings their fields into the draft as one undo step. */
+  async function refreshProducts(signal?: AbortSignal): Promise<boolean> {
+    const library = await designApi.source(signal);
+    if (!library.ok) {
+      job.fail(library.failure);
+      return false;
+    }
+    source.value = library.value;
+    if (draft.current.value) draft.record(withProductFields(draft.current.value));
+    return true;
+  }
+
+  /** Takes current product fields into a draft's design. */
+  function withProductFields({ title, snapshot }: DesignDraft): DesignDraft {
+    return { title, snapshot: source.value ? refreshCatalogue(snapshot, source.value.products) : snapshot };
+  }
+
+  async function refresh(): Promise<void> {
+    await job.run(async () => {
+      if (await refreshProducts()) job.announce(t('Product fields refreshed. Save to keep this version.'));
+    });
+  }
+
+  // ── Save ──
+
+  /** Saves the draft over a revision; edits and undo steps outlive the save unless the server answers other content. */
+  async function write(base: DesignDocument): Promise<void> {
+    if (!draft.current.value || !isOwner()) return;
+    const { title, snapshot } = withProductFields(draft.current.value);
+    const sent = { title: title.trim(), snapshot };
+    const saved = await designApi.save(base.id, sent.title, sent.snapshot, base.revision);
+    if (!saved.ok) {
+      if (saved.failure.type !== AppErrorType.Conflict || !(await isOutdated(base))) return job.fail(saved.failure);
+      conflict.value = { revision: base.revision };
+      return notifyError(t('This catalogue was saved elsewhere. Keep your version or reload theirs.'));
+    }
+    if (!isDisposed) notifyCatalogueSaved(saved.value, route.path.endsWith('/pdf') ? 'pdf' : 'web');
+    // A successful write is durable even when its separate detail refresh fails.
+    conflict.value = null;
+    document.value = { ...base, ...sent, revision: saved.value.revision };
+    draft.settle(sent);
+    recovery.store();
+    const detail = await designApi.get(saved.value.id);
+    if (!detail.ok) return job.fail(detail.failure);
+    adopt(detail.value);
+    job.announce(t('Catalogue saved.'));
+  }
+
+  /** Whether the server holds a later revision than `base`; a taken address or an archive refuses a save as well. */
+  async function isOutdated(base: DesignDocument): Promise<boolean> {
+    const latest = await designApi.get(base.id);
+    return latest.ok && latest.value.revision > base.revision;
+  }
+
+  /** Takes the server's document, keeping the undo steps when it holds what the draft holds. */
+  function adopt(value: DesignDocument): void {
+    document.value = value;
+    draft.rebase(draftOf(value));
+    if (draft.dirty.value) draft.reset(draftOf(value));
+    recovery.store();
+  }
+
+  async function save(): Promise<void> {
+    await job.run(async () => {
+      if (document.value) await write(document.value);
+    });
+  }
+
+  /** Reads what the server holds now, as the base the next save starts from. */
+  async function readLatest(): Promise<DesignDocument | null> {
+    if (!document.value) return null;
+    const latest = await designApi.get(document.value.id);
+    if (!latest.ok) {
+      job.fail(latest.failure);
+      return null;
+    }
+    document.value = latest.value;
+    draft.rebase(draftOf(latest.value));
+    conflict.value = null;
+    return latest.value;
+  }
+
+  /** Settles a conflict with the other person's version; Undo brings the refused edits back. */
+  async function reloadTheirs(): Promise<void> {
+    await job.run(async () => {
+      const latest = await readLatest();
+      if (!latest) return;
+      draft.record(draftOf(latest));
+      recovery.store();
+      job.announce(t('Revision {revision} is open. Undo brings your changes back.', { revision: latest.revision }));
+    });
+  }
+
+  /** Settles a conflict by saving the refused edits over the latest revision. */
+  async function keepMine(): Promise<void> {
+    await job.run(async () => {
+      const latest = await readLatest();
+      if (!latest) return;
+      // A save that timed out may have reached the server, which then already holds these edits.
+      if (draft.dirty.value) await write(latest);
+      else job.announce(t('Catalogue saved.'));
+    });
+  }
+
+  // ── Restore ──
+
+  /** Opens a saved revision as an unsaved draft, one Undo away from the current one. */
+  async function restore(revision: number): Promise<void> {
+    if (!document.value) return;
+    const { id } = document.value;
+    const isAccepted = await requestConfirmation(
+      t('Restore this revision as an unsaved draft? Current changes can be recovered with Undo.'),
+      { confirmLabel: t('Restore revision') },
+    );
+    if (!isAccepted) return;
+    await job.run(async () => {
+      const old = await designApi.revision(id, revision);
+      if (!old.ok) return job.fail(old.failure);
+      draft.record(draftOf(old.value));
+      job.announce(t('Historical revision loaded. Save to create a new revision.'));
+    });
+  }
+
+  /** Opens the offered copy as an unsaved draft, asking first when the catalogue was saved since it began. */
+  async function restoreRecovery(): Promise<void> {
+    const offer = recovery.offer.value;
+    if (!offer?.snapshot || job.busy.value) return;
     if (
-      !document.value ||
+      recovery.outdated.value &&
       !(await requestConfirmation(
-        t('Restore this revision as an unsaved draft? Current changes can be recovered with Undo.'),
-        { confirmLabel: t('Restore revision') },
+        t(
+          'This copy started from revision {base}, and the catalogue is now at revision {revision}. Saving the copy replaces the newer work.',
+          { base: offer.baseRevision ?? 0, revision: document.value?.revision ?? 0 },
+        ),
+        { confirmLabel: t('Restore recovery copy') },
       ))
     )
       return;
-    await run(async () => {
-      const old = await designApi.revision(document.value!.id, revision);
-      if (!old.ok) return fail(old.failure);
-      replace(old.value.snapshot);
-      title.value = old.value.title;
-      notice.value = t('Historical revision loaded. Save to create a new revision.');
-    });
+    draft.record({ title: offer.title, snapshot: offer.snapshot });
+    recovery.dismiss();
+    if (offer.condition === RecoveryCondition.Repairable)
+      job.announce(t('Some sizes or names could not be used and were corrected. Check the pages before saving.'));
   }
-  async function leave() {
-    return (
-      !busy.value &&
-      (!dirty.value ||
-        (await requestConfirmation(
-          t('Leave without saving catalogue changes? A recovery copy remains in this browser tab.'),
-          { confirmLabel: t('Leave designer') },
-        )))
-    );
+
+  // ── Leave ──
+
+  /** Keeps what was typed before the page goes, and has the browser ask when that is work to lose. */
+  function holdPage(event: BeforeUnloadEvent): void {
+    settleFields();
+    if (draft.dirty.value) event.preventDefault();
   }
-  function beforeUnload(event: BeforeUnloadEvent) {
-    if (dirty.value) {
-      event.preventDefault();
-      event.returnValue = '';
-    }
-  }
-  watch(
-    [snapshot, title],
-    () => {
-      // A full store never blocks editing: the broker reports the write as failed and the edit goes on.
-      if (dirty.value) sessionStorageStorageBroker.write(key(), { title: title.value, snapshot: snapshot.value });
-    },
-    { deep: true },
+
+  // Registered ahead of the unsaved guard: typed text counts, and a running action explains itself, before it asks.
+  onScopeDispose(
+    router.beforeEach((to, from) => {
+      if (to.path !== from.path) settleFields();
+      // A repeated read has nothing to lose, so it never holds the person here.
+      if (!job.busy.value || loading.value || to.path === from.path) return true;
+      notifyError(
+        t(
+          job.cancellable.value
+            ? 'An export is still running. Cancel it or wait for it to finish, then leave.'
+            : 'The last action is still finishing. Wait a moment, then leave.',
+        ),
+      );
+      return false;
+    }),
   );
-  onBeforeRouteLeave(leave);
-  onBeforeRouteUpdate(async (to, from) => to.params.id === from.params.id || (await leave()));
-  watch(
-    () => route.params.id,
-    () => void load(),
-  );
+  useUnsavedGuard(() => dirty.value, {
+    message: 'Leave without saving catalogue changes? A recovery copy remains in this browser tab.',
+    confirmLabel: 'Leave designer',
+  });
+
+  watch(routeId, () => void load());
   onMounted(() => {
+    // A phone ends a page without asking first, so its end keeps the text as well.
+    window.addEventListener('beforeunload', holdPage);
+    window.addEventListener('pagehide', settleFields);
     void load();
-    window.addEventListener('beforeunload', beforeUnload);
   });
+  // Another person signing in ends the page without a question; the text waits for the first one's return.
+  onBeforeUnmount(settleFields);
   onScopeDispose(() => {
-    controller.abort();
-    window.removeEventListener('beforeunload', beforeUnload);
+    window.removeEventListener('beforeunload', holdPage);
+    window.removeEventListener('pagehide', settleFields);
+    isDisposed = true;
+    reading?.abort();
   });
+
   return {
-    document,
-    snapshot,
-    title,
-    source,
-    loading,
-    busy,
-    error,
-    notice,
+    // ── State ──
+    document: computed(() => document.value),
+    snapshot: draft.snapshot,
+    title: draft.title,
+    source: computed(() => source.value),
     dirty,
-    prepared,
-    revisions,
-    releases,
-    preflight,
-    recovery,
-    exportable,
-    canUndo: computed(() => undoStack.value.length > 0),
-    canRedo: computed(() => redoStack.value.length > 0),
+    canUndo: draft.canUndo,
+    canRedo: draft.canRedo,
+    loading: computed(() => loading.value),
+    busy: job.busy,
+    cancellable: job.cancellable,
+    notice: job.notice,
+    conflict: computed(() => conflict.value),
+    recovery: recovery.offer,
+    recoveryOutdated: recovery.outdated,
+    exportable: exporter.exportable,
+    preflight: computed(() => exporter.preflight.value),
+    prepared: release.prepared,
+    excluded: release.excluded,
+    revisions: computed(() => release.revisions.value),
+    releases: release.releases,
+    releasesLoaded: release.releasesLoaded,
+    releasesFailure: release.releasesFailure,
+    languages: release.languages,
+    // ── Open and edit ──
     load,
     reload,
-    replace,
+    attachFields: fields.attach,
     change,
-    undo,
-    redo,
-    save,
-    setTitle(value: string) {
-      if (!busy.value) title.value = value;
-    },
+    replace,
+    setTitle,
+    undo: () => attempt(draft.undo),
+    redo: () => attempt(draft.redo),
     refresh,
-    download,
-    prepare,
-    publish,
-    withdraw,
-    history,
+    // ── Save and restore ──
+    save,
+    reloadTheirs,
+    keepMine,
     restore,
-    restoreRecovery() {
-      if (recovery.value) {
-        replace(recovery.value.snapshot);
-        title.value = recovery.value.title;
-        recovery.value = null;
-      }
-    },
-    dismissRecovery() {
-      recovery.value = null;
-      sessionStorageStorageBroker.remove(key());
-    },
+    restoreRecovery,
+    dismissRecovery: recovery.dismiss,
+    downloadRecovery: recovery.download,
+    // ── Export and release ──
+    download: exporter.download,
+    prepare: release.prepare,
+    publish: release.publish,
+    withdraw: release.withdraw,
+    history: release.history,
+    readReleases: release.readReleases,
+    cancel: job.cancel,
+    announce: job.announce,
   };
 }
+
 export type CatalogueDocumentControls = ReturnType<typeof useCatalogueDocument>;

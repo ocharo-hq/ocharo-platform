@@ -1,9 +1,6 @@
 const months = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
 
-/**
- * Tashkent wall-clock label such as `28 sen 2026 · 19:08`. Browsers ship incomplete Uzbek ICU
- * data (`2026 M09 28`), so numbers come from a numeric formatter and month words from this table.
- */
+/** Formats a Tashkent wall-clock time in Uzbek, such as `28 sen 2026 · 19:08`. */
 export function formatWhen(value: string | Date | null | undefined, withTime = true): string {
   if (!value) return '—';
   const date = value instanceof Date ? value : new Date(value);

@@ -5,12 +5,14 @@ import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueApi } from '../src/integration/catalogue';
 import { useProductList } from '../src/application/catalogue/UseProductList';
+import { useCollectionForm } from '../src/application/catalogue/UseCollectionForm';
 import { useCollections } from '../src/application/catalogue/UseCollections';
 import { useProductEditor } from '../src/application/catalogue/UseProductEditor';
 import { useCatalogueAdmin } from '../src/application/catalogue/UseCatalogueAdmin';
 import { useCatalogueSettings } from '../src/application/catalogue/UseCatalogueSettings';
 import type { ProductSummary } from '../src/domain/catalogue/CatalogueModels';
 import { productFixture, sourceFixture } from './NativeDesignFixture';
+import { storedCollection } from './helpers/Collections';
 import { OwnerUser, publishSession } from './helpers/IdentitySessions';
 const product: ProductSummary = {
   id: 'nimcha-v01',
@@ -141,13 +143,16 @@ describe('Catalogue server-acknowledged commands', () => {
     scope.stop();
   });
   it('returns failure without removing collections or refreshing their projection', async () => {
-    const collections = useCollections();
+    const form = useCollectionForm(useCollections());
     vi.spyOn(catalogueApi, 'deleteCollection').mockResolvedValue(
       ResultExtensions.fail(ApiFailureFactory.create('transport')),
     );
     vi.spyOn(catalogueApi, 'listCollections');
-    expect(await collections.remove('collection-a')).toBe(false);
-    expect(collections.busy.value).toBe(false);
+    form.edit(storedCollection(4));
+    await form.remove();
+    expect(catalogueApi.deleteCollection).toHaveBeenCalledWith('kuz', 4);
+    expect(form.draft.value?.id).toBe('kuz');
+    expect(form.busy.value).toBe(false);
     expect(catalogueApi.listCollections).not.toHaveBeenCalled();
   });
   it('fetches product detail after successful save without reporting refresh failure as a write rollback', async () => {

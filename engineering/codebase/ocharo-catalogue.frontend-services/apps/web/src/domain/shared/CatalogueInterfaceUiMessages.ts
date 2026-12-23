@@ -1,5 +1,6 @@
 import type { UiMessageTable } from './UiMessages';
 
+/** Maps the shared controls' phrases to Uzbek and Russian. */
 export const catalogueInterfaceUiMessages: UiMessageTable = {
   Increase: { uz: 'Oshirish', ru: 'Увеличить' },
   Decrease: { uz: 'Kamaytirish', ru: 'Уменьшить' },

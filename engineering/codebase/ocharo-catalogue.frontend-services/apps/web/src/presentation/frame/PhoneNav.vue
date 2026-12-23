@@ -10,10 +10,7 @@ import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { CatalogueSections, type CatalogueSection } from '../../domain/shared/CatalogueSections';
 import { SectionIcons } from './ShellIcons';
 
-/**
- * The phone's navigation: a bottom bar of the first four sections, then More, which opens every other section as a
- * full-screen dialog. The frame places the bar below the scrolling region and hides it from tablets up and in print.
- */
+/** Renders the phone's bottom bar: the first four sections, then More, which opens the rest full screen. */
 defineOptions({ name: 'PhoneNav' });
 const props = defineProps<{ current: CatalogueSection | null }>();
 const { t } = useUiLocale();

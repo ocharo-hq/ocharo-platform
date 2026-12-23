@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import type { Component } from 'vue';
 import type { Window as HappyDomWindow } from 'happy-dom';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import { RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueApi } from '../src/integration/catalogue';
@@ -26,6 +27,8 @@ const stock: StockRow = {
   status: 'active',
   revision: 2,
   nameUz: 'Nimcha',
+  nameRu: null,
+  nameEn: null,
   previewUrl: null,
   sizes: ['S', 'M'],
   stock: { S: 4, M: 6 },
@@ -98,7 +101,6 @@ async function open(component: Component, path = '/') {
   return wrapper;
 }
 beforeEach(() => {
-  vi.restoreAllMocks();
   useUiLocale().setUiLocale('en');
   vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ResultExtensions.ok([]));
   vi.spyOn(catalogueApi, 'listCollections').mockResolvedValue(ResultExtensions.ok([]));
@@ -206,7 +208,7 @@ describe('Catalogue result surfaces', () => {
       expect(state.classes()).not.toContain('panel');
       expect(state.element.closest('.panel')).toBeNull();
       expect(wrapper.find('.catalogue-result-region').exists()).toBe(true);
-      expect(wrapper.find('.catalogue-refresh').text()).toBe('Refresh');
+      expect(wrapper.findComponent(RefreshButton).text()).toBe('Refresh');
       expect(wrapper.find('.catalogue-result-region button').exists()).toBe(false);
     },
   );
@@ -219,7 +221,7 @@ describe('Catalogue result surfaces', () => {
       expect(wrapper.text()).not.toContain(empty);
       expect(wrapper.text()).not.toContain('500');
       expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false);
-      expect(wrapper.find('.catalogue-refresh').exists()).toBe(true);
+      expect(wrapper.findComponent(RefreshButton).exists()).toBe(true);
     },
   );
   it('settles a failed Product editor read as plain unavailable content with contextual Refresh', async () => {
@@ -235,7 +237,8 @@ describe('Catalogue result surfaces', () => {
     expect(wrapper.find('.catalogue-skeleton-product-form').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Product not found.');
     expect(wrapper.text()).not.toContain('500');
-    expect(wrapper.findAll('.catalogue-refresh')).toHaveLength(2);
+    // A product opened by URL mounts no list behind it, so the editor's Refresh is the only one.
+    expect(wrapper.findAllComponents(RefreshButton)).toHaveLength(1);
     expect(wrapper.find('[aria-busy="true"]').exists()).toBe(false);
   });
   it('uses Stock table cells, not image cards, on first load and never reports a confirmed zero', async () => {
@@ -262,17 +265,17 @@ describe('Catalogue result surfaces', () => {
   it('keeps the successful empty Collections surface during a refresh instead of inserting cards', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const wrapper = await open(CollectionsPage);
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     await flushPromises();
     expect(wrapper.find('.catalogue-empty-state').text()).toBe('No collections yet.');
     expect(wrapper.find('.catalogue-skeleton-grid').exists()).toBe(false);
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).toBe('true');
     await vi.advanceTimersByTimeAsync(399);
     await flushPromises();
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).toBe('true');
     await vi.advanceTimersByTimeAsync(1);
     await flushPromises();
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).not.toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).not.toBe('true');
   });
   it('retains Stock names, rows, controls and last good values after a failed refresh', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -282,7 +285,7 @@ describe('Catalogue result surfaces', () => {
     const wrapper = await open(StockPage);
     const row = wrapper.find('tbody tr').element;
     const header = wrapper.find('thead').element;
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     await flushPromises();
     expect(wrapper.find('tbody tr').element).toBe(row);
     expect(wrapper.find('thead').element).toBe(header);
@@ -309,7 +312,7 @@ describe('Catalogue result surfaces', () => {
     const rowSave = wrapper.findAll('tbody button').find((button) => button.text().trim() === 'Save')!;
     expect(bulkSave.attributes('disabled')).toBeUndefined();
     expect(rowSave.attributes('disabled')).toBeUndefined();
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     expect(confirmation.value).not.toBeNull();
     expect(wrapper.findAll('[data-loading="true"]')).toHaveLength(0);
     resolveConfirmation(true);
@@ -330,15 +333,15 @@ describe('Catalogue result surfaces', () => {
     const query = screen.configure(Promise.resolve(failure()));
     const wrapper = await open(screen.component);
     await wrapper.find(screen.selector).setValue(screen.draft);
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     expect(confirmation.value).not.toBeNull();
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).not.toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).not.toBe('true');
     expect(wrapper.findAll('[data-loading="true"]')).toHaveLength(0);
     resolveConfirmation(false);
     await flushPromises();
     expect(query).toHaveBeenCalledTimes(1);
     expect((wrapper.find(screen.selector).element as HTMLInputElement).value).toBe(screen.draft);
-    expect(wrapper.find('.catalogue-refresh').attributes('aria-busy')).not.toBe('true');
+    expect(wrapper.findComponent(RefreshButton).attributes('aria-busy')).not.toBe('true');
     expect(wrapper.findAll('[data-loading="true"]')).toHaveLength(0);
   });
   it('keeps Pricing inputs disabled and rejects queued changes while refresh is pending', async () => {
@@ -354,7 +357,7 @@ describe('Catalogue result surfaces', () => {
     const get = vi.spyOn(catalogueApi, 'getProduct');
     const wrapper = await open(PricingPage);
     const input = wrapper.find('input[type="number"]');
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     expect(input.attributes('disabled')).toBeDefined();
     (input.element as HTMLInputElement).value = '123000';
     input.element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -374,7 +377,7 @@ describe('Catalogue result surfaces', () => {
     const wrapper = await open(ProductsPage);
     await wrapper.find('button[aria-label="Select nimcha-v01"]').trigger('click');
     const card = wrapper.find('.catalogue-products-grid > li').element;
-    await wrapper.find('.catalogue-refresh').trigger('click');
+    await wrapper.findComponent(RefreshButton).trigger('click');
     await flushPromises();
     expect(wrapper.find('.catalogue-products-grid > li').element).toBe(card);
     expect(wrapper.text()).toContain('Waistcoat');

@@ -9,17 +9,13 @@ import { RouteAnnouncer } from '@wod-sdk-beta/fe/router';
 
 import { feedbackBus } from '../application/common/UseFeedback';
 import { useUiLocale } from '../application/shared/UseUiLocale';
+import { DocumentTitleSuffix } from '../domain/shared/DocumentTitle';
 import { identityBridge, identityStrategy } from '../integration/common/IdentitySession';
 import FeedbackHost from '../presentation/common/FeedbackHost.vue';
 import { BootStageCount, SplashLogo } from './BootSplash';
-import { DocumentTitleSuffix } from './CatalogueRouter';
 import { ThemeStorageKey } from './theme';
 
-/**
- * Composes the colour mode, the SDK copy in the interface language, the Ocharo session, app feedback and the routed
- * layouts — the operator frame around every authoring place, and the published reader's own header — under the
- * first-load splash that takes over from the static one in `index.html`.
- */
+/** Renders the app: colour mode, SDK copy, session, feedback and the routed layouts, under the first-load splash. */
 defineOptions({ name: 'AppRoot' });
 const props = withDefaults(
   defineProps<{

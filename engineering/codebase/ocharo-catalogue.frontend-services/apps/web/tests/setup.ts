@@ -31,6 +31,8 @@ beforeEach(() => {
   );
   // Node-environment suites (the development proxy, the first-paint script) have no window to leave.
   if (typeof window === 'undefined') return;
+  // Unsaved edits a page kept in its tab are never offered to the next test.
+  sessionStorage.clear();
   for (const method of ['assign', 'replace'] as const)
     vi.spyOn(window.location, method).mockImplementation((url: string | URL) => {
       navigations.push(String(url));

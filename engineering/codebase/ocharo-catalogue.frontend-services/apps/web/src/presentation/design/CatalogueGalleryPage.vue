@@ -1,115 +1,175 @@
 <script setup lang="ts">
-import { useIdentitySession } from '../../application/common/UseIdentitySession';
-const { canEdit: sessionCanEdit } = useIdentitySession();
-import { useRefresh } from '@wod-sdk-beta/fe/query';
-import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
-import RefreshButton from '../common/RefreshButton.vue';
-import ResultEmpty from '../common/ResultEmpty.vue';
-import { computed, onMounted, onScopeDispose, ref } from 'vue';
-import { onBeforeRouteLeave, useRouter } from 'vue-router';
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { Button, RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
-import { CheckboxField, Field, SearchInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presentation/feedback';
+import {
+  CheckboxField,
+  Field,
+  SearchInput,
+  TextAreaInput,
+  TextInput,
+  ToggleGroup,
+  ToggleInput,
+} from '@wod-sdk-beta/fe/presentation/forms';
 import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
-import { designApi, describeDesignFailure } from '../../application/design/UseCatalogueDocument';
-import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../../application/common/UseFeedback';
+import { useRefresh } from '@wod-sdk-beta/fe/query';
+import { catalogueMetadata, GalleryAction, useCatalogueGallery } from '../../application/design/UseCatalogueGallery';
+import { useGalleryRecovery, type GallerySettingsEdits } from '../../application/design/UseGalleryRecovery';
+import { notifyError, requestConfirmation } from '../../application/common/UseFeedback';
+import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { useUnsavedGuard } from '../../application/common/UseUnsavedGuard';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { catalogueLanguages, type CatalogueLanguage } from '../../domain/catalogue/CatalogueLanguages';
-import { catalogueSlug, createCatalogue, emptyMetadata } from '../../domain/design/CatalogueDesign';
+import { MergeExtensions } from '../../domain/catalogue/MergeExtensions';
+import { catalogueSlug, emptyMetadata } from '../../domain/design/CatalogueDesign';
+import { DesignLimits } from '../../domain/design/DesignBounds';
 import {
-  cloneSnapshot,
+  CatalogueMetadataExtensions,
+  type MetadataSetting,
+  type NamedMetadata,
+} from '../../domain/design/CatalogueMetadataExtensions';
+import {
   validCatalogueSlug,
   type CatalogueMetadata,
   type DesignDocument,
   type DesignSummary,
 } from '../../domain/design/EditorModels';
-import ContentSkeleton from '../common/ContentSkeleton.vue';
+import RevisionConflict from '../catalogue/RevisionConflict.vue';
 import CatalogueSelect from '../common/CatalogueSelect.vue';
+import ContentSkeleton from '../common/ContentSkeleton.vue';
+import RecoveryNotice from '../common/RecoveryNotice.vue';
+import ResultEmpty from '../common/ResultEmpty.vue';
+import SessionConnection from '../common/SessionConnection.vue';
+
+/** Renders the saved catalogues with their settings dialog and the ways into both designers. */
 defineOptions({ name: 'CatalogueGalleryPage' });
-const router = useRouter(),
-  { t, uiLocale } = useUiLocale(),
-  controller = new AbortController();
-const documents = ref<DesignSummary[]>([]),
-  loading = ref(true),
-  loaded = ref(false),
-  busy = ref(false),
-  query = ref(''),
-  loadFailed = ref(false),
-  pendingAction = ref('');
-const selected = ref<DesignDocument | null>(null),
-  name = ref(''),
-  locale = ref<CatalogueLanguage>('uz'),
-  metadata = ref<CatalogueMetadata>(emptyMetadata()),
-  dialogOpen = ref(false),
-  baseline = ref(''),
-  slugError = ref('');
-let loadGeneration = 0;
-const { refresh, refreshing } = useRefresh(load);
-const resultBusy = computed(() => loading.value || refreshing.value);
+/** The question asked before unsaved settings are dropped. @internal */
+const DiscardMessage = 'Discard unsaved catalogue settings?';
+/** The name of each setting two versions can disagree on. @internal */
+const SettingLabels: Readonly<Record<MetadataSetting, string>> = {
+  name: 'Name',
+  slug: 'Slug',
+  description: 'Description',
+  web: 'Web catalogue',
+  pdf: 'PDF catalogue',
+  isActive: 'Active',
+};
 const languageOptions = catalogueLanguages.map((item) => ({ value: item.code, label: item.label }));
-const serialize = () => JSON.stringify({ name: name.value, locale: locale.value, metadata: metadata.value });
-const dirty = computed(() => dialogOpen.value && serialize() !== baseline.value),
-  locked = computed(() => busy.value);
+const router = useRouter();
+const { t, uiLocale } = useUiLocale();
+const { canEdit: sessionCanEdit, isAuthenticated } = useIdentitySession();
+const { documents, archived, loading, loaded, busy: locked, conflict, ...gallery } = useCatalogueGallery();
+const { refresh, refreshing } = useRefresh(gallery.load);
+const query = ref('');
+const selected = ref<DesignDocument | null>(null);
+const name = ref('');
+const locale = ref<CatalogueLanguage>('uz');
+const metadata = ref<CatalogueMetadata>(emptyMetadata());
+const dialogOpen = ref(false);
+const baseline = ref('');
+const slugError = ref('');
+const resultBusy = computed(() => loading.value || refreshing.value);
 const visible = computed(() =>
-  documents.value.filter(
-    (item) =>
-      !item.archived && `${item.title} ${item.catalogue?.slug ?? ''}`.toLowerCase().includes(query.value.toLowerCase()),
+  documents.value.filter((item) =>
+    `${item.title} ${item.catalogue?.slug ?? ''}`.toLowerCase().includes(query.value.toLowerCase()),
   ),
 );
-function fail(cause: ApiFailure | unknown) {
-  const message = describeDesignFailure(cause, t, 'Unable to load catalogues.');
-  notifyError(message);
-  return message;
+const emptyLabel = computed(() => {
+  if (!loaded.value) return t('Content unavailable');
+  if (query.value) return t('No catalogues match this search.');
+  return archived.value ? t('No archived catalogues.') : t('Create your first catalogue.');
+});
+/** The settings the form and the newer saved catalogue disagree on. */
+const conflicts = computed(() => {
+  if (!conflict.value) return [];
+  const word = (value: string | boolean) => (typeof value === 'boolean' ? t(value ? 'Yes' : 'No') : value);
+  return CatalogueMetadataExtensions.differences(typed(), named(conflict.value)).map(({ key, mine, theirs }) => ({
+    key,
+    label: t(SettingLabels[key]),
+    mine: word(mine),
+    theirs: word(theirs),
+  }));
+});
+const isEdited = () => serialize() !== baseline.value;
+const isDirty = () => dialogOpen.value && isEdited();
+useUnsavedGuard(isDirty, { message: DiscardMessage });
+const recovery = useGalleryRecovery({ edits, read: gallery.read, restore: restoreEdits });
+const keptEdits = recovery.offered;
+const keptName = computed(() => keptEdits.value?.form.name.trim() ?? '');
+onMounted(() => {
+  recovery.open();
+  void gallery.load();
+});
+
+/** Reads what the form holds. */
+function typed(): NamedMetadata {
+  return { name: name.value, metadata: metadata.value };
 }
-async function load() {
-  const generation = ++loadGeneration;
-  loading.value = true;
-  loadFailed.value = false;
-  try {
-    const next = await designApi.list(controller.signal);
-    if (generation !== loadGeneration || controller.signal.aborted) return;
-    if (!next.ok) {
-      loadFailed.value = true;
-      fail(next.failure);
-      return;
-    }
-    documents.value = next.value;
-    loaded.value = true;
-  } finally {
-    if (generation === loadGeneration) loading.value = false;
-  }
+/** Reads the settings a saved catalogue holds. */
+function named(design: DesignDocument): NamedMetadata {
+  return { name: design.title, metadata: catalogueMetadata(design) };
+}
+function serialize() {
+  return JSON.stringify({ name: name.value, locale: locale.value, metadata: metadata.value });
+}
+/** Reads the unsaved settings with what they started from; null when there are none. */
+function edits(): GallerySettingsEdits | null {
+  if (!isDirty()) return null;
+  return MergeExtensions.copy({
+    id: selected.value?.id ?? null,
+    revision: selected.value?.revision ?? null,
+    base: selected.value ? named(selected.value) : { name: '', metadata: emptyMetadata() },
+    form: typed(),
+    locale: locale.value,
+    isConflicted: conflict.value !== null,
+  });
+}
+/** Opens the dialog with settings kept from an earlier visit; a catalogue saved since then leaves the choice. */
+function restoreEdits(kept: GallerySettingsEdits, design: DesignDocument | null) {
+  fill(design);
+  const merged = design ? CatalogueMetadataExtensions.merge(kept.base, kept.form, named(design)) : kept.form;
+  name.value = merged.name;
+  metadata.value = merged.metadata;
+  locale.value = design?.snapshot.locale ?? kept.locale;
+  gallery.settleConflict();
+  const isNewer = design !== null && (kept.isConflicted || design.revision !== kept.revision);
+  if (isNewer && isEdited()) gallery.meetConflict(design);
+  dialogOpen.value = true;
 }
 async function close() {
-  if (busy.value) return;
-  if (
-    dirty.value &&
-    !(await requestConfirmation(t('Discard unsaved catalogue settings?'), { confirmLabel: t('Discard changes') }))
-  )
-    return;
+  if (locked.value) return;
+  if (isDirty() && !(await requestConfirmation(t(DiscardMessage), { confirmLabel: t('Discard changes') }))) return;
   dialogOpen.value = false;
 }
 async function edit(item?: DesignSummary) {
-  if (busy.value) return;
-  busy.value = true;
-  try {
-    if (item) {
-      const detail = await designApi.get(item.id);
-      if (!detail.ok) return void fail(detail.failure);
-      selected.value = detail.value;
-    } else selected.value = null;
-    name.value = selected.value?.title ?? '';
-    locale.value = selected.value?.snapshot.locale ?? 'uz';
-    metadata.value = selected.value?.snapshot.catalogue
-      ? (JSON.parse(JSON.stringify(selected.value.snapshot.catalogue)) as CatalogueMetadata)
-      : emptyMetadata();
-    slugError.value = '';
-    baseline.value = serialize();
-    dialogOpen.value = true;
-  } finally {
-    busy.value = false;
-    pendingAction.value = '';
-  }
+  const design = item ? await gallery.read(item.id) : null;
+  if (item && !design) return;
+  gallery.settleConflict();
+  fill(design);
+  dialogOpen.value = true;
+}
+/** Fills the form with a saved catalogue's settings, or with a new one's. */
+function fill(design: DesignDocument | null) {
+  selected.value = design;
+  name.value = design?.title ?? '';
+  locale.value = design?.snapshot.locale ?? 'uz';
+  metadata.value = design ? catalogueMetadata(design) : emptyMetadata();
+  slugError.value = '';
+  baseline.value = serialize();
+}
+/** Moves the settings changed here onto a newer saved catalogue, so the next save keeps everything else it holds. */
+function rebase(latest: DesignDocument) {
+  if (!selected.value) return;
+  const merged = CatalogueMetadataExtensions.merge(named(selected.value), typed(), named(latest));
+  fill(latest);
+  name.value = merged.name;
+  metadata.value = merged.metadata;
+}
+function takeTheirs() {
+  if (conflict.value) fill(conflict.value);
+  gallery.settleConflict();
 }
 function nameChanged() {
   if (!selected.value) metadata.value.slug = catalogueSlug(name.value);
@@ -119,7 +179,7 @@ function open(id: string, mode: 'web' | 'pdf') {
   void router.push(`/catalogues/${id}/${mode}`);
 }
 async function save() {
-  if (busy.value) return;
+  if (locked.value) return;
   slugError.value = validCatalogueSlug(metadata.value.slug)
     ? ''
     : t(
@@ -130,70 +190,21 @@ async function save() {
     notifyError(t('Choose a name and at least one output.'));
     return;
   }
-  const snapshot = selected.value
-    ? cloneSnapshot(selected.value.snapshot)
-    : createCatalogue(name.value.trim(), locale.value, metadata.value);
-  snapshot.catalogue = JSON.parse(JSON.stringify(metadata.value)) as CatalogueMetadata;
-  if (metadata.value.outputs.pdf && !snapshot.pages.length)
-    snapshot.pages = createCatalogue(name.value.trim(), snapshot.locale, metadata.value).pages;
-  busy.value = true;
-  pendingAction.value = 'save';
-  try {
-    const saved = await designApi.save(
-      selected.value?.id ?? null,
-      name.value.trim(),
-      snapshot,
-      selected.value?.revision,
-    );
-    if (!saved.ok) return void fail(saved.failure);
-    if (!controller.signal.aborted)
-      notifyCatalogueSaved(saved.value, metadata.value.outputs.web ? 'web' : 'pdf', !selected.value);
-    dialogOpen.value = false;
-    await load();
-  } catch (cause) {
-    // A snapshot the editor model refuses never leaves the browser; it is reported like a refused save.
-    fail(cause);
-  } finally {
-    busy.value = false;
-    pendingAction.value = '';
-  }
+  const saved = await gallery.save({
+    design: selected.value,
+    name: name.value.trim(),
+    locale: locale.value,
+    metadata: metadata.value,
+  });
+  if (saved) dialogOpen.value = false;
+  else if (conflict.value) rebase(conflict.value);
 }
-async function duplicate(item: DesignSummary) {
-  if (busy.value) return;
-  busy.value = true;
-  pendingAction.value = `duplicate:${item.id}`;
-  try {
-    const copy = await designApi.duplicate(item.id);
-    if (!copy.ok) return void fail(copy.failure);
-    await load();
-  } finally {
-    busy.value = false;
-    pendingAction.value = '';
-  }
-}
-async function activate(item: DesignSummary) {
-  if (busy.value) return;
-  busy.value = true;
-  pendingAction.value = `activate:${item.id}`;
-  try {
-    const detail = await designApi.get(item.id);
-    if (!detail.ok) return void fail(detail.failure);
-    const snapshot = cloneSnapshot(detail.value.snapshot);
-    snapshot.catalogue!.isActive = !snapshot.catalogue!.isActive;
-    const saved = await designApi.save(item.id, detail.value.title, snapshot, detail.value.revision);
-    if (!saved.ok) return void fail(saved.failure);
-    await load();
-  } catch (cause) {
-    // A snapshot the editor model refuses never leaves the browser; it is reported like a refused save.
-    fail(cause);
-  } finally {
-    busy.value = false;
-    pendingAction.value = '';
-  }
+function chooseView(value: unknown) {
+  if (value === 'current' || value === 'archived') void gallery.showArchived(value === 'archived');
 }
 async function remove(item: DesignSummary) {
   if (
-    busy.value ||
+    locked.value ||
     !(await requestConfirmation(
       t('Remove “{name}” from the gallery? Public links will stop working. Saved history is retained.', {
         name: item.title,
@@ -202,37 +213,8 @@ async function remove(item: DesignSummary) {
     ))
   )
     return;
-  busy.value = true;
-  pendingAction.value = `remove:${item.id}`;
-  try {
-    const archived = await designApi.archive(item.id, item.revision);
-    if (!archived.ok) return void fail(archived.failure);
-    await load();
-  } finally {
-    busy.value = false;
-    pendingAction.value = '';
-  }
+  await gallery.remove(item);
 }
-onBeforeRouteLeave(
-  async () =>
-    !busy.value &&
-    (!dirty.value ||
-      (await requestConfirmation(t('Discard unsaved catalogue settings?'), { confirmLabel: t('Discard changes') }))),
-);
-function beforeUnload(event: BeforeUnloadEvent) {
-  if (dirty.value) {
-    event.preventDefault();
-    event.returnValue = '';
-  }
-}
-onMounted(() => {
-  void load();
-  window.addEventListener('beforeunload', beforeUnload);
-});
-onScopeDispose(() => {
-  controller.abort();
-  window.removeEventListener('beforeunload', beforeUnload);
-});
 </script>
 <template>
   <section class="catalogue-gallery">
@@ -243,30 +225,46 @@ onScopeDispose(() => {
         <p>{{ t('Create one catalogue and design its website, PDF, or both.') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <RefreshButton :busy="resultBusy" :disabled="locked" @refresh="refresh" /><Button
-          :is-disabled="!sessionCanEdit || locked"
+        <RefreshButton size="md" :is-refreshing="resultBusy" :is-disabled="locked" @click="refresh" /><Button
+          v-if="!archived"
+          :is-disabled="!sessionCanEdit || locked || !!keptEdits"
           @click="edit()"
         >
           {{ t('New catalogue') }}
         </Button>
       </div>
     </header>
-    <Field :label="t('Find a catalogue')" class="search">
-      <SearchInput v-model="query" :placeholder="t('Name or slug')" />
-    </Field>
+    <RecoveryNotice
+      v-if="keptEdits"
+      class="rounded-xl border"
+      :message="t('This tab kept catalogue settings that were not saved.')"
+      :note="keptName ? t('Catalogue: {name}', { name: keptName }) : undefined"
+      @restore="recovery.restore"
+      @discard="recovery.discard"
+    />
+    <div class="gallery-filters">
+      <div class="search">
+        <Field :label="t('Find a catalogue')">
+          <SearchInput v-model="query" :placeholder="t('Name or slug')" />
+        </Field>
+      </div>
+      <ToggleGroup
+        variant="segmented"
+        :model-value="archived ? 'archived' : 'current'"
+        :aria-label="t('Catalogues shown')"
+        @update:model-value="chooseView"
+      >
+        <ToggleInput value="current" :is-disabled="locked">{{ t('Current') }}</ToggleInput>
+        <ToggleInput value="archived" :is-disabled="locked">{{ t('Archived') }}</ToggleInput>
+      </ToggleGroup>
+    </div>
+    <p v-if="archived" class="catalogue-note">
+      {{ t('Restoring brings a catalogue back unpublished. Prepare and publish it again to reopen its public links.') }}
+    </p>
     <div class="catalogue-result-region">
       <ContentSkeleton v-if="resultBusy && !loaded" :cards="3" variant="catalogue" :label="t('Loading catalogues')" />
       <SkeletonStateGroup v-else :is-loading="resultBusy" :label="t('Loading catalogues')">
-        <ResultEmpty
-          v-if="!visible.length"
-          :label="
-            loaded
-              ? query
-                ? t('No catalogues match this search.')
-                : t('Create your first catalogue.')
-              : t('Content unavailable')
-          "
-        />
+        <ResultEmpty v-if="!visible.length" :label="emptyLabel" />
         <div v-else class="catalogue-grid">
           <article v-for="item in visible" :key="item.id">
             <div class="catalogue-cover">
@@ -277,7 +275,8 @@ onScopeDispose(() => {
               <div class="card-heading">
                 <h2>{{ item.title }}</h2>
                 <SkeletonStateSlot class="catalogue-value"
-                  ><InertPill :variant="(item.catalogue?.isActive ?? true) ? 'success' : 'neutral'" size="sm">{{
+                  ><InertPill v-if="archived" variant="neutral" size="sm">{{ t('Archived') }}</InertPill
+                  ><InertPill v-else :variant="(item.catalogue?.isActive ?? true) ? 'success' : 'neutral'" size="sm">{{
                     (item.catalogue?.isActive ?? true) ? t('Active') : t('Inactive')
                   }}</InertPill></SkeletonStateSlot
                 >
@@ -292,7 +291,7 @@ onScopeDispose(() => {
                   new Date(item.updatedAtUtc).toLocaleString(uiLocale)
                 }}</SkeletonStateSlot></small
               >
-              <div class="designer-actions">
+              <div v-if="!archived" class="designer-actions">
                 <Button v-if="formats(item).web" variant="outline" tone="neutral" @click="open(item.id, 'web')">{{
                   t('Web designer')
                 }}</Button
@@ -300,29 +299,45 @@ onScopeDispose(() => {
                   t('PDF designer')
                 }}</Button>
               </div>
-              <div class="card-actions">
-                <Button variant="ghost" tone="neutral" size="sm" :is-disabled="locked" @click="edit(item)">{{
-                  t('Settings')
-                }}</Button
-                ><Button
-                  variant="ghost"
+              <div v-if="archived" class="card-actions">
+                <Button
+                  variant="outline"
                   tone="neutral"
                   size="sm"
-                  :is-disabled="!sessionCanEdit || (locked && pendingAction !== `duplicate:${item.id}`)"
-                  :is-loading="pendingAction === `duplicate:${item.id}`"
-                  @click="duplicate(item)"
+                  :is-disabled="!sessionCanEdit || (locked && !gallery.isPending(GalleryAction.Restore, item.id))"
+                  :is-loading="gallery.isPending(GalleryAction.Restore, item.id)"
+                  @click="gallery.restore(item)"
                 >
-                  {{ pendingAction === `duplicate:${item.id}` ? t('Working…') : t('Duplicate') }}</Button
+                  {{ gallery.isPending(GalleryAction.Restore, item.id) ? t('Working…') : t('Restore') }}
+                </Button>
+              </div>
+              <div v-else class="card-actions">
+                <Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  :is-disabled="locked || !!keptEdits"
+                  @click="edit(item)"
+                  >{{ t('Settings') }}</Button
                 ><Button
                   variant="ghost"
                   tone="neutral"
                   size="sm"
-                  :is-disabled="!sessionCanEdit || (locked && pendingAction !== `activate:${item.id}`)"
-                  :is-loading="pendingAction === `activate:${item.id}`"
-                  @click="activate(item)"
+                  :is-disabled="!sessionCanEdit || (locked && !gallery.isPending(GalleryAction.Duplicate, item.id))"
+                  :is-loading="gallery.isPending(GalleryAction.Duplicate, item.id)"
+                  @click="gallery.duplicate(item.id)"
+                >
+                  {{ gallery.isPending(GalleryAction.Duplicate, item.id) ? t('Working…') : t('Duplicate') }}</Button
+                ><Button
+                  variant="ghost"
+                  tone="neutral"
+                  size="sm"
+                  :is-disabled="!sessionCanEdit || (locked && !gallery.isPending(GalleryAction.Activate, item.id))"
+                  :is-loading="gallery.isPending(GalleryAction.Activate, item.id)"
+                  @click="gallery.toggleActive(item.id)"
                 >
                   {{
-                    pendingAction === `activate:${item.id}`
+                    gallery.isPending(GalleryAction.Activate, item.id)
                       ? t('Working…')
                       : (item.catalogue?.isActive ?? true)
                         ? t('Deactivate')
@@ -332,11 +347,11 @@ onScopeDispose(() => {
                   variant="ghost"
                   tone="danger"
                   size="sm"
-                  :is-disabled="!sessionCanEdit || (locked && pendingAction !== `remove:${item.id}`)"
-                  :is-loading="pendingAction === `remove:${item.id}`"
+                  :is-disabled="!sessionCanEdit || (locked && !gallery.isPending(GalleryAction.Remove, item.id))"
+                  :is-loading="gallery.isPending(GalleryAction.Remove, item.id)"
                   @click="remove(item)"
                 >
-                  {{ pendingAction === `remove:${item.id}` ? t('Working…') : t('Remove') }}
+                  {{ gallery.isPending(GalleryAction.Remove, item.id) ? t('Working…') : t('Remove') }}
                 </Button>
               </div>
             </div>
@@ -353,8 +368,8 @@ onScopeDispose(() => {
     </p>
     <Modal
       :open="dialogOpen"
-      :can-dismiss-on-escape="!busy"
-      :can-dismiss-on-outside-click="!busy"
+      :can-dismiss-on-escape="!locked"
+      :can-dismiss-on-outside-click="!locked"
       @update:open="
         (value) => {
           if (!value) void close();
@@ -364,19 +379,30 @@ onScopeDispose(() => {
         ><form @submit.prevent="save">
           <header>
             <ModalTitle>{{ selected ? t('Catalogue settings') : t('New catalogue') }}</ModalTitle
-            ><Button variant="outline" tone="neutral" :is-disabled="busy" @click="close()">{{ t('Close') }}</Button>
+            ><Button variant="outline" tone="neutral" :is-disabled="locked" @click="close()">{{ t('Close') }}</Button>
           </header>
-          <fieldset :disabled="!sessionCanEdit || busy">
+          <SessionConnection v-if="!isAuthenticated" />
+          <fieldset :disabled="!sessionCanEdit || locked">
             <Field :label="t('Name')">
-              <TextInput v-model="name" maxlength="160" is-required @update:model-value="nameChanged" />
+              <TextInput
+                v-model="name"
+                :maxlength="DesignLimits.TitleLength"
+                is-required
+                @update:model-value="nameChanged"
+              />
             </Field>
             <Field :label="t('Slug')" :error="slugError || undefined">
-              <TextInput v-model="metadata.slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" is-required />
+              <TextInput
+                v-model="metadata.slug"
+                :maxlength="DesignLimits.SlugLength"
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                is-required
+              />
             </Field>
             <Field :label="t('Description')">
               <TextAreaInput
                 :model-value="metadata.description ?? ''"
-                maxlength="2000"
+                :maxlength="DesignLimits.DescriptionLength"
                 :rows="3"
                 @update:model-value="metadata.description = $event"
               />
@@ -396,8 +422,21 @@ onScopeDispose(() => {
               /><CheckboxField v-model="metadata.isActive" :label="t('Active')" />
             </div>
           </fieldset>
-          <Button type="submit" :is-disabled="!sessionCanEdit" :is-loading="busy">
-            {{ busy ? t('Saving…') : t('Save catalogue') }}
+          <RevisionConflict
+            v-if="conflict"
+            :message="t('This catalogue was saved elsewhere. Your settings are still here.')"
+            :fields="conflicts"
+            :is-disabled="!sessionCanEdit || locked"
+            @keep="save"
+            @take="takeTheirs"
+          />
+          <Button
+            v-else
+            type="submit"
+            :is-disabled="!sessionCanEdit"
+            :is-loading="gallery.isPending(GalleryAction.Save)"
+          >
+            {{ gallery.isPending(GalleryAction.Save) ? t('Saving…') : t('Save catalogue') }}
           </Button>
         </form></ModalContent
       ></Modal
@@ -429,7 +468,14 @@ h2 {
   font-size: 14px;
   line-height: 1.6;
 }
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 24px;
+}
 .search {
+  flex: 1 1 260px;
   max-width: 420px;
 }
 .catalogue-grid {
@@ -499,6 +545,7 @@ small,
 .catalogue-settings-modal form,
 fieldset {
   display: grid;
+  align-content: start;
   gap: 18px;
 }
 fieldset {

@@ -1,30 +1,19 @@
-import { ref, shallowRef } from 'vue';
-import type { CollectionDetail, CollectionNames } from '../../domain/catalogue/CatalogueModels';
+import { readonly, ref, shallowRef } from 'vue';
+import type { CollectionDetail } from '../../domain/catalogue/CatalogueModels';
 import { catalogueApi, describeFailure } from '../../integration/catalogue';
-import { useCatalogueStore } from './CatalogueStore';
 import { useUiLocale } from '../shared/UseUiLocale';
+import { useCatalogueStore } from './CatalogueStore';
 
-export interface CollectionDraft {
-  id: string | null;
-  expectedRevision: number | null;
-  names: CollectionNames;
-  description: string | null;
-  productIds: string[];
-  isPublished: boolean;
-  sortOrder: number;
-}
-
-/** Collections list and editor. */
+/** Manages the list of collections in its own order. */
 export function useCollections() {
   const store = useCatalogueStore();
   const { t } = useUiLocale();
-  const collections = shallowRef<CollectionDetail[]>([]);
-  const busy = ref(false);
+  const collections = shallowRef<readonly CollectionDetail[]>([]);
   const loading = ref(false);
   const loadFailed = ref(false);
   const loaded = ref(false);
 
-  async function load() {
+  async function load(): Promise<void> {
     loading.value = true;
     loadFailed.value = false;
     const result = await catalogueApi.listCollections();
@@ -38,63 +27,22 @@ export function useCollections() {
     }
   }
 
+  /** Puts a collection as stored now in its place; only a list never read is read now. */
+  async function adopt(stored: CollectionDetail): Promise<void> {
+    if (!loaded.value) return load();
+    collections.value = [...collections.value.filter((item) => item.document.id !== stored.document.id), stored].sort(
+      (a, b) => a.document.sortOrder - b.document.sortOrder || (a.document.id < b.document.id ? -1 : 1),
+    );
+  }
+
   return {
     collections,
-    busy,
-    loading,
-    loadFailed,
-    loaded,
+    loading: readonly(loading),
+    loadFailed: readonly(loadFailed),
+    loaded: readonly(loaded),
     load,
-    blank(): CollectionDraft {
-      return {
-        id: null,
-        expectedRevision: null,
-        names: { uz: '', ru: null, en: null },
-        description: null,
-        productIds: [],
-        isPublished: false,
-        sortOrder: collections.value.length,
-      };
-    },
-    edit(detail: CollectionDetail): CollectionDraft {
-      return { ...structuredClone(detail.document), id: detail.document.id, expectedRevision: detail.revision };
-    },
-    async save(draft: CollectionDraft) {
-      if (busy.value) return null;
-      busy.value = true;
-      const result = await catalogueApi.saveCollection(draft.expectedRevision === null ? null : draft.id, {
-        expectedRevision: draft.expectedRevision,
-        id: draft.id ?? undefined,
-        names: draft.names,
-        description: draft.description,
-        productIds: draft.productIds,
-        isPublished: draft.isPublished,
-        sortOrder: draft.sortOrder,
-      });
-      busy.value = false;
-      if (!result.ok) {
-        store.fail(describeFailure(result.failure, t));
-        return null;
-      }
-      store.succeed(t('Collection “{name}” saved.', { name: result.value.document.names.uz }));
-      await load();
-      return result.value;
-    },
-    async remove(id: string) {
-      if (busy.value) return false;
-      busy.value = true;
-      try {
-        const result = await catalogueApi.deleteCollection(id);
-        if (!result.ok) {
-          store.fail(describeFailure(result.failure, t));
-          return false;
-        }
-        store.succeed(t('Collection deleted. Its products remain.'));
-        await load();
-        return true;
-      } finally {
-        busy.value = false;
-      }
-    },
+    adopt,
   };
 }
+
+export type CollectionsControls = ReturnType<typeof useCollections>;

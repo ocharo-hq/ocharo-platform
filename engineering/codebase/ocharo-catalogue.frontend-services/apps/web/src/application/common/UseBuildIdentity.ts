@@ -1,10 +1,7 @@
 import { onBeforeUnmount, ref } from 'vue';
 import { readBuildIdentity } from '../../integration/common/BuildIdentityApi';
 
-/**
- * Loads technical About data only on request and cancels when the view closes; a failed read says `Unavailable`.
- * `readRunningVersion` is the same read for the frame's version badge, which keeps its own schedule.
- */
+/** Manages the About details, read on request and dropped when the view closes. */
 export function useBuildIdentity() {
   const backendVersion = ref('Not checked');
   const controller = new AbortController();

@@ -11,10 +11,10 @@ import {
   runtimeConfigSource,
 } from '../src/application/shared/UseOcharoApps';
 import { useUiLocale } from '../src/application/shared/UseUiLocale';
-import { ocharoApps, resolveCatalogueDeskUrl } from '../src/domain/shared/OcharoApps';
+import { ocharoApps } from '../src/domain/shared/OcharoApps';
 import { fetchBrandKit } from '../src/integration/brand';
 
-/** The local-run addresses Catalogue falls back to when nothing configures an app; the app keys match Desk's. */
+/** Where the apps run on a developer's machine, which only a development build falls back to. */
 const LocalDefaults = {
   OCHARO_DESK_URL: 'https://localhost:8264/',
   OCHARO_CATALOGUE_URL: 'https://localhost:8282/catalogues',
@@ -47,8 +47,24 @@ afterEach(() => {
 });
 
 describe('Ocharo app addresses', () => {
-  it('uses the local-run defaults when no source configures an app', () => {
-    expect({ ...resolveOcharoAppsConfig([]) }).toEqual(LocalDefaults);
+  it('uses the local-run addresses in development when no source configures an app', async () => {
+    const { addresses, brandApiUrl, problems } = await (serveRuntimeConfig({}), loadOcharoApps());
+
+    expect([...Object.values(addresses), brandApiUrl].sort()).toEqual(Object.values(LocalDefaults).sort());
+    expect(problems).toEqual([]);
+  });
+
+  it.each([
+    ['serves no address', {}, []],
+    ['does not answer', () => Promise.reject(new TypeError('offline')), [OcharoAppsProblem.Unavailable]],
+  ])('names no local address in a production build whose runtime config %s', async (_label, served, told) => {
+    vi.stubEnv('DEV', false);
+    const startup = await (serveRuntimeConfig(served), loadOcharoApps());
+
+    expect(JSON.stringify(startup)).not.toContain('localhost');
+    expect(ocharoApps(startup.addresses)).toEqual([]);
+    expect(startup.brandApiUrl).toBeNull();
+    expect(startup.problems.map((problem) => problem.message)).toEqual(told);
   });
 
   it('lets a runtime value override the build-time value of the same key', () => {
@@ -62,7 +78,7 @@ describe('Ocharo app addresses', () => {
 
     expect(config.OCHARO_DESK_URL).toBe('https://desk.example.test/');
     expect(config.OCHARO_BLOG_URL).toBe('https://blog.example.test/');
-    expect(config.OCHARO_CATALOGUE_URL).toBe(LocalDefaults.OCHARO_CATALOGUE_URL);
+    expect(config.OCHARO_CATALOGUE_URL).toBeUndefined();
   });
 
   it('keeps reading the VITE_OCHARO_* build variables', () => {
@@ -93,6 +109,7 @@ describe('Ocharo app addresses', () => {
       runtimeConfigSource({
         OCHARO_STUDIO_URL: 'http://studio.example.test/',
         OCHARO_BRAND_URL: 'https://brand.example.test/?token=x',
+        OCHARO_DESK_URL: 'https://desk.example.test/',
       }),
     ]);
     const keys = ocharoApps({
@@ -114,31 +131,13 @@ describe('Ocharo app addresses', () => {
   });
 });
 
-describe('Desk catalogue destination', () => {
-  it.each([
-    'http://localhost:8264/catalogue',
-    'javascript:alert(1)',
-    '/catalogue',
-    'https://user:password@desk.example/catalogue',
-    'https://desk.example/catalogue?token=value',
-  ])('rejects unsafe configured destination %s', (url) => {
-    expect(resolveCatalogueDeskUrl(url)).toBeNull();
-  });
-
-  it('falls back to the local-run address and supports an explicit HTTPS Desk deployment', () => {
-    expect(resolveCatalogueDeskUrl(undefined)).toBe('https://localhost:8264/catalogue');
-    expect(resolveCatalogueDeskUrl('https://desk.example/catalogue')).toBe('https://desk.example/catalogue');
-  });
-});
-
 describe('Events address', () => {
-  it('lists Events after Brand, reads its address from the runtime settings and keeps the local default', () => {
+  it('lists Events after Brand and reads its address from the runtime settings', () => {
     const config = resolveOcharoAppsConfig([
       runtimeConfigSource({ OCHARO_EVENTS_URL: 'https://events.example.test/' }),
     ]);
     const apps = ocharoApps({ brand: LocalDefaults.OCHARO_BRAND_URL, events: config.OCHARO_EVENTS_URL });
 
-    expect(resolveOcharoAppsConfig([]).OCHARO_EVENTS_URL).toBe(LocalDefaults.OCHARO_EVENTS_URL);
     expect(apps.map(({ key, label, summary, kind }) => [key, label, summary, kind])).toEqual([
       ['brand', 'Brand', 'Logo and brand guide', 'workspace'],
       ['events', 'Events', 'Trade events and deadlines', 'workspace'],
@@ -186,7 +185,7 @@ describe('Brand addresses', () => {
 });
 
 describe('startup resolution', () => {
-  it('reads the public settings once, anonymously, and applies them ahead of the defaults', async () => {
+  it('reads the public settings once, anonymously, and applies them ahead of the local addresses', async () => {
     const fetch = serveRuntimeConfig({ OCHARO_DESK_URL: 'https://desk.example.test/', UNRELATED: 'ignored' });
 
     const startup = await loadOcharoApps();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { RouterLink, RouterView } from 'vue-router';
+import { RouterView } from 'vue-router';
 import { Settings } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { useColorMode } from '@wod-sdk-beta/fe/foundation/primitives';
@@ -13,10 +13,7 @@ import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 import { useUiLocale } from '../application/shared/UseUiLocale';
 import InterfacePreferences from '../presentation/common/InterfacePreferences.vue';
 
-/**
- * The published reader's own frame, outside the operator frame: the Ocharo wordmark and a Settings dialog limited to
- * this browser's interface language and appearance. It loads no operator data.
- */
+/** Renders the published reader's own frame: the Ocharo wordmark and this browser's appearance. */
 defineOptions({ name: 'PublicReaderLayout' });
 const { t } = useUiLocale();
 const colorMode = useColorMode();
@@ -29,17 +26,14 @@ const wordmark = computed(() =>
 <template>
   <AppFrame :content-max-width="1800">
     <template #brand>
-      <RouterLink
-        to="/catalogues"
-        class="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-        aria-label="Ocharo Catalogue"
-      >
+      <!-- A mark, not a link: a reader has no home here, and the operator's places ask for a sign-in. -->
+      <div class="flex min-h-11 shrink-0 flex-col items-center justify-center gap-0.5">
         <img :src="wordmark" alt="Ocharo" class="h-[30px] w-20 shrink-0 object-contain" />
         <span
           class="whitespace-nowrap text-[10px] font-medium uppercase leading-3 tracking-[.28em] text-muted-foreground"
           >{{ t('Catalogue') }}</span
         >
-      </RouterLink>
+      </div>
     </template>
     <template #bar-end>
       <Button
@@ -53,7 +47,8 @@ const wordmark = computed(() =>
       </Button>
     </template>
     <AppErrorBoundary>
-      <RouterView v-slot="{ Component, route }"><component :is="Component" :key="route.fullPath" /></RouterView>
+      <!-- One page per path: a section link or a language keeps the page and its scroll. -->
+      <RouterView v-slot="{ Component, route }"><component :is="Component" :key="route.path" /></RouterView>
       <template #fallback="{ reset }">
         <Card
           v-bind="{ role: 'region', 'aria-labelledby': 'reader-error-heading' }"

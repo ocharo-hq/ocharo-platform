@@ -18,21 +18,14 @@ export const SignInErrorParameter = 'signInError';
 /** The ASP.NET Core refusal of a write whose CSRF token went stale (`code` of the 400 problem). */
 const AntiforgeryFailedCode = 'AntiforgeryValidationFailed';
 
-/**
- * Catalogue's session hub. A signed-in session's first 401 expires it once; a new person or organization drops every
- * request and cached read the old one started, while a refreshed session of the same person keeps them.
- */
+/** The session hub every private request and cached read follows; another person or organization drops both. */
 export const identityBridge = createAuthBridge<BffUser>({ getIdentity: BffSessionExtensions.identity });
 
 const bff = createBffStrategy();
 let sessionHost: AuthStrategyHost<BffUser> | undefined;
 let reachable = true;
 
-/**
- * Catalogue's Identity BFF session at `/api/identity` (`GET /session`, `GET /sign-in?returnUrl=`, `POST /sign-out`): the
- * SDK strategy as it ships, with tab sync and the refresh before `expiresAt`. It also notes whether the last session
- * read reached the API, and keeps the provider's silent re-read, which {@link revalidateSession} runs after a refusal.
- */
+/** Catalogue's Identity BFF session at `/api/identity`, which also notes whether its last read was answered. */
 export const identityStrategy: BffStrategy = {
   ...bff,
   async resolveUser(context) {
@@ -61,10 +54,7 @@ export async function revalidateSession(): Promise<void> {
   await sessionHost?.revalidate();
 }
 
-/**
- * Settles the session and answers whether it is signed in. A visit that opened on the published reader never read it,
- * so entering the operator frame from there reads it first.
- */
+/** Settles the session, reading it when nothing has yet, and answers whether it is signed in. */
 export async function ensureSession(): Promise<boolean> {
   if (identityBridge.getSession().status === AuthStatus.Unknown) void revalidateSession();
   return identityBridge.isAuthenticated();
@@ -80,11 +70,7 @@ async function problemCode(response: Response): Promise<unknown> {
   }
 }
 
-/**
- * The browser transport under {@link catalogueHttp}: a 403, or a write refused for a stale CSRF token, re-reads the
- * session, so the controls follow the person's permissions and the next write carries the current token. The refused
- * write is never replayed. It reads the global `fetch` per call.
- */
+/** Sends a request and re-reads the session after a refusal it can explain; the refused write is never replayed. */
 const refusalAwareFetch: typeof fetch = async (input, init) => {
   const response = await globalThis.fetch(input, init);
   if (response.status === 403 || (response.status === 400 && (await problemCode(response)) === AntiforgeryFailedCode))
@@ -92,10 +78,7 @@ const refusalAwareFetch: typeof fetch = async (input, init) => {
   return response;
 };
 
-/**
- * The transport every private Catalogue call rides: the SDK envelope, no automatic retry, the session's CSRF token on
- * each unsafe request, and the session's request scope, so a sign-out or an expiry cancels what the old session started.
- */
+/** The transport of every private Catalogue call: the SDK envelope, the session's CSRF token and scope, no retry. */
 export const catalogueHttp: ApiClient = createApiClient({
   envelope: wodEnvelope,
   retry: false,

@@ -1,6 +1,6 @@
 # Ocharo Catalogue — Product
 
-*Last updated: 2026-09-28*
+*Last updated: 2026-12-23*
 
 The catalogue editor for Ocharo: one place to keep every product's facts, prices, images and collections correct, then reuse them everywhere.
 
@@ -24,6 +24,7 @@ The catalogue editor for Ocharo: one place to keep every product's facts, prices
 
 ## Rules
 
-- A product is **active** (in the catalogue and the feed) only with an Uzbek name and at least one image.
+- A product is **active** (in the catalogue and the feed) only with a name in at least one language and at least one
+  active image.
 - Copy approval is per language; prices are *confirmed* only when the owner says so — bulk edits reset them to draft.
 - Imported records keep their original wording, file hash and review questions; nothing is inferred (e.g. 2–9 piece prices).

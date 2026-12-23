@@ -12,10 +12,7 @@ import { designerUiMessages } from './DesignerUiMessages';
 
 /** Operator interface locales are independent from authored catalogue languages. */
 export type UiLocale = 'uz' | 'ru' | 'en';
-/**
- * Interface messages by key. A key is its English phrase; `en` is set only where one English word needs two keys, such
- * as Editorial the app and Editorial the designer theme.
- */
+/** Defines interface messages by their English phrase; `en` only where one phrase needs two keys. */
 export type UiMessageTable = Record<string, { uz: string; ru: string; en?: string }>;
 
 /** English source phrases identify operator messages; authored content never passes through this table. */
@@ -60,6 +57,7 @@ const baseUiMessages: UiMessageTable = {
   Language: { uz: 'Til', ru: 'Язык' },
 };
 
+/** Maps the operator pages' phrases to Uzbek and Russian. */
 export const operatorUiMessages: UiMessageTable = {
   App: {
     uz: 'Ilova',
@@ -1778,6 +1776,7 @@ export const operatorUiMessages: UiMessageTable = {
   },
 };
 
+/** Maps every interface phrase to its translations. */
 export const uiMessages: UiMessageTable = {
   ...catalogueResultUiMessages,
   ...catalogueLegacyUiMessages,

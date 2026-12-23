@@ -13,7 +13,7 @@ import {
 } from '../src/domain/design/CatalogueDesign';
 import { validateSnapshot, isSafeDesignSource } from '../src/domain/design/EditorModels';
 import originalEn from '../src/domain/design/templates/catalogue-en.json';
-import { originalCatalogue } from '../src/domain/design/OriginalCatalogue';
+import { loadOriginalTemplates, originalCatalogue } from '../src/domain/design/OriginalCatalogue';
 import { productFixture, documentFixture } from './NativeDesignFixture';
 describe('native catalogue design contracts', () => {
   it('starts extra languages with a neutral product-free cover', () => {
@@ -144,16 +144,17 @@ describe('native catalogue design contracts', () => {
     expect(isSafeDesignSource('/templates/catalogue-original/assets/../x.png')).toBe(false);
     expect(isSafeDesignSource('/templates/catalogue-original/assets/mark.svg')).toBe(true);
   });
-  it('requires exact original products before importing the original design', () => {
-    expect(() => originalCatalogue(documentFixture().snapshot, [])).toThrow(/requires products/);
+  it('requires exact original products before importing the original design', async () => {
+    const templates = await loadOriginalTemplates();
+    expect(() => originalCatalogue(documentFixture().snapshot, [], templates)).toThrow(/requires products/);
   });
-  it('binds every original price even when current product pricing is absent', () => {
+  it('binds every original price even when current product pricing is absent', async () => {
     const products = [...new Set(originalEn.pages.flatMap((page) => page.productIds))].map((id) => {
       const product = productFixture(id);
       product.document.pricing = null;
       return product;
     });
-    const result = originalCatalogue(documentFixture().snapshot, products).snapshot;
+    const result = originalCatalogue(documentFixture().snapshot, products, await loadOriginalTemplates()).snapshot;
     const prices = result.pages.flatMap((page) => page.elements).filter((element) => element.role === 'price');
     expect(prices.length).toBeGreaterThan(0);
     expect(prices.every((element) => element.binding?.kind === 'product' && element.binding.field === 'price')).toBe(

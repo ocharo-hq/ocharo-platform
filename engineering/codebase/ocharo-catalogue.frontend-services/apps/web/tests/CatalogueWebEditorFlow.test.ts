@@ -10,7 +10,13 @@ import { documentFixture, sourceFixture } from './NativeDesignFixture';
 
 vi.mock('../src/integration/design/DesignApi', async (original) => ({
   ...(await original<typeof import('../src/integration/design/DesignApi')>()),
-  designApi: { get: vi.fn(), source: vi.fn(), save: vi.fn(), publish: vi.fn() },
+  designApi: {
+    get: vi.fn(),
+    source: vi.fn(),
+    save: vi.fn(),
+    publish: vi.fn(),
+    releases: vi.fn(async () => ResultExtensions.ok([])),
+  },
 }));
 
 const SelectStub = {

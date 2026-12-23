@@ -18,10 +18,7 @@ import type {
   StockRow,
 } from '../../domain/catalogue/CatalogueModels';
 
-/**
- * Wire shapes of the catalogue API: the SDK's JSON leaves a null field out, so each nullable field may be absent.
- * The mappers below restore it as `null`, the value the app's models read for "none".
- */
+/** Represents a model as the API sends it: its JSON leaves a null field out, so each one may be absent. */
 type Wire<T> = { [K in keyof T]: null extends T[K] ? T[K] | undefined : T[K] };
 type Raw = Record<string, unknown>;
 
@@ -123,7 +120,14 @@ export function productSummary(raw: Wire<ProductSummary>): ProductSummary {
 
 /** Restores the absent null fields of a stock sheet row. */
 export function stockRow(raw: Wire<StockRow>): StockRow {
-  return { ...raw, nameUz: orNull(raw.nameUz), previewUrl: orNull(raw.previewUrl), stock: orNull(raw.stock) };
+  return {
+    ...raw,
+    nameUz: orNull(raw.nameUz),
+    nameRu: orNull(raw.nameRu),
+    nameEn: orNull(raw.nameEn),
+    previewUrl: orNull(raw.previewUrl),
+    stock: orNull(raw.stock),
+  };
 }
 
 /** Restores the absent null fields of a copy grid row. */

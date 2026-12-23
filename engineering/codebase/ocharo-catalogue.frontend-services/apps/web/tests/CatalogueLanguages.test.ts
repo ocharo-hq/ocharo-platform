@@ -27,6 +27,16 @@ describe('catalogue language review', () => {
     expect(translationReview(locales).find((item) => item.code === 'it')?.approved).toBe(true);
     expect(locales.uz.name).toBe('Nimcha');
   });
+  it('lets a product be active with a name in any content language, and not with a blank one', () => {
+    const media = [{ isActive: true } as ProductMedia];
+    const locales: ProductLocales = { uz: { ...emptyLocale(), name: ' ' }, ru: emptyLocale(), en: emptyLocale() };
+    expect(activationProblem({ locales, media })).toBe('An active product needs a name.');
+    for (const { code } of catalogueLanguages) {
+      const named = structuredClone(locales);
+      ensureProductLocale(named, code).name = 'Nimcha';
+      expect(activationProblem({ locales: named, media })).toBeNull();
+    }
+  });
   it('requires an active image rather than any retained media', () => {
     const locales = { uz: { ...emptyLocale(), name: 'Nimcha' }, ru: emptyLocale(), en: emptyLocale() };
     const media = { isActive: false } as ProductMedia;

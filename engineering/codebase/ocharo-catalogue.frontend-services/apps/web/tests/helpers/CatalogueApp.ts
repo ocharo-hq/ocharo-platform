@@ -7,6 +7,9 @@ import { loadOcharoApps, ocharoAppsPlugin } from '../../src/application/shared/U
 import AppRoot from '../../src/bootstrap/AppRoot.vue';
 import { createCatalogueRouter, isPublicReaderPath } from '../../src/bootstrap/CatalogueRouter';
 import { OwnerSessionData } from './IdentitySessions';
+// Both frames are code-split; loading them with the suite keeps that work out of its first test's time.
+import '../../src/bootstrap/AppLayout.vue';
+import '../../src/bootstrap/PublicReaderLayout.vue';
 
 /** The Identity end-session address the stubbed `/api/identity/sign-out` answers. */
 export const EndSessionUrl = 'https://identity.example.test/connect/endsession?client_id=catalogue';

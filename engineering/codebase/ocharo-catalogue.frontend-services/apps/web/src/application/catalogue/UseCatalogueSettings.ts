@@ -7,11 +7,7 @@ import { useUiLocale } from '../shared/UseUiLocale';
 import { CatalogueQueryKeys } from './CatalogueQueryKeys';
 import { useCatalogueStore } from './CatalogueStore';
 
-/**
- * The catalogue settings from the session-bound query cache, shared by the frame and every page: the brand name, prices
- * note, size preset, contact lines and garment types, with their revision. A failed read is reported once and keeps
- * the last settings read.
- */
+/** Provides access to the cached catalogue settings and their revision; a failed read keeps the last ones. */
 export function useCatalogueSettings() {
   const store = useCatalogueStore();
   const { t, uiLocale } = useUiLocale();
