@@ -4,7 +4,8 @@ export const OcharoAppKind = { Workspace: 'workspace', PublicSite: 'public-site'
 export type OcharoAppKind = (typeof OcharoAppKind)[keyof typeof OcharoAppKind];
 
 /** Names one destination in the app menu. */
-export type OcharoAppKey = 'desk' | 'catalogue' | 'studio' | 'marketing' | 'editorial' | 'brand' | 'atlas' | 'wear' | 'blog' | 'events';
+export type OcharoAppKey =
+  'desk' | 'catalogue' | 'studio' | 'marketing' | 'editorial' | 'brand' | 'atlas' | 'wear' | 'blog' | 'events';
 
 /** One destination in the app menu. */
 export interface OcharoApp {

@@ -17,12 +17,27 @@ function resolve(path: string) {
 describe('Desk places', () => {
   it('opens every address Desk serves in the section its workspace location names', () => {
     const addresses = [
-      '/', '/catalogue', '/system', `/organizations/${ORG}`, `/organizations/${ORG}/events`, `/organizations/${ORG}/events/anything`,
-      `/organizations/${ORG}/sourcing`, `/organizations/${ORG}/sourcing/inbox`, `/organizations/${ORG}/sourcing/materials`,
-      `/organizations/${ORG}/sourcing/${ITEM}`, `/organizations/${ORG}/sourcing/${ITEM}/extra`, `/organizations/${ORG}/products`,
-      `/organizations/${ORG}/catalogue?design=${ITEM}&mode=web`, `/organizations/${ORG}/business-cards`, `/organizations/${ORG}/media`,
-      `/organizations/${ORG}/brands`, `/organizations/${ORG}/content`, `/organizations/${ORG}/drafts`,
-      `/organizations/${ORG}/drafts/new`, `/organizations/${ORG}/drafts/${ITEM}`, `/organizations/${ORG}/integrations`,
+      '/',
+      '/catalogue',
+      '/system',
+      `/organizations/${ORG}`,
+      `/organizations/${ORG}/events`,
+      `/organizations/${ORG}/events/anything`,
+      `/organizations/${ORG}/sourcing`,
+      `/organizations/${ORG}/sourcing/inbox`,
+      `/organizations/${ORG}/sourcing/materials`,
+      `/organizations/${ORG}/sourcing/${ITEM}`,
+      `/organizations/${ORG}/sourcing/${ITEM}/extra`,
+      `/organizations/${ORG}/products`,
+      `/organizations/${ORG}/catalogue?design=${ITEM}&mode=web`,
+      `/organizations/${ORG}/business-cards`,
+      `/organizations/${ORG}/media`,
+      `/organizations/${ORG}/brands`,
+      `/organizations/${ORG}/content`,
+      `/organizations/${ORG}/drafts`,
+      `/organizations/${ORG}/drafts/new`,
+      `/organizations/${ORG}/drafts/${ITEM}`,
+      `/organizations/${ORG}/integrations`,
     ];
     for (const address of addresses) {
       const route = resolve(address);
@@ -32,7 +47,12 @@ describe('Desk places', () => {
   });
 
   it('opens the not-found place for an address outside every place', () => {
-    for (const address of ['/unknown', `/organizations/${ORG}/unknown`, '/organizations/not-an-id/events', `/organizations/${ORG}/media/extra`]) {
+    for (const address of [
+      '/unknown',
+      `/organizations/${ORG}/unknown`,
+      '/organizations/not-an-id/events',
+      `/organizations/${ORG}/media/extra`,
+    ]) {
       const place = readDeskPlace(resolve(address));
       expect(place, address).toMatchObject({ section: null, label: NotFoundLabel });
       expect(deskPageProps(resolve(address), context), address).toEqual({});
@@ -40,12 +60,17 @@ describe('Desk places', () => {
   });
 
   it('decodes each page’s address into typed page props', () => {
-    expect(deskPageProps(resolve(`/organizations/${ORG}/sourcing/${ITEM}`), context))
-      .toMatchObject({ initialLocation: { view: 'supplier', supplierId: ITEM } });
-    expect(deskPageProps(resolve(`/organizations/${ORG}/catalogue?design=${ITEM}&page=cover&mode=pdf`), context))
-      .toMatchObject({ initialDocumentId: ITEM, initialPageId: 'cover', initialMode: 'pdf', navigationError: null });
-    expect(deskPageProps(resolve(`/organizations/${ORG}/business-cards?design=nope`), context))
-      .toMatchObject({ kind: 'business-card', initialDocumentId: null, navigationError: expect.any(String) });
+    expect(deskPageProps(resolve(`/organizations/${ORG}/sourcing/${ITEM}`), context)).toMatchObject({
+      initialLocation: { view: 'supplier', supplierId: ITEM },
+    });
+    expect(
+      deskPageProps(resolve(`/organizations/${ORG}/catalogue?design=${ITEM}&page=cover&mode=pdf`), context),
+    ).toMatchObject({ initialDocumentId: ITEM, initialPageId: 'cover', initialMode: 'pdf', navigationError: null });
+    expect(deskPageProps(resolve(`/organizations/${ORG}/business-cards?design=nope`), context)).toMatchObject({
+      kind: 'business-card',
+      initialDocumentId: null,
+      navigationError: expect.any(String),
+    });
     expect(deskPageProps(resolve('/catalogue'), context)).toMatchObject({ catalogueEntry: true });
     expect(deskPageProps(resolve('/'), context)).toMatchObject({ catalogueEntry: false });
     expect(deskPageProps(resolve('/system'), context)).toEqual({});

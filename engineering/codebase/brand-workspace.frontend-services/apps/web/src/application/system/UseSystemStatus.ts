@@ -17,13 +17,20 @@ export function useSystemStatus() {
   /** The display-safe request failure; provider diagnostics never reach this message. */
   const failureMessage = computed(() => {
     switch (query.error.value?.code) {
-      case 'transport': return 'The foundation API could not be reached. Start the service, then try again.';
-      case 'timeout': return 'The status check timed out. Try again when the service is responding.';
-      case 'protocol': return 'The service returned an unexpected status response. Check the API version.';
-      case 'http': return 'The service could not return its status. Check its logs, then try again.';
-      case 'cancelled': return null;
-      case undefined: return null;
-      default: return 'The status check could not be completed. Try again.';
+      case 'transport':
+        return 'The foundation API could not be reached. Start the service, then try again.';
+      case 'timeout':
+        return 'The status check timed out. Try again when the service is responding.';
+      case 'protocol':
+        return 'The service returned an unexpected status response. Check the API version.';
+      case 'http':
+        return 'The service could not return its status. Check its logs, then try again.';
+      case 'cancelled':
+        return null;
+      case undefined:
+        return null;
+      default:
+        return 'The status check could not be completed. Try again.';
     }
   });
 

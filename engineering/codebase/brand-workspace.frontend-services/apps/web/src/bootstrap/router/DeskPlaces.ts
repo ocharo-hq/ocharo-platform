@@ -55,21 +55,26 @@ export const plainPage: DeskPageProps = () => ({});
 export const workspacePage: DeskPageProps = (_route, { access, workspace }) => ({ access, workspace });
 
 /** The organization chooser; the Catalogue entry address opens it for the Catalogue designer. */
-export const organizationsPage = (catalogueEntry: boolean): DeskPageProps =>
+export const organizationsPage =
+  (catalogueEntry: boolean): DeskPageProps =>
   (route, context) => ({ ...workspacePage(route, context), catalogueEntry });
 
 /** A saved-design editor, opened on the document and page its query names. */
-export const designPage = (kind: 'catalogue' | 'business-card'): DeskPageProps => (route, context) => {
-  const target = readDesignTarget(new URL(route.fullPath, 'https://desk.invalid').search);
-  return {
-    ...workspacePage(route, context),
-    ...(kind === 'business-card' ? { kind } : { initialMode: target.mode }),
-    initialDocumentId: target.documentId,
-    initialPageId: target.pageId,
-    navigationError: target.error,
+export const designPage =
+  (kind: 'catalogue' | 'business-card'): DeskPageProps =>
+  (route, context) => {
+    const target = readDesignTarget(new URL(route.fullPath, 'https://desk.invalid').search);
+    return {
+      ...workspacePage(route, context),
+      ...(kind === 'business-card' ? { kind } : { initialMode: target.mode }),
+      initialDocumentId: target.documentId,
+      initialPageId: target.pageId,
+      navigationError: target.error,
+    };
   };
-};
 
 /** Sourcing, opened on the list, inbox or supplier its address names. */
-export const sourcingPage: DeskPageProps = (route, context) =>
-  ({ ...workspacePage(route, context), initialLocation: readSourcingAddress(route.path) ?? undefined });
+export const sourcingPage: DeskPageProps = (route, context) => ({
+  ...workspacePage(route, context),
+  initialLocation: readSourcingAddress(route.path) ?? undefined,
+});

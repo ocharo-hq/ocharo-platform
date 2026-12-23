@@ -26,31 +26,44 @@ const architectureRule = {
     const check = (node) => {
       const source = node.source?.value;
       if (typeof source !== 'string') return;
-      const target = source.startsWith('@/') ? resolve(root, source.slice(2))
-        : source.startsWith('.') ? resolve(dirname(filename), source) : null;
+      const target = source.startsWith('@/')
+        ? resolve(root, source.slice(2))
+        : source.startsWith('.')
+          ? resolve(dirname(filename), source)
+          : null;
       if (!target?.startsWith(root)) return;
       const [targetLayer, targetSlice] = target.slice(root.length).split('/');
-      if (!allowed.includes(targetLayer) ||
-          (layer !== 'bootstrap' && targetSlice !== slice && targetSlice !== 'common')) {
+      if (
+        !allowed.includes(targetLayer) ||
+        (layer !== 'bootstrap' && targetSlice !== slice && targetSlice !== 'common')
+      ) {
         context.report({ node, messageId: 'edge' });
       }
     };
-    return { ImportDeclaration: check, ExportNamedDeclaration: check, ExportAllDeclaration: check, ImportExpression: check };
+    return {
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+      ImportExpression: check,
+    };
   },
 };
 
 /** Creates rules that keep application layers on their permitted dependency edges. */
 function forbidLayers(layers, additional = []) {
-  return ['error', {
-    patterns: [
-      ...layers.map((layer) => ({
-        group: [`@/${layer}/**`, `**/${layer}/**`],
-        message: `This layer cannot depend on ${layer}.`,
-      })),
-      ...additional,
-      { group: ['@wod-sdk-beta/fe/src/**', '@wod-sdk-beta/fe/dist/**'], message: 'Use SDK public subpaths.' },
-    ],
-  }];
+  return [
+    'error',
+    {
+      patterns: [
+        ...layers.map((layer) => ({
+          group: [`@/${layer}/**`, `**/${layer}/**`],
+          message: `This layer cannot depend on ${layer}.`,
+        })),
+        ...additional,
+        { group: ['@wod-sdk-beta/fe/src/**', '@wod-sdk-beta/fe/dist/**'], message: 'Use SDK public subpaths.' },
+      ],
+    },
+  ];
 }
 
 export default ts.config(
@@ -77,17 +90,24 @@ export default ts.config(
   {
     files: ['src/integration/**/*.ts'],
     rules: {
-      'no-restricted-imports': forbidLayers(['bootstrap', 'presentation', 'application'], [
-        { group: ['vue', 'vue-router', '@tanstack/vue-query'], message: 'Keep transport independent of UI runtime.' },
-      ]),
+      'no-restricted-imports': forbidLayers(
+        ['bootstrap', 'presentation', 'application'],
+        [{ group: ['vue', 'vue-router', '@tanstack/vue-query'], message: 'Keep transport independent of UI runtime.' }],
+      ),
     },
   },
   {
     files: ['src/domain/**/*.ts'],
     rules: {
-      'no-restricted-imports': forbidLayers(['bootstrap', 'presentation', 'application', 'integration'], [
-        { group: ['vue', 'vue-router', '@tanstack/**', '@wod-sdk-beta/**'], message: 'Domain types have no runtime dependencies.' },
-      ]),
+      'no-restricted-imports': forbidLayers(
+        ['bootstrap', 'presentation', 'application', 'integration'],
+        [
+          {
+            group: ['vue', 'vue-router', '@tanstack/**', '@wod-sdk-beta/**'],
+            message: 'Domain types have no runtime dependencies.',
+          },
+        ],
+      ),
     },
   },
 );

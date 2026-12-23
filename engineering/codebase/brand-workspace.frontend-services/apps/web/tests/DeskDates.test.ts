@@ -14,8 +14,12 @@ describe('Desk dates', () => {
 
   it('keeps the Russian and English forms the browser prints', () => {
     const date = new Date(at);
-    expect(formatDeskDate(at, 'ru', DeskDateFormat.DateTime, 'UTC')).toBe(date.toLocaleString('ru', { timeZone: 'UTC' }));
-    expect(formatDeskDate(at, 'en', DeskDateFormat.Date, 'UTC')).toBe(date.toLocaleDateString('en', { timeZone: 'UTC' }));
+    expect(formatDeskDate(at, 'ru', DeskDateFormat.DateTime, 'UTC')).toBe(
+      date.toLocaleString('ru', { timeZone: 'UTC' }),
+    );
+    expect(formatDeskDate(at, 'en', DeskDateFormat.Date, 'UTC')).toBe(
+      date.toLocaleDateString('en', { timeZone: 'UTC' }),
+    );
   });
 
   it('prints a dash for an absent or unreadable value', () => {

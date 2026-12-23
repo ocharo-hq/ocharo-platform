@@ -14,6 +14,8 @@ defineOptions({ name: 'NotFoundPage' });
     <p class="font-mono text-sm text-muted-foreground">404</p>
     <h1 id="not-found-title" class="mt-2 text-2xl font-semibold">{{ t('Page not found') }}</h1>
     <p class="mt-3 text-sm text-muted-foreground">{{ t('This address does not open a Desk page.') }}</p>
-    <RouterLink to="/" class="mt-6 inline-block text-sm font-medium text-primary hover:underline">{{ t('Back to Desk') }}</RouterLink>
+    <RouterLink to="/" class="mt-6 inline-block text-sm font-medium text-primary hover:underline">{{
+      t('Back to Desk')
+    }}</RouterLink>
   </section>
 </template>

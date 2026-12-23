@@ -43,10 +43,9 @@ describe('frontend dependency rules', () => {
   });
 
   it('rejects another domain slice even through a relative dynamic import', async () => {
-    const [result] = await eslint.lintText(
-      "export const load = () => import('../other/Unrelated');\n",
-      { filePath: 'src/application/system/Forbidden.ts' },
-    );
+    const [result] = await eslint.lintText("export const load = () => import('../other/Unrelated');\n", {
+      filePath: 'src/application/system/Forbidden.ts',
+    });
     expect(result?.messages.some((message) => message.ruleId === 'architecture/boundaries')).toBe(true);
   });
 });
@@ -54,7 +53,11 @@ describe('frontend dependency rules', () => {
 /** Native select popups bypass SDK themes and cannot inherit their floating surface styles. */
 describe('Desk presentation controls', () => {
   it('routes dropdown choices through SDK controls instead of native select elements', () => {
-    const sources = import.meta.glob<string>('../src/presentation/**/*.vue', { eager: true, query: '?raw', import: 'default' });
+    const sources = import.meta.glob<string>('../src/presentation/**/*.vue', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    });
     const violations = Object.entries(sources).flatMap(([filename, source]) => {
       const template = parse(source, { filename }).descriptor.template?.content ?? '';
       const markup = template.replace(/<!--[\s\S]*?-->/g, '');

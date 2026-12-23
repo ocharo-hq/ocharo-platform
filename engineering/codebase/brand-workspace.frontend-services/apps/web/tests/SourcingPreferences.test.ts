@@ -15,10 +15,18 @@ describe('personal sourcing preferences', () => {
   it('isolates users and organizations and saves only known presentation fields', () => {
     const broker = memoryStorageBroker();
     const store = createSourcingPreferencesStorage(scope, broker);
-    expect(store.save({ ...customized, visible: [...customized.visible], supplierNotes: 'private' } as unknown as ReturnType<typeof defaultSourcingPreferences>)).toBe(true);
+    expect(
+      store.save({ ...customized, visible: [...customized.visible], supplierNotes: 'private' } as unknown as ReturnType<
+        typeof defaultSourcingPreferences
+      >),
+    ).toBe(true);
     expect(store.read()).toEqual(customized);
-    expect(createSourcingPreferencesStorage({ userId: other, organizationId }, broker).read()).toEqual(defaultSourcingPreferences());
-    expect(createSourcingPreferencesStorage({ userId, organizationId: other }, broker).read()).toEqual(defaultSourcingPreferences());
+    expect(createSourcingPreferencesStorage({ userId: other, organizationId }, broker).read()).toEqual(
+      defaultSourcingPreferences(),
+    );
+    expect(createSourcingPreferencesStorage({ userId, organizationId: other }, broker).read()).toEqual(
+      defaultSourcingPreferences(),
+    );
     const persisted = broker.read(`ocharo.sourcing-view.v1:${userId}:${organizationId}`);
     expect(JSON.stringify(persisted)).not.toContain('private');
     expect(orderedSourcingSections(store.read())).toEqual(['contacts', 'media']);
@@ -26,7 +34,9 @@ describe('personal sourcing preferences', () => {
   it('drops unexpected persisted fields when reading a valid preference record', () => {
     const broker = memoryStorageBroker();
     broker.write(`ocharo.sourcing-view.v1:${userId}:${organizationId}`, {
-      schemaVersion: 1, ...scope, preferences: { ...customized, supplierNotes: 'Do not load content as preferences' },
+      schemaVersion: 1,
+      ...scope,
+      preferences: { ...customized, supplierNotes: 'Do not load content as preferences' },
     });
     expect(createSourcingPreferencesStorage(scope, broker).read()).toEqual(customized);
   });
@@ -34,14 +44,20 @@ describe('personal sourcing preferences', () => {
     const broker = memoryStorageBroker();
     const key = `ocharo.sourcing-view.v1:${userId}:${organizationId}`;
     const store = createSourcingPreferencesStorage(scope, broker);
-    for (const value of [null, 'wrong', { schemaVersion: 2, ...scope, preferences: customized },
+    for (const value of [
+      null,
+      'wrong',
+      { schemaVersion: 2, ...scope, preferences: customized },
       { schemaVersion: 1, userId: other, organizationId, preferences: customized },
       { schemaVersion: 1, ...scope, preferences: { ...customized, visible: ['contacts', 'contacts'] } },
-      { schemaVersion: 1, ...scope, preferences: { ...customized, visible: ['private-data'] } }]) {
+      { schemaVersion: 1, ...scope, preferences: { ...customized, visible: ['private-data'] } },
+    ]) {
       broker.write(key, value);
       expect(store.read()).toEqual(defaultSourcingPreferences());
     }
-    expect(createSourcingPreferencesStorage({ userId: '', organizationId }, broker).save(defaultSourcingPreferences())).toBe(false);
+    expect(
+      createSourcingPreferencesStorage({ userId: '', organizationId }, broker).save(defaultSourcingPreferences()),
+    ).toBe(false);
   });
   it('does not acknowledge blocked writes even when old values happen to match', () => {
     const memory = memoryStorageBroker();
@@ -58,9 +74,13 @@ describe('all-materials transport', () => {
     vi.stubGlobal('fetch', fetch);
     const api = createSourcingApi(() => '');
     for (const filter of [{ kind: 'all' }, { kind: 'inbox' }, { kind: 'supplier', supplierId: other }] as const) {
-      expect((await api.listMedia(organizationId, filter, { limit: 100, offset: 0 }, new AbortController().signal)).ok).toBe(true);
+      expect(
+        (await api.listMedia(organizationId, filter, { limit: 100, offset: 0 }, new AbortController().signal)).ok,
+      ).toBe(true);
     }
-    const urls = fetch.mock.calls.map(([request]) => new URL(typeof request === 'string' ? request : request.url, 'https://desk.test'));
+    const urls = fetch.mock.calls.map(
+      ([request]) => new URL(typeof request === 'string' ? request : request.url, 'https://desk.test'),
+    );
     expect(urls[0]!.searchParams.has('unassigned')).toBe(false);
     expect(urls[0]!.searchParams.has('supplierId')).toBe(false);
     expect(urls[1]!.searchParams.get('unassigned')).toBe('true');

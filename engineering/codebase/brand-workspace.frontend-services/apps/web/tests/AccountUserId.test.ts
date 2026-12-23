@@ -7,10 +7,17 @@ import type { AccessControls } from '@/application/common/hooks/UseAccess';
 
 const SUB = 'a1b2c3d4-0000-4000-8000-000000000001';
 const access = {
-  session: ref({ authenticated: true, user: { id: SUB, email: 'operator@example.test', displayName: 'Operator', phone: null, picture: null }, role: 'owner' }),
+  session: ref({
+    authenticated: true,
+    user: { id: SUB, email: 'operator@example.test', displayName: 'Operator', phone: null, picture: null },
+    role: 'owner',
+  }),
 } as unknown as AccessControls;
 
-afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ''; });
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.innerHTML = '';
+});
 
 describe('Account settings user ID', () => {
   it('shows the Identity sub and copies it with a toast', async () => {

@@ -1,255 +1,267 @@
 /** Operator labels for catalogue management; authored catalogue copy remains separate. */
-export const catalogueUiMessages: Record<string,{uz:string;ru:string}> = {
-"Desktop":{uz:"Kompyuter",ru:"Компьютер"},
-"Tablet":{uz:"Planshet",ru:"Планшет"},
-"Mobile":{uz:"Telefon",ru:"Телефон"},
-"Try again":{uz:"Qayta urinish",ru:"Повторить"},
-"Discard unsaved catalogue settings?":{uz:"Katalog sozlamalaridagi saqlanmagan o‘zgarishlar bekor qilinsinmi?",ru:"Отменить несохранённые изменения настроек каталога?"},
-"Use 1–100 lowercase letters or numbers, separated by single hyphens. This slug must not be a reserved site path.":{uz:"1–100 ta kichik lotin harfi yoki raqamdan foydalaning, ularni bitta tire bilan ajrating. Sayt uchun band nomni tanlamang.",ru:"Используйте 1–100 строчных латинских букв или цифр, разделённых одиночными дефисами. Имя не должно совпадать с зарезервированным путём сайта."},
-"Unable to load edition status.":{uz:"Nashr holatini yuklab bo‘lmadi.",ru:"Не удалось загрузить статус выпуска."},
-"Edition status is unavailable. Retry before preparing or publishing.":{uz:"Nashr holati mavjud emas. Tayyorlash yoki nashr qilishdan oldin qayta urinib ko‘ring.",ru:"Статус выпуска недоступен. Повторите загрузку перед подготовкой или публикацией."},
-  "A collection, in every format.": {
-    "uz": "Kolleksiya — har bir formatda.",
-    "ru": "Коллекция в любом формате."
+export const catalogueUiMessages: Record<string, { uz: string; ru: string }> = {
+  Desktop: { uz: 'Kompyuter', ru: 'Компьютер' },
+  Tablet: { uz: 'Planshet', ru: 'Планшет' },
+  Mobile: { uz: 'Telefon', ru: 'Телефон' },
+  'Try again': { uz: 'Qayta urinish', ru: 'Повторить' },
+  'Discard unsaved catalogue settings?': {
+    uz: 'Katalog sozlamalaridagi saqlanmagan o‘zgarishlar bekor qilinsinmi?',
+    ru: 'Отменить несохранённые изменения настроек каталога?',
   },
-  "Activate": {
-    "uz": "Faollashtirish",
-    "ru": "Активировать"
+  'Use 1–100 lowercase letters or numbers, separated by single hyphens. This slug must not be a reserved site path.': {
+    uz: '1–100 ta kichik lotin harfi yoki raqamdan foydalaning, ularni bitta tire bilan ajrating. Sayt uchun band nomni tanlamang.',
+    ru: 'Используйте 1–100 строчных латинских букв или цифр, разделённых одиночными дефисами. Имя не должно совпадать с зарезервированным путём сайта.',
   },
-  "Active page": {
-    "uz": "Faol sahifa",
-    "ru": "Активная страница"
+  'Unable to load edition status.': {
+    uz: 'Nashr holatini yuklab bo‘lmadi.',
+    ru: 'Не удалось загрузить статус выпуска.',
   },
-  "Add page": {
-    "uz": "Sahifa qo‘shish",
-    "ru": "Добавить страницу"
+  'Edition status is unavailable. Retry before preparing or publishing.': {
+    uz: 'Nashr holati mavjud emas. Tayyorlash yoki nashr qilishdan oldin qayta urinib ko‘ring.',
+    ru: 'Статус выпуска недоступен. Повторите загрузку перед подготовкой или публикацией.',
   },
-  "Approve translations and resolve product issues, or remove those products from the page.": {
-    "uz": "Tarjimalarni tasdiqlang va mahsulot muammolarini hal qiling yoki ularni sahifadan olib tashlang.",
-    "ru": "Утвердите переводы и решите вопросы по товарам либо уберите эти товары со страницы."
+  'A collection, in every format.': {
+    uz: 'Kolleksiya — har bir formatda.',
+    ru: 'Коллекция в любом формате.',
   },
-  "Catalogue name": {
-    "uz": "Katalog nomi",
-    "ru": "Название каталога"
+  Activate: {
+    uz: 'Faollashtirish',
+    ru: 'Активировать',
   },
-  "Catalogue settings": {
-    "uz": "Katalog sozlamalari",
-    "ru": "Настройки каталога"
+  'Active page': {
+    uz: 'Faol sahifa',
+    ru: 'Активная страница',
   },
-  "Changes affect the working catalogue. Published editions change only after explicit preparation and publication.": {
-    "uz": "O‘zgarishlar ishchi katalogga ta’sir qiladi. Nashr etilgan versiyalar faqat qayta tayyorlash va nashr qilishdan keyin o‘zgaradi.",
-    "ru": "Изменения относятся к рабочему каталогу. Опубликованные выпуски меняются только после явной подготовки и публикации."
+  'Add page': {
+    uz: 'Sahifa qo‘shish',
+    ru: 'Добавить страницу',
   },
-  "Choose a name, brand and at least one output.": {
-    "uz": "Nom, brend va kamida bitta formatni tanlang.",
-    "ru": "Укажите название, бренд и хотя бы один формат."
+  'Approve translations and resolve product issues, or remove those products from the page.': {
+    uz: 'Tarjimalarni tasdiqlang va mahsulot muammolarini hal qiling yoki ularni sahifadan olib tashlang.',
+    ru: 'Утвердите переводы и решите вопросы по товарам либо уберите эти товары со страницы.',
   },
-  "Collection": {
-    "uz": "Kolleksiya",
-    "ru": "Коллекция"
+  'Catalogue name': {
+    uz: 'Katalog nomi',
+    ru: 'Название каталога',
   },
-  "Copy": {
-    "uz": "Nusxa",
-    "ru": "Копия"
+  'Catalogue settings': {
+    uz: 'Katalog sozlamalari',
+    ru: 'Настройки каталога',
   },
-  "Create one catalogue and design its website, PDF, or both.": {
-    "uz": "Bitta katalog yarating va uning veb-saytini, PDF faylini yoki ikkalasini loyihalang.",
-    "ru": "Создайте один каталог и оформите его веб-версию, PDF или оба формата."
+  'Changes affect the working catalogue. Published editions change only after explicit preparation and publication.': {
+    uz: 'O‘zgarishlar ishchi katalogga ta’sir qiladi. Nashr etilgan versiyalar faqat qayta tayyorlash va nashr qilishdan keyin o‘zgaradi.',
+    ru: 'Изменения относятся к рабочему каталогу. Опубликованные выпуски меняются только после явной подготовки и публикации.',
   },
-  "Create your first catalogue.": {
-    "uz": "Birinchi katalogingizni yarating.",
-    "ru": "Создайте первый каталог."
+  'Choose a name, brand and at least one output.': {
+    uz: 'Nom, brend va kamida bitta formatni tanlang.',
+    ru: 'Укажите название, бренд и хотя бы один формат.',
   },
-  "Deactivate": {
-    "uz": "Faolsizlantirish",
-    "ru": "Деактивировать"
+  Collection: {
+    uz: 'Kolleksiya',
+    ru: 'Коллекция',
   },
-  "Duplicate": {
-    "uz": "Nusxalash",
-    "ru": "Дублировать"
+  Copy: {
+    uz: 'Nusxa',
+    ru: 'Копия',
   },
-  "Editorial": {
-    "uz": "Jurnal uslubi",
-    "ru": "Журнальный стиль"
+  'Create one catalogue and design its website, PDF, or both.': {
+    uz: 'Bitta katalog yarating va uning veb-saytini, PDF faylini yoki ikkalasini loyihalang.',
+    ru: 'Создайте один каталог и оформите его веб-версию, PDF или оба формата.',
   },
-  "Find a catalogue": {
-    "uz": "Katalogni qidirish",
-    "ru": "Найти каталог"
+  'Create your first catalogue.': {
+    uz: 'Birinchi katalogingizni yarating.',
+    ru: 'Создайте первый каталог.',
   },
-  "Inactive": {
-    "uz": "Faol emas",
-    "ru": "Неактивен"
+  Deactivate: {
+    uz: 'Faolsizlantirish',
+    ru: 'Деактивировать',
   },
-  "Last edited": {
-    "uz": "Oxirgi tahrir",
-    "ru": "Последнее изменение"
+  Duplicate: {
+    uz: 'Nusxalash',
+    ru: 'Дублировать',
   },
-  "Loading catalogue designer": {
-    "uz": "Katalog dizayneri yuklanmoqda",
-    "ru": "Загрузка дизайнера каталога"
+  Editorial: {
+    uz: 'Jurnal uslubi',
+    ru: 'Журнальный стиль',
   },
-  "Loading catalogues": {
-    "uz": "Kataloglar yuklanmoqda",
-    "ru": "Загрузка каталогов"
+  'Find a catalogue': {
+    uz: 'Katalogni qidirish',
+    ru: 'Найти каталог',
   },
-  "Loading edition status": {
-    "uz": "Nashr holati yuklanmoqda",
-    "ru": "Загрузка состояния выпуска"
+  Inactive: {
+    uz: 'Faol emas',
+    ru: 'Неактивен',
   },
-  "Minimal grid": {
-    "uz": "Sodda to‘r",
-    "ru": "Минимальная сетка"
+  'Last edited': {
+    uz: 'Oxirgi tahrir',
+    ru: 'Последнее изменение',
   },
-  "Name or slug": {
-    "uz": "Nom yoki manzil nomi",
-    "ru": "Название или слаг"
+  'Loading catalogue designer': {
+    uz: 'Katalog dizayneri yuklanmoqda',
+    ru: 'Загрузка дизайнера каталога',
   },
-  "New catalogue": {
-    "uz": "Yangi katalog",
-    "ru": "Новый каталог"
+  'Loading catalogues': {
+    uz: 'Kataloglar yuklanmoqda',
+    ru: 'Загрузка каталогов',
   },
-  "New page": {
-    "uz": "Yangi sahifa",
-    "ru": "Новая страница"
+  'Loading edition status': {
+    uz: 'Nashr holati yuklanmoqda',
+    ru: 'Загрузка состояния выпуска',
   },
-  "No active, eligible PDF pages are available.": {
-    "uz": "Faol va talabga mos PDF sahifalari yo‘q.",
-    "ru": "Нет активных PDF-страниц, соответствующих требованиям."
+  'Minimal grid': {
+    uz: 'Sodda to‘r',
+    ru: 'Минимальная сетка',
   },
-  "No catalogues match this search.": {
-    "uz": "Qidiruvga mos katalog topilmadi.",
-    "ru": "По запросу каталоги не найдены."
+  'Name or slug': {
+    uz: 'Nom yoki manzil nomi',
+    ru: 'Название или слаг',
   },
-  "PDF catalogue": {
-    "uz": "PDF katalog",
-    "ru": "PDF-каталог"
+  'New catalogue': {
+    uz: 'Yangi katalog',
+    ru: 'Новый каталог',
   },
-  "PDF designer": {
-    "uz": "PDF dizayneri",
-    "ru": "PDF-дизайнер"
+  'New page': {
+    uz: 'Yangi sahifa',
+    ru: 'Новая страница',
   },
-  "Photo group": {
-    "uz": "Rasmlar guruhi",
-    "ru": "Группа фотографий"
+  'No active, eligible PDF pages are available.': {
+    uz: 'Faol va talabga mos PDF sahifalari yo‘q.',
+    ru: 'Нет активных PDF-страниц, соответствующих требованиям.',
   },
-  "Prepare the enabled Web and PDF outputs from this saved revision.": {
-    "uz": "Ushbu saqlangan versiyadan yoqilgan veb va PDF formatlarini tayyorlang.",
-    "ru": "Подготовьте включённые веб- и PDF-форматы из этой сохранённой версии."
+  'No catalogues match this search.': {
+    uz: 'Qidiruvga mos katalog topilmadi.',
+    ru: 'По запросу каталоги не найдены.',
   },
-  "Preview all active pages": {
-    "uz": "Barcha faol sahifalarni ko‘rish",
-    "ru": "Просмотр всех активных страниц"
+  'PDF catalogue': {
+    uz: 'PDF katalog',
+    ru: 'PDF-каталог',
   },
-  "Product grid": {
-    "uz": "Mahsulotlar to‘ri",
-    "ru": "Сетка товаров"
+  'PDF designer': {
+    uz: 'PDF dizayneri',
+    ru: 'PDF-дизайнер',
   },
-  "Product story": {
-    "uz": "Mahsulot hikoyasi",
-    "ru": "История товара"
+  'Photo group': {
+    uz: 'Rasmlar guruhi',
+    ru: 'Группа фотографий',
   },
-  "Products excluded from this language preview:": {
-    "uz": "Ushbu til ko‘rinishidan chiqarilgan mahsulotlar:",
-    "ru": "Товары, исключённые из просмотра на этом языке:"
+  'Prepare the enabled Web and PDF outputs from this saved revision.': {
+    uz: 'Ushbu saqlangan versiyadan yoqilgan veb va PDF formatlarini tayyorlang.',
+    ru: 'Подготовьте включённые веб- и PDF-форматы из этой сохранённой версии.',
   },
-  "Products on this page": {
-    "uz": "Sahifadagi mahsulotlar",
-    "ru": "Товары на этой странице"
+  'Preview all active pages': {
+    uz: 'Barcha faol sahifalarni ko‘rish',
+    ru: 'Просмотр всех активных страниц',
   },
-  "Refresh products": {
-    "uz": "Mahsulotlarni yangilash",
-    "ru": "Обновить товары"
+  'Product grid': {
+    uz: 'Mahsulotlar to‘ri',
+    ru: 'Сетка товаров',
   },
-  "Remove catalogue": {
-    "uz": "Katalogni olib tashlash",
-    "ru": "Убрать каталог"
+  'Product story': {
+    uz: 'Mahsulot hikoyasi',
+    ru: 'История товара',
   },
-  "Remove this page? You can undo this change.": {
-    "uz": "Sahifa olib tashlansinmi? Bu o‘zgarishni bekor qilish mumkin.",
-    "ru": "Убрать эту страницу? Это изменение можно отменить."
+  'Products excluded from this language preview:': {
+    uz: 'Ushbu til ko‘rinishidan chiqarilgan mahsulotlar:',
+    ru: 'Товары, исключённые из просмотра на этом языке:',
   },
-  "Remove “{name}” from the catalogue gallery? Saved history and published editions are preserved.": {
-    "uz": "“{name}” kataloglar galereyasidan olib tashlansinmi? Saqlangan tarix va nashrlar saqlanib qoladi.",
-    "ru": "Убрать «{name}» из галереи каталогов? История и опубликованные выпуски сохранятся."
+  'Products on this page': {
+    uz: 'Sahifadagi mahsulotlar',
+    ru: 'Товары на этой странице',
   },
-  "Save catalogue": {
-    "uz": "Katalogni saqlash",
-    "ru": "Сохранить каталог"
+  'Refresh products': {
+    uz: 'Mahsulotlarni yangilash',
+    ru: 'Обновить товары',
   },
-  "Settings": {
-    "uz": "Sozlamalar",
-    "ru": "Настройки"
+  'Remove catalogue': {
+    uz: 'Katalogni olib tashlash',
+    ru: 'Убрать каталог',
   },
-  "Slug": {
-    "uz": "Manzil nomi",
-    "ru": "Слаг"
+  'Remove this page? You can undo this change.': {
+    uz: 'Sahifa olib tashlansinmi? Bu o‘zgarishni bekor qilish mumkin.',
+    ru: 'Убрать эту страницу? Это изменение можно отменить.',
   },
-  "These pages will be excluded: {pages}. Continue with the remaining pages?": {
-    "uz": "Quyidagi sahifalar chiqariladi: {pages}. Qolgan sahifalar bilan davom etilsinmi?",
-    "ru": "Эти страницы будут исключены: {pages}. Продолжить с оставшимися страницами?"
+  'Remove “{name}” from the catalogue gallery? Saved history and published editions are preserved.': {
+    uz: '“{name}” kataloglar galereyasidan olib tashlansinmi? Saqlangan tarix va nashrlar saqlanib qoladi.',
+    ru: 'Убрать «{name}» из галереи каталогов? История и опубликованные выпуски сохранятся.',
   },
-  "This catalogue is unavailable.": {
-    "uz": "Katalog mavjud emas.",
-    "ru": "Каталог недоступен."
+  'Save catalogue': {
+    uz: 'Katalogni saqlash',
+    ru: 'Сохранить каталог',
   },
-  "This page is inactive and will not be published.": {
-    "uz": "Bu sahifa faol emas va nashr qilinmaydi.",
-    "ru": "Эта страница неактивна и не будет опубликована."
+  Settings: {
+    uz: 'Sozlamalar',
+    ru: 'Настройки',
   },
-  "Unable to load catalogues.": {
-    "uz": "Kataloglarni yuklab bo‘lmadi.",
-    "ru": "Не удалось загрузить каталоги."
+  Slug: {
+    uz: 'Manzil nomi',
+    ru: 'Слаг',
   },
-  "Unable to save this catalogue.": {
-    "uz": "Katalogni saqlab bo‘lmadi.",
-    "ru": "Не удалось сохранить каталог."
+  'These pages will be excluded: {pages}. Continue with the remaining pages?': {
+    uz: 'Quyidagi sahifalar chiqariladi: {pages}. Qolgan sahifalar bilan davom etilsinmi?',
+    ru: 'Эти страницы будут исключены: {pages}. Продолжить с оставшимися страницами?',
   },
-  "Unavailable in this language": {
-    "uz": "Bu tilda mavjud emas",
-    "ru": "Недоступен на этом языке"
+  'This catalogue is unavailable.': {
+    uz: 'Katalog mavjud emas.',
+    ru: 'Каталог недоступен.',
   },
-  "Web catalogue": {
-    "uz": "Veb katalog",
-    "ru": "Веб-каталог"
+  'This page is inactive and will not be published.': {
+    uz: 'Bu sahifa faol emas va nashr qilinmaydi.',
+    ru: 'Эта страница неактивна и не будет опубликована.',
   },
-  "Web designer": {
-    "uz": "Veb dizayner",
-    "ru": "Веб-дизайнер"
+  'Unable to load catalogues.': {
+    uz: 'Kataloglarni yuklab bo‘lmadi.',
+    ru: 'Не удалось загрузить каталоги.',
   },
-  "Web output is disabled. Enable it in catalogue settings.": {
-    "uz": "Veb format o‘chirilgan. Uni katalog sozlamalarida yoqing.",
-    "ru": "Веб-формат выключен. Включите его в настройках каталога."
+  'Unable to save this catalogue.': {
+    uz: 'Katalogni saqlab bo‘lmadi.',
+    ru: 'Не удалось сохранить каталог.',
   },
-  "Web pages": {
-    "uz": "Veb sahifalar",
-    "ru": "Веб-страницы"
+  'Unavailable in this language': {
+    uz: 'Bu tilda mavjud emas',
+    ru: 'Недоступен на этом языке',
   },
-  "Website style": {
-    "uz": "Veb-sayt uslubi",
-    "ru": "Стиль сайта"
+  'Web catalogue': {
+    uz: 'Veb katalog',
+    ru: 'Веб-каталог',
   },
-  "Your catalogues": {
-    "uz": "Kataloglaringiz",
-    "ru": "Ваши каталоги"
+  'Web designer': {
+    uz: 'Veb dizayner',
+    ru: 'Веб-дизайнер',
   },
-  "← Catalogue gallery": {
-    "uz": "← Kataloglar galereyasi",
-    "ru": "← Галерея каталогов"
+  'Web output is disabled. Enable it in catalogue settings.': {
+    uz: 'Veb format o‘chirilgan. Uni katalog sozlamalarida yoqing.',
+    ru: 'Веб-формат выключен. Включите его в настройках каталога.',
   },
-  "Pages excluded from export:": {
-    "uz": "Eksportdan chiqarilgan sahifalar:",
-    "ru": "Страницы, исключённые из экспорта:"
+  'Web pages': {
+    uz: 'Veb sahifalar',
+    ru: 'Веб-страницы',
   },
-  "The selected pages are inactive or unavailable in this language.": {
-    "uz": "Tanlangan sahifalar faol emas yoki bu tilda mavjud emas.",
-    "ru": "Выбранные страницы неактивны или недоступны на этом языке."
+  'Website style': {
+    uz: 'Veb-sayt uslubi',
+    ru: 'Стиль сайта',
   },
-  "PDF output is disabled for this catalogue.": {
-    "uz": "Bu katalog uchun PDF format o‘chirilgan.",
-    "ru": "PDF-формат для этого каталога выключен."
+  'Your catalogues': {
+    uz: 'Kataloglaringiz',
+    ru: 'Ваши каталоги',
   },
-  "Activate at least one PDF page before exporting.": {
-    "uz": "Eksportdan oldin kamida bitta PDF sahifasini faollashtiring.",
-    "ru": "Перед экспортом активируйте хотя бы одну PDF-страницу."
-  }
+  '← Catalogue gallery': {
+    uz: '← Kataloglar galereyasi',
+    ru: '← Галерея каталогов',
+  },
+  'Pages excluded from export:': {
+    uz: 'Eksportdan chiqarilgan sahifalar:',
+    ru: 'Страницы, исключённые из экспорта:',
+  },
+  'The selected pages are inactive or unavailable in this language.': {
+    uz: 'Tanlangan sahifalar faol emas yoki bu tilda mavjud emas.',
+    ru: 'Выбранные страницы неактивны или недоступны на этом языке.',
+  },
+  'PDF output is disabled for this catalogue.': {
+    uz: 'Bu katalog uchun PDF format o‘chirilgan.',
+    ru: 'PDF-формат для этого каталога выключен.',
+  },
+  'Activate at least one PDF page before exporting.': {
+    uz: 'Eksportdan oldin kamida bitta PDF sahifasini faollashtiring.',
+    ru: 'Перед экспортом активируйте хотя бы одну PDF-страницу.',
+  },
 };

@@ -16,7 +16,12 @@ function open(event: Event): void {
 
 <template>
   <details class="build-identity" @toggle="open">
-    <summary :aria-label="t('About this app: {version}', {version:appVersion})">{{ appVersion }}</summary>
-    <dl><dt>{{ t("App") }}</dt><dd>{{ appVersion }}</dd><dt>{{ t("Backend") }}</dt><dd>{{ t(backendVersion) }}</dd></dl>
+    <summary :aria-label="t('About this app: {version}', { version: appVersion })">{{ appVersion }}</summary>
+    <dl>
+      <dt>{{ t('App') }}</dt>
+      <dd>{{ appVersion }}</dd>
+      <dt>{{ t('Backend') }}</dt>
+      <dd>{{ t(backendVersion) }}</dd>
+    </dl>
   </details>
 </template>

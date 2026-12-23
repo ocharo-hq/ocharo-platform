@@ -4,7 +4,9 @@ import { systemApi } from '@/integration/system/SystemApi';
 
 /** @internal The smallest valid foundation response. */
 const waiting = {
-  service: 'brand-workspace', stage: 'foundation', persistence: 'PostgreSQL',
+  service: 'brand-workspace',
+  stage: 'foundation',
+  persistence: 'PostgreSQL',
   worker: { state: 'waiting', lastSeenAtUtc: null },
 };
 
@@ -16,7 +18,10 @@ describe('system status transport', () => {
     vi.stubGlobal('fetch', fetch);
 
     expect(await systemApi.getStatus(new AbortController().signal)).toEqual({ ok: true, value: waiting });
-    expect(fetch).toHaveBeenCalledWith('/api/system/status', expect.objectContaining({ method: 'GET', credentials: 'omit' }));
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/system/status',
+      expect.objectContaining({ method: 'GET', credentials: 'omit' }),
+    );
   });
 
   it.each([
@@ -38,7 +43,10 @@ describe('system status transport', () => {
     expect(offline.ok).toBe(false);
     if (!offline.ok) expect(offline.failure.code).toBe('transport');
 
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ detail: 'private diagnostics' }, { status: 503 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(Response.json({ detail: 'private diagnostics' }, { status: 503 })),
+    );
     const unavailable = await systemApi.getStatus(new AbortController().signal);
     expect(unavailable.ok).toBe(false);
     if (!unavailable.ok) expect(unavailable.failure.code).toBe('http');

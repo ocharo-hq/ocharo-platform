@@ -49,7 +49,8 @@ async function signedIn(respond: () => Response): Promise<AccessControls> {
       setup() {
         access = useAccess(navigation);
         // The generic SFC's props cannot be inferred through `h`; AppRoot passes the same two props in its template.
-        return () => h(AuthProvider as unknown as Component, { strategy: access.strategy, bridge: access.bridge }, () => h('div'));
+        return () =>
+          h(AuthProvider as unknown as Component, { strategy: access.strategy, bridge: access.bridge }, () => h('div'));
       },
     }),
   );
@@ -70,7 +71,11 @@ describe('session expiry', () => {
       sourcing.getSupplier('org', 'supplier', signal),
     ]);
 
-    expect(results.map((result) => (result.ok ? 'ok' : result.failure.code))).toEqual(['cancelled', 'cancelled', 'cancelled']);
+    expect(results.map((result) => (result.ok ? 'ok' : result.failure.code))).toEqual([
+      'cancelled',
+      'cancelled',
+      'cancelled',
+    ]);
     expect(access.invalidated.value).toBe(true);
     expect(navigation.reload).toHaveBeenCalledOnce();
     expect(notify).not.toHaveBeenCalled();

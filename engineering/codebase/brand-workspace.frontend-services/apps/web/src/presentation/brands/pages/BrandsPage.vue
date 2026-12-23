@@ -37,7 +37,7 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <h1 class="sr-only">{{ t("Brands") }}</h1>
+  <h1 class="sr-only">{{ t('Brands') }}</h1>
   <div class="grid gap-8 lg:grid-cols-2">
     <section :aria-label="t('Existing brands')" class="space-y-3">
       <div v-for="brand in workspace.brands.value" :key="brand.id" class="workspace-card p-5">
@@ -45,7 +45,7 @@ onScopeDispose(() => {
         <p class="mt-2 text-sm text-muted-foreground">{{ brand.timeZone }}</p>
       </div>
       <p v-if="!workspace.brands.value?.length" class="empty-state">
-        {{ t("No brands yet. An owner can create the first brand.") }}
+        {{ t('No brands yet. An owner can create the first brand.') }}
       </p>
     </section>
     <form
@@ -53,14 +53,22 @@ onScopeDispose(() => {
       class="workspace-card h-fit space-y-5 p-6"
       @submit.prevent="form.handleSubmit($event)"
     >
-      <h2 class="text-xl font-semibold">{{ t("Create a brand") }}</h2>
+      <h2 class="text-xl font-semibold">{{ t('Create a brand') }}</h2>
       <Field :label="t('Brand name')" is-required :field="form.field('name')" v-slot="{ field: f }">
         <TextInput v-model="f.value" is-required :maxlength="120" @blur="f.onBlur" />
       </Field>
-      <Field :label="t('Time zone')" :helper="t('For example Asia/Tashkent or UTC.')" is-required :field="form.field('timeZone')" v-slot="{ field: f }">
+      <Field
+        :label="t('Time zone')"
+        :helper="t('For example Asia/Tashkent or UTC.')"
+        is-required
+        :field="form.field('timeZone')"
+        v-slot="{ field: f }"
+      >
         <TextInput v-model="f.value" is-required :maxlength="100" @blur="f.onBlur" />
       </Field>
-      <Button type="submit" :is-loading="form.state.isSubmitting" :is-disabled="access.busy.value">{{ t("Create brand") }}</Button>
+      <Button type="submit" :is-loading="form.state.isSubmitting" :is-disabled="access.busy.value">{{
+        t('Create brand')
+      }}</Button>
     </form>
   </div>
 </template>
