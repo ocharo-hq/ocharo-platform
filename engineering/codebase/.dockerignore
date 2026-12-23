@@ -5,10 +5,14 @@
 **/node_modules/
 **/.vite/
 **/*.Api/wwwroot/
+**/output/
 **/coverage/
 **/test-results/
 **/playwright-report/
 **/*.tsbuildinfo
+
+# No image runs the backend tests; a frontend build type-checks its own.
+*.backend-services/tests/
 
 # Local state and credentials are not image inputs.
 **/*.db
