@@ -1,7 +1,6 @@
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Application.Catalogue.Designs.Queries;
-using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
@@ -16,7 +15,6 @@ public sealed class DesignGetAllQueryHandler(IDesignRepository designs)
         DesignGetAllQuery request,
         CancellationToken ct)
     {
-        var summaries = (await designs.ListAsync(request.Archived, ct)).Select(DesignProjections.ToSummary).ToArray();
-        return AppResult<IReadOnlyList<CatalogueDesignSummary>>.Ok(summaries);
+        return AppResult<IReadOnlyList<CatalogueDesignSummary>>.Ok(await designs.SummariesAsync(request.Archived, ct));
     }
 }

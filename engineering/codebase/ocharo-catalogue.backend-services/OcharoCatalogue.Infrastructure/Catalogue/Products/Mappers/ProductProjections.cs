@@ -65,6 +65,8 @@ public static class ProductProjections
             status,
             revision,
             document.Locales.Uz.Name,
+            document.Locales.Ru.Name,
+            document.Locales.En.Name,
             PrimaryPreviewUrl(document),
             document.Sizes,
             document.Stock,

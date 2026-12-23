@@ -42,6 +42,16 @@ public static class CatalogueErrors
         return Conflict("Another save is finishing. Reload and retry.");
     }
 
+    /// <summary>Creates the error of a page preview asked for while too many others are being made.</summary>
+    /// <param name="retryAfter">How soon to ask again; the response names it in <c>Retry-After</c>.</param>
+    public static AppError PreviewsBusy(TimeSpan retryAfter)
+    {
+        return AppError.Of(
+            AppErrorType.TooManyRequests,
+            "Many page previews are being made right now. Try again in a moment.",
+            new Dictionary<string, object?> { ["retryAfter"] = (int)retryAfter.TotalSeconds });
+    }
+
     /// <summary>Creates the error of an upload larger than the catalogue accepts.</summary>
     /// <param name="message">The limit, as the person reads it.</param>
     public static AppError TooLarge(string message)

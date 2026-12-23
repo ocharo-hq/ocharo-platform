@@ -14,8 +14,8 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 /// <summary>Handles <see cref="ProductDuplicateCommand"/>.</summary>
 public sealed class ProductDuplicateCommandHandler(
     ICatalogueRepository repository,
-    ProductDetailService details,
-    TimeProvider timeProvider) : ICommandHandler<ProductDuplicateCommand, AppResult<ProductDetail>>
+    ProductSaveService products,
+    ProductDetailService details) : ICommandHandler<ProductDuplicateCommand, AppResult<ProductDetail>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<ProductDetail>> HandleAsync(ProductDuplicateCommand request, CancellationToken ct)
@@ -27,8 +27,7 @@ public sealed class ProductDuplicateCommandHandler(
         }
 
         var source = CatalogueJson.Read<ProductDocument>(record.Json);
-        var existing = await repository.GetProductsAsync(ct);
-        var variant = ProductVariants.Next(existing, source.GarmentType);
+        var variant = ProductVariants.Next(await repository.GetProductIdsAsync(null, ct), source.GarmentType);
         var additional = (source.Locales.Additional ?? new Dictionary<string, ProductLocale>())
             .ToDictionary(
                 entry => entry.Key,
@@ -50,15 +49,11 @@ public sealed class ProductDuplicateCommandHandler(
                 Additional = additional,
             },
             Pricing = source.Pricing is null ? null : source.Pricing with { Status = PricingStatus.Draft },
+            // The pieces on hand are the source's; counted here too, they would be offered twice.
+            Stock = null,
         };
-        var now = timeProvider.GetUtcNow();
-        var created = ProductProjections.ToRecord(
+        var created = await products.CreateAsync(
             copy,
-            1,
-            now,
-            now);
-        await repository.InsertProductAsync(
-            created,
             $"Duplicated from {source.Id}",
             ct);
         return AppResult<ProductDetail>.Ok(await details.GetAsync(created, ct));

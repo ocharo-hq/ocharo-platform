@@ -89,6 +89,23 @@ public sealed class DesignsController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
+    /// <summary>Restores an archived catalogue design; its earlier releases stay withdrawn.</summary>
+    /// <param name="id">The design id.</param>
+    /// <param name="request">The archived revision the caller restores.</param>
+    /// <param name="ct">The token that cancels the request.</param>
+    [HttpPost("{id:guid}/restore")]
+    public async Task<IActionResult> Restore(
+        Guid id,
+        RestoreDesignApiRequest request,
+        CancellationToken ct)
+    {
+        var result = await sender.SendAsync(request.ToCommand(id), ct);
+
+        return result.Match<IActionResult>(
+            ok => Ok(ApiResponse<CatalogueDesignDetail>.Ok(ok.Data)),
+            fail => this.ToProblem(fail.Error));
+    }
+
     /// <summary>Copies a catalogue design as an inactive design with a fresh slug.</summary>
     /// <param name="id">The design id.</param>
     /// <param name="request">The copy's title.</param>

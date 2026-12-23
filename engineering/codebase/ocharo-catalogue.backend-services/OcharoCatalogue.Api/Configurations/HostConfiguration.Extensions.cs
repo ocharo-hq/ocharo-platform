@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OcharoCatalogue.Api.Catalogue.Core.Middlewares;
 using OcharoCatalogue.Api.Catalogue.Core.Services;
+using OcharoCatalogue.Api.Configurations.Settings;
 using OcharoCatalogue.Infrastructure.RuntimeConfig.Settings;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Services;
@@ -14,6 +15,7 @@ using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Importing.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Repositories;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.FoundationServices;
@@ -45,10 +47,6 @@ namespace OcharoCatalogue.Api.Configurations;
 
 public static partial class HostConfiguration
 {
-    /// <summary>Holds the root URL of the WoD Files instance Catalogue stores its product images and release artifacts
-    /// in; unset, they stay in the local blob folder and the database.</summary>
-    private const string FilesBaseUrlKey = "Files:BaseUrl";
-
     /// <summary>Registers Catalogue's PostgreSQL storage in the product database (<c>ConnectionStrings:Database</c>, filled
     /// per target by Wheelhouse): the <c>catalogue</c> migration set, the EF context that maps it, its readiness check on
     /// <c>/health</c>, and the import of the retired SQLite store with the gate that holds catalogue routes until it
@@ -107,8 +105,20 @@ public static partial class HostConfiguration
     /// share.</summary>
     private static WebApplicationBuilder AddCatalogue(this WebApplicationBuilder builder)
     {
-        builder.Services.AddOptions<CatalogueOptions>()
-            .Bind(builder.Configuration.GetSection(CatalogueOptions.Section));
+        builder.Services.AddValidatedSettings<CatalogueOptions>(builder.Configuration, CatalogueOptions.Section,
+            rules => rules
+                .ValidateSetting(nameof(CatalogueOptions.DataRoot), "required",
+                    options => !string.IsNullOrWhiteSpace(options.DataRoot),
+                    "Catalogue:DataRoot is required: it names the blob data folder.")
+                .ValidateSetting(nameof(CatalogueOptions.MaximumImageBytes), "range",
+                    options => options.MaximumImageBytes > 0,
+                    "Catalogue:MaximumImageBytes must be above zero.")
+                .ValidateSetting(nameof(CatalogueOptions.PreviewSize), "range",
+                    options => options.PreviewSize > 0,
+                    "Catalogue:PreviewSize must be above zero.")
+                .ValidateSetting(nameof(CatalogueOptions.TrustedOrigins), "origin",
+                    options => options.TrustedOrigins.All(IsHttpsOrigin),
+                    "Catalogue:TrustedOrigins takes HTTPS origins only: scheme and authority, no path or slash."));
         var contentRoot = builder.Environment.ContentRootPath;
         // Resolve options lazily so late host/test configuration overrides still apply.
         builder.Services.AddSingleton<IBlobRepository>(provider =>
@@ -124,6 +134,7 @@ public static partial class HostConfiguration
         builder.Services.AddScoped<ICatalogueCaller, HttpCatalogueCaller>();
         builder.Services.AddScoped<CatalogueSettingsService>();
         builder.Services.AddScoped<ProductDetailService>();
+        builder.Services.AddScoped<ProductSaveService>();
         builder.Services.AddScoped<CollectionSaveService>();
         builder.Services.AddScoped<DesignSaveService>();
         builder.Services.AddScoped<MediaAccessService>();
@@ -132,6 +143,13 @@ public static partial class HostConfiguration
         builder.Services.AddScoped<WorkspaceImportService>();
         return builder;
     }
+
+    // The boundary matches an Origin header as scheme and authority, so any other spelling would never match.
+    private static bool IsHttpsOrigin(string? origin) =>
+        Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.UserInfo.Length == 0
+        && string.Equals(uri.GetLeftPart(UriPartial.Authority), origin, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Registers the mediator over the handler-bearing Infrastructure assembly; the SDK installs its
     /// exception-to-result converter first. A save PostgreSQL could not serialize maps to the catalogue's busy conflict,
@@ -165,7 +183,7 @@ public static partial class HostConfiguration
     {
         var rejected = app.Services.GetRequiredService<OcharoAppsSettings>().RejectedSettings();
         if (rejected.Count > 0)
-            app.Logger.LogWarning("Runtime config leaves out {Settings}: each must be a plain HTTPS address.", string.Join(", ", rejected));
+            LogRuntimeConfigRejected(app.Logger, string.Join(", ", rejected));
     }
 
     /// <summary>Registers the HTTP error boundary (problem details for every client, <c>no-store</c> errors), the
@@ -186,19 +204,23 @@ public static partial class HostConfiguration
             .UseMiddleware<LegacyStoreGateMiddleware>();
     }
 
-    /// <summary>Registers the media and release-artifact stores: WoD Files over HTTP when <see
-    /// cref="FilesBaseUrlKey"/> is
-    /// set, by tokens of Catalogue's own Identity client (a person's exchanged within their session, Catalogue's own
-    /// otherwise), else the local blob folder and the database. Both read at resolve time, so a test host's settings decide
-    /// (research/files-adoption.md #24, #26).</summary>
+    /// <summary>Registers the image and artifact stores, on WoD Files when <c>Files:BaseUrl</c> is set.</summary>
+    /// <remarks>Described in <c>engineering/research/files-adoption.md</c> #24 and #26.</remarks>
     private static WebApplicationBuilder AddCatalogueFiles(this WebApplicationBuilder builder)
     {
+        builder.Services.AddValidatedSettings<FilesSettings>(builder.Configuration, FilesSettings.SectionName,
+            rules => rules.ValidateSetting(nameof(FilesSettings.BaseUrl), "url",
+                settings => string.IsNullOrEmpty(settings.BaseUrl) || settings.BaseAddress is not null,
+                "Files:BaseUrl must be an absolute http or https address."));
         builder.Services.AddFilesClient(_ => { });
-        builder.Services.AddOptions<FilesClientOptions>().Configure<IConfiguration>((files, configuration) =>
+
+        // Calls act for the signed-in person by token exchange with this host's own Identity client, else as the host.
+        var filesClient = builder.Services.AddOptions<FilesClientOptions>();
+        filesClient.Configure<IConfiguration, FilesSettings>((files, configuration, settings) =>
         {
-            if (configuration[FilesBaseUrlKey] is not { Length: > 0 } url)
+            if (settings.BaseAddress is not { } address)
                 return;
-            files.BaseAddress = new Uri(url);
+            files.BaseAddress = address;
             if (!Uri.TryCreate(configuration["Identity:Client:Authority"], UriKind.Absolute, out var authority))
                 return;
             files.Identity = new FilesClientIdentityOptions
@@ -208,12 +230,15 @@ public static partial class HostConfiguration
                 ClientSecret = configuration["Identity:Client:ClientSecret"] ?? string.Empty,
             };
         });
+        builder.Services.AddSingleton<FileLinkRepository>();
+        builder.Services.AddScoped<FileLinkService>();
         builder.Services.AddScoped<MediaStore>();
         builder.Services.AddScoped<FilesMediaStore>();
         builder.Services.AddScoped<FilesMediaBackfillService>();
         builder.Services.AddScoped<IMediaStore>(provider => UsesFiles(provider)
             ? provider.GetRequiredService<FilesMediaStore>()
             : provider.GetRequiredService<MediaStore>());
+        builder.Services.AddSingleton<PagePreviewStore>();
         builder.Services.AddScoped<LocalReleaseAssetStore>();
         builder.Services.AddScoped<FilesReleaseAssetStore>();
         builder.Services.AddScoped<IReleaseAssetStore>(provider => UsesFiles(provider)
@@ -224,7 +249,7 @@ public static partial class HostConfiguration
 
     /// <summary>Tells whether this run stores product images and release artifacts in WoD Files.</summary>
     private static bool UsesFiles(IServiceProvider provider) =>
-        provider.GetRequiredService<IConfiguration>()[FilesBaseUrlKey] is { Length: > 0 };
+        provider.GetRequiredService<FilesSettings>().BaseAddress is not null;
 
     /// <summary>
     /// Fills the file ids the migration made; an unreachable Files leaves those files on local bytes, never the boot.
@@ -237,7 +262,7 @@ public static partial class HostConfiguration
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            logger.LogWarning(exception, "Catalogue's file ids stay unfilled: WoD Files could not be reached at boot.");
+            LogFilesUnreachable(logger, exception);
         }
     }
 
@@ -252,7 +277,7 @@ public static partial class HostConfiguration
         using var scope = app.Services.CreateScope();
         if (scope.ServiceProvider.GetRequiredService<LegacySqliteSettings>().IsWaiting)
         {
-            app.Logger.LogWarning("The retired SQLite store waits for `import-sqlite`; catalogue routes answer 503 until it runs.");
+            LogStorageWaits(app.Logger);
             return;
         }
 
@@ -265,19 +290,37 @@ public static partial class HostConfiguration
         if ((await repository.GetProductsAsync(CancellationToken.None)).Count > 0) return;
 
         var imported = await scope.ServiceProvider.GetRequiredService<WorkspaceImportService>()
-            .ImportAsync(new ImportInput(null), CancellationToken.None);
+            .ImportAsync(new ImportInput(), CancellationToken.None);
         imported.Match(
             success =>
             {
                 var report = success.Data;
-                app.Logger.LogInformation("Seeded catalogue from {Root}: {Created} products, {Images} images, {Warnings} warnings",
-                    report.SourceRoot, report.Created, report.ImagesStored, report.Warnings.Count);
+                LogSeeded(app.Logger, report.SourceRoot, report.Created, report.ImagesStored, report.Warnings.Count);
                 return true;
             },
             failure =>
             {
-                app.Logger.LogWarning("Catalogue was not seeded: {Message}", failure.Error.Message);
+                LogSeedRefused(app.Logger, failure.Error.Message);
                 return false;
             });
     }
+
+    [LoggerMessage(EventId = 8280, Level = LogLevel.Warning,
+        Message = "Runtime config left out {Settings}; each must be a plain HTTPS address")]
+    private static partial void LogRuntimeConfigRejected(ILogger logger, string settings);
+
+    [LoggerMessage(EventId = 8281, Level = LogLevel.Warning,
+        Message = "File ids stayed unfilled; WoD Files could not be reached at boot")]
+    private static partial void LogFilesUnreachable(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 8282, Level = LogLevel.Warning,
+        Message = "The retired SQLite store waits for `import-sqlite`; catalogue routes answer 503 until it runs")]
+    private static partial void LogStorageWaits(ILogger logger);
+
+    [LoggerMessage(EventId = 8283, Level = LogLevel.Information,
+        Message = "Catalogue seeded from {Root}: {Created} products, {Images} images, {Warnings} warnings")]
+    private static partial void LogSeeded(ILogger logger, string root, int created, int images, int warnings);
+
+    [LoggerMessage(EventId = 8284, Level = LogLevel.Warning, Message = "Catalogue was not seeded: {Message}")]
+    private static partial void LogSeedRefused(ILogger logger, string message);
 }

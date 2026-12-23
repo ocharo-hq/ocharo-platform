@@ -1,3 +1,4 @@
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Domain.Catalogue.Models;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
@@ -49,30 +50,50 @@ public static class ProductPublicationEligibility
     /// <param name="tiers">The price tiers.</param>
     public static bool ValidTiers(IReadOnlyList<PriceTier>? tiers)
     {
-        if (tiers is null || tiers.Count is < 1 or > 100)
+        return tiers is { Count: > 0 } && TierProblem(tiers) is null;
+    }
+
+    /// <summary>Gets the rule <paramref name="tiers"/> break as price bands, or null when they break none.</summary>
+    /// <param name="tiers">The price tiers.</param>
+    public static string? TierProblem(IReadOnlyList<PriceTier> tiers)
+    {
+        if (tiers.Count > CatalogueBounds.MaximumPriceTiers)
         {
-            return false;
+            return "Too many price tiers.";
+        }
+
+        if (tiers.Any(tier => tier is null))
+        {
+            return "A price tier is empty.";
         }
 
         var ordered = tiers.OrderBy(tier => tier.MinimumQuantity).ToList();
         for (var index = 0; index < ordered.Count; index++)
         {
             var tier = ordered[index];
-            if (tier.MinimumQuantity < 1
-                || tier.MaximumQuantity < tier.MinimumQuantity
-                || tier.UnitPrice is < 0 or > 1_000_000_000)
+            if (tier.MinimumQuantity < 1)
             {
-                return false;
+                return "A price tier starts at quantity 1 or more.";
+            }
+
+            if (tier.MaximumQuantity < tier.MinimumQuantity)
+            {
+                return "A tier's maximum is below its minimum.";
+            }
+
+            if (tier.UnitPrice is < 0 or > CatalogueBounds.MaximumUnitPrice)
+            {
+                return "Unit price is out of range.";
             }
 
             if (index + 1 < ordered.Count
                 && (tier.MaximumQuantity is null || tier.MaximumQuantity >= ordered[index + 1].MinimumQuantity))
             {
-                return false;
+                return "Price tiers overlap; only the last tier may be open-ended.";
             }
         }
 
-        return true;
+        return null;
     }
 
     /// <summary>

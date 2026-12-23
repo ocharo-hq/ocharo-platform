@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using OcharoCatalogue.Application.Catalogue.Importing.Commands;
+using OcharoCatalogue.Api.Catalogue.Importing.Requests;
 using OcharoCatalogue.Application.Catalogue.Importing.Models;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Web.Contracts;
@@ -13,12 +13,12 @@ namespace OcharoCatalogue.Api.Catalogue.Importing.Controllers;
 public sealed class ImportsController(ISender sender) : ControllerBase
 {
     /// <summary>Imports the workspace product records with their images.</summary>
-    /// <param name="input">The import request.</param>
+    /// <param name="request">What the import updates and brings.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost("workspace")]
-    public async Task<IActionResult> CreateWorkspace(ImportInput input, CancellationToken ct)
+    public async Task<IActionResult> CreateWorkspace(ImportWorkspaceApiRequest request, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new WorkspaceImportCommand { Input = input }, ct);
+        var result = await sender.SendAsync(request.ToCommand(), ct);
 
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<ImportReport>.Ok(ok.Data)),

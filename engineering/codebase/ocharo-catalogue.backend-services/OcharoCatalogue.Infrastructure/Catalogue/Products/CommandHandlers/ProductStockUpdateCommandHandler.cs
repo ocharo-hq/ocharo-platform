@@ -4,6 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Products.Commands;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -11,7 +12,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 
 /// <summary>Handles <see cref="ProductStockUpdateCommand"/>.</summary>
-public sealed class ProductStockUpdateCommandHandler(ICatalogueRepository repository, TimeProvider timeProvider)
+public sealed class ProductStockUpdateCommandHandler(ICatalogueRepository repository, ProductSaveService products)
     : ICommandHandler<ProductStockUpdateCommand, AppResult<StockRow>>
 {
     /// <inheritdoc />
@@ -30,12 +31,9 @@ public sealed class ProductStockUpdateCommandHandler(ICatalogueRepository reposi
             Stock = ProductInputNormalizer.Stock(input.Stock, current.Sizes),
             MadeToOrder = input.MadeToOrder,
         };
-        var saved = await repository.UpdateProductAsync(
-            ProductProjections.ToRecord(
-                next,
-                input.ExpectedRevision + 1,
-                record.CreatedAt,
-                timeProvider.GetUtcNow()),
+        var saved = await products.UpdateAsync(
+            record,
+            next,
             input.ExpectedRevision,
             Summary(next),
             ct);

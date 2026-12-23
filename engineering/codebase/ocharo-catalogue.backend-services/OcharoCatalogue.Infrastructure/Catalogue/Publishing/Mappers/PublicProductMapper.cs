@@ -31,11 +31,13 @@ public static class PublicProductMapper
         var garment = (locale is "uz" or "ru" or "en") && garments.TryGetValue(document.GarmentType, out var definition)
             ? definition.For(locale)
             : document.GarmentType;
+
+        // The preview route answers for every image, with the original when it has no preview.
         var images = ProductPublicationEligibility.ActiveImages(document)
             .Select(image => new PublicImage(
                 image.Role,
                 CatalogueUrls.Media(image.Sha256),
-                image.HasPreview ? CatalogueUrls.Preview(image.Sha256) : null,
+                CatalogueUrls.Preview(image.Sha256),
                 image.Width,
                 image.Height,
                 image.Alt ?? $"{copy.Name ?? garment} — {image.Role}",
@@ -49,7 +51,7 @@ public static class PublicProductMapper
                 document.Pricing!.Currency,
                 document.Pricing.Status,
                 document.Pricing.RetailPrice,
-                document.Pricing.WholesalePrice,
+                document.Pricing.LowestPrice,
                 document.Pricing.Tiers,
                 document.Pricing.Wording);
         }

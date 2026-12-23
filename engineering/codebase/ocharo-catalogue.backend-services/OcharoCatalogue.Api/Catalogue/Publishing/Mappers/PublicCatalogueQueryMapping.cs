@@ -19,6 +19,6 @@ internal static class PublicCatalogueQueryMapping
 
     internal static EditionGetBySlugQuery ToEditionQuery(string slug, string? locale, Guid? release)
     {
-        return new EditionGetBySlugQuery { Slug = slug, Locale = locale ?? DefaultLocale, ReleaseId = release };
+        return new EditionGetBySlugQuery { Slug = slug, Locale = locale, ReleaseId = release };
     }
 }

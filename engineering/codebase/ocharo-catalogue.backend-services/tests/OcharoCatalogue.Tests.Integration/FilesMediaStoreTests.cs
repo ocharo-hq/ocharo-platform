@@ -20,6 +20,7 @@ using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Services;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Application.Catalogue.Media.Enums;
+using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
@@ -111,11 +112,11 @@ public sealed class FilesMediaStoreTests : IAsyncDisposable
         var sha = Sha(bytes);
         var local = await ServicesAsync(null);
         var stored = await Scope(local).GetRequiredService<IReleaseAssetStore>()
-            .StoreAsync([new ReleaseArtifact(sha, "image/png", "ocharo-spring-1.png", bytes)], default);
+            .StoreAsync([new ReleaseArtifact(sha, "image/png", "ocharo-spring-1.png", () => new MemoryStream(bytes, false))], default);
         await using (var scope = local.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<OcharoCatalogueDbContext>();
-            db.CatalogueReleaseAssets.AddRange(stored.Rows);
+            db.CatalogueReleaseAssets.Add(new CatalogueReleaseAssetRecord { Sha256 = sha, ContentType = "image/png", Bytes = bytes });
             await db.SaveChangesAsync();
         }
 
@@ -130,7 +131,7 @@ public sealed class FilesMediaStoreTests : IAsyncDisposable
         var link = await Scope(after).GetRequiredService<IReleaseAssetStore>().LinkAsync(sha, default);
         var file = await designs.ReleaseFileAsync(sha, default);
 
-        stored.Rows.Should().ContainSingle();
+        stored.Artifacts.Should().ContainSingle();
         stored.Files.Should().BeEmpty();
         before.Should().BeNull();
         file?.FileId.Should().Be(moved.Id.ToString());

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
@@ -11,10 +12,12 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.CommandHandlers;
 
 /// <summary>Handles <see cref="ReleasePublishCommand"/>.</summary>
-public sealed class ReleasePublishCommandHandler(
+public sealed partial class ReleasePublishCommandHandler(
     IDesignRepository designs,
     MediaVerificationService media,
-    TimeProvider timeProvider) : ICommandHandler<ReleasePublishCommand, AppResult<CatalogueReleaseSummary>>
+    TimeProvider timeProvider,
+    ILogger<ReleasePublishCommandHandler> logger)
+    : ICommandHandler<ReleasePublishCommand, AppResult<CatalogueReleaseSummary>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<CatalogueReleaseSummary>> HandleAsync(
@@ -27,10 +30,10 @@ public sealed class ReleasePublishCommandHandler(
             return AppResult<CatalogueReleaseSummary>.Fail(CatalogueErrors.NotFound("Prepared release"));
         }
 
-        var images = CatalogueJson.Read<CataloguePreparedRelease>(record.Json).Products
-            .SelectMany(product => product.Images)
-            .Select(image => image.Sha256);
-        if (await media.VerifyAsync(images, ct) is { } error)
+        var release = CatalogueJson.Read<CataloguePreparedRelease>(record.Json);
+        var images = release.Products.SelectMany(product => product.Images).Select(image => image.Sha256);
+        var error = await media.VerifyAsync(images, ct) ?? await media.VerifyArtifactsAsync(release.Assets.Values, ct);
+        if (error is not null)
         {
             return AppResult<CatalogueReleaseSummary>.Fail(error);
         }
@@ -41,6 +44,17 @@ public sealed class ReleasePublishCommandHandler(
             request.ExpectedRevision,
             timeProvider.GetUtcNow(),
             ct);
+        LogReleasePublished(
+            published.Id,
+            published.DesignId,
+            published.Locale);
         return AppResult<CatalogueReleaseSummary>.Ok(ReleaseSummaries.ToSummary(published));
     }
+
+    [LoggerMessage(EventId = 8287, Level = LogLevel.Information,
+        Message = "Release {ReleaseId} of design {DesignId} published in language {Locale}")]
+    private partial void LogReleasePublished(
+        Guid releaseId,
+        Guid designId,
+        string locale);
 }

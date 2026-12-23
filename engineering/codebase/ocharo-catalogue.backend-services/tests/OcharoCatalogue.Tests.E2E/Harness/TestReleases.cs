@@ -13,7 +13,7 @@ public sealed class TestReleases(CatalogueClient client)
         {
             DesignId = id,
             Metadata = new ReleasePrepareMetadata(expected, fingerprint),
-            Files = files.Select(file => new ReleaseUpload(file.Key, file.Value)).ToArray(),
+            Files = files.Select(file => new ReleaseUpload(file.Key, file.Value.Length, () => new MemoryStream(file.Value, false))).ToArray(),
         }, ct);
     public Task<CatalogueReleaseSummary> PublishAsync(Guid designId, Guid releaseId, int expected, CancellationToken ct) =>
         client.SendAsync(new ReleasePublishCommand { DesignId = designId, ReleaseId = releaseId, ExpectedRevision = expected }, ct);

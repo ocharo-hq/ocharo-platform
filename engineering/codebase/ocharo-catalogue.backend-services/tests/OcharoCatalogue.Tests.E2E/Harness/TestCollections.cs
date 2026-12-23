@@ -12,5 +12,6 @@ public sealed class TestCollections(CatalogueClient client)
     public Task<CollectionDetail> SaveAsync(string? id, CollectionInput input, CancellationToken ct) => id is null
         ? client.SendAsync(new CollectionCreateCommand { Input = input }, ct)
         : client.SendAsync(new CollectionUpdateCommand { Id = id, Input = input }, ct);
-    public Task<string> DeleteAsync(string id, CancellationToken ct) => client.SendAsync(new CollectionDeleteCommand { Id = id }, ct);
+    public Task<string> DeleteAsync(string id, int expectedRevision, CancellationToken ct) =>
+        client.SendAsync(new CollectionDeleteCommand { Id = id, ExpectedRevision = expectedRevision }, ct);
 }

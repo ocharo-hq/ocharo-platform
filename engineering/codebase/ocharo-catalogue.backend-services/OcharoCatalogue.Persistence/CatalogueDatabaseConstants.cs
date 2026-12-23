@@ -1,6 +1,6 @@
 namespace OcharoCatalogue.Persistence;
 
-/// <summary>Names Catalogue's place in the product database: its migration set, its schemas and its advisory lock.</summary>
+/// <summary>Names Catalogue's place in the product database: its migration set, schemas and advisory locks.</summary>
 public static class CatalogueDatabaseConstants
 {
     /// <summary>The settings key of the product database's connection string, filled per target by Wheelhouse.</summary>
@@ -21,4 +21,7 @@ public static class CatalogueDatabaseConstants
 
     /// <summary>The advisory lock of Catalogue's set, apart from every other set in the product database.</summary>
     public const long AdvisoryLockId = 8_278_001;
+
+    /// <summary>The advisory lock that orders a settings save against product writes of a garment type.</summary>
+    public const long SettingsLockId = 8_278_002;
 }

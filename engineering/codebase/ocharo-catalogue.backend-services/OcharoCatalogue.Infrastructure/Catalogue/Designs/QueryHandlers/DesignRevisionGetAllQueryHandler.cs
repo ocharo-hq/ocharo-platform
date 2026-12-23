@@ -16,18 +16,10 @@ public sealed class DesignRevisionGetAllQueryHandler(IDesignRepository designs)
         DesignRevisionGetAllQuery request,
         CancellationToken ct)
     {
-        if (await designs.GetAsync(request.Id, ct) is null)
-        {
-            return AppResult<IReadOnlyList<DesignRevisionSummary>>.Fail(CatalogueErrors.NotFound("Catalogue design"));
-        }
-
-        var revisions = (await designs.RevisionsAsync(request.Id, ct))
-            .Select(revision => new DesignRevisionSummary(
-                revision.DesignId,
-                revision.Revision,
-                revision.Title,
-                revision.SavedAtUtc))
-            .ToArray();
-        return AppResult<IReadOnlyList<DesignRevisionSummary>>.Ok(revisions);
+        // Every design has at least the revision that created it, so no revision means no design.
+        var revisions = await designs.RevisionsAsync(request.Id, ct);
+        return revisions.Count == 0
+            ? AppResult<IReadOnlyList<DesignRevisionSummary>>.Fail(CatalogueErrors.NotFound("Catalogue design"))
+            : AppResult<IReadOnlyList<DesignRevisionSummary>>.Ok(revisions);
     }
 }

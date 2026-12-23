@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
@@ -16,7 +15,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Settings.CommandHandlers;
 
 /// <summary>Handles <see cref="SettingsUpdateCommand"/>.</summary>
-public sealed partial class SettingsUpdateCommandHandler(
+public sealed class SettingsUpdateCommandHandler(
     ICatalogueRepository repository,
     IOptions<CatalogueOptions> options)
     : ICommandHandler<SettingsUpdateCommand, AppResult<CatalogueSettingsDetail>>
@@ -26,39 +25,17 @@ public sealed partial class SettingsUpdateCommandHandler(
         SettingsUpdateCommand request,
         CancellationToken ct)
     {
-        var settings = request.Settings;
-        if (Problem(settings) is { } problem)
+        if (NullEntryProblem(request.Settings) is { } missing)
+        {
+            return AppResult<CatalogueSettingsDetail>.Fail(missing);
+        }
+
+        var normalized = Normalize(request.Settings);
+        if (Problem(normalized) is { } problem)
         {
             return AppResult<CatalogueSettingsDetail>.Fail(problem);
         }
 
-        var existing = await repository.GetProductsAsync(ct);
-        var used = existing
-            .Select(product => product.GarmentType)
-            .Distinct()
-            .Where(key => settings.GarmentTypes.All(garment => garment.Key != key))
-            .ToList();
-        if (used.Count > 0)
-        {
-            var error = CatalogueErrors.Invalid($"Garment types still used by products: {string.Join(", ", used)}.");
-            return AppResult<CatalogueSettingsDetail>.Fail(error);
-        }
-
-        var normalized = settings with
-        {
-            BrandName = settings.BrandName.Trim(),
-            SizePreset = settings.SizePreset
-                .Select(size => size.Trim())
-                .Where(size => size.Length is > 0 and <= 12)
-                .Distinct()
-                .ToList(),
-            ContactLines = settings.ContactLines
-                .Select(line => line.Trim())
-                .Where(line => line.Length is > 0 and <= 200)
-                .Take(8)
-                .ToList(),
-            PriceNote = string.IsNullOrWhiteSpace(settings.PriceNote) ? null : settings.PriceNote.Trim(),
-        };
         var record = new SettingsRecord
         {
             Id = CatalogueKeys.SettingsId,
@@ -76,11 +53,57 @@ public sealed partial class SettingsUpdateCommandHandler(
         return AppResult<CatalogueSettingsDetail>.Ok(detail);
     }
 
+    // A JSON null reaches the lists and their entries despite the non-null types.
+    private static AppError? NullEntryProblem(CatalogueSettings settings)
+    {
+        (string Field, IEnumerable<object?>? Entries)[] lists =
+        [
+            ("garmentTypes", settings.GarmentTypes),
+            ("sizePreset", settings.SizePreset),
+            ("contactLines", settings.ContactLines),
+        ];
+        foreach (var (field, entries) in lists)
+        {
+            if (entries is null || entries.Any(entry => entry is null))
+            {
+                return CatalogueErrors.Invalid($"{field} must be a list without null entries.");
+            }
+        }
+
+        return null;
+    }
+
+    // Trims and drops blank entries only; text over a bound is refused, never cut. Keys stay as sent.
+    private static CatalogueSettings Normalize(CatalogueSettings settings)
+    {
+        return settings with
+        {
+            BrandName = settings.BrandName?.Trim() ?? string.Empty,
+            GarmentTypes = settings.GarmentTypes
+                .Select(type => new GarmentTypeDefinition(
+                    type.Key ?? string.Empty,
+                    type.Uz?.Trim() ?? string.Empty,
+                    type.Ru?.Trim() ?? string.Empty,
+                    type.En?.Trim() ?? string.Empty))
+                .ToList(),
+            SizePreset = settings.SizePreset
+                .Select(size => size.Trim())
+                .Where(size => size.Length > 0)
+                .Distinct()
+                .ToList(),
+            ContactLines = settings.ContactLines
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0)
+                .ToList(),
+            PriceNote = string.IsNullOrWhiteSpace(settings.PriceNote) ? null : settings.PriceNote.Trim(),
+        };
+    }
+
     private static AppError? Problem(CatalogueSettings settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.BrandName) || settings.BrandName.Length > 80)
+        if (settings.BrandName.Length is 0 or > CatalogueBounds.MaximumBrandNameLength)
         {
-            return CatalogueErrors.Invalid("Brand name is required (max 80).");
+            return CatalogueErrors.Invalid($"Brand name is required (max {CatalogueBounds.MaximumBrandNameLength}).");
         }
 
         if (settings.Currency != "UZS")
@@ -88,32 +111,88 @@ public sealed partial class SettingsUpdateCommandHandler(
             return CatalogueErrors.Invalid("Only UZS pricing is supported in this version.");
         }
 
-        if (settings.GarmentTypes.Count == 0)
+        if (settings.PriceNote?.Length > CatalogueBounds.MaximumTextLength)
+        {
+            return CatalogueErrors.Invalid(
+                $"The price note is longer than {CatalogueBounds.MaximumTextLength} characters.");
+        }
+
+        return GarmentTypesProblem(settings.GarmentTypes)
+            ?? SizePresetProblem(settings.SizePreset)
+            ?? ContactLinesProblem(settings.ContactLines);
+    }
+
+    private static AppError? GarmentTypesProblem(IReadOnlyList<GarmentTypeDefinition> types)
+    {
+        if (types.Count == 0)
         {
             return CatalogueErrors.Invalid("Keep at least one garment type.");
         }
 
-        if (settings.GarmentTypes.Select(garment => garment.Key).Distinct().Count() != settings.GarmentTypes.Count)
+        if (types.Count > CatalogueBounds.MaximumGarmentTypes)
+        {
+            return CatalogueErrors.Invalid($"Keep at most {CatalogueBounds.MaximumGarmentTypes} garment types.");
+        }
+
+        if (types.Select(garment => garment.Key).Distinct().Count() != types.Count)
         {
             return CatalogueErrors.Invalid("Garment type keys must be unique.");
         }
 
-        foreach (var type in settings.GarmentTypes)
+        foreach (var type in types)
         {
-            if (!Key().IsMatch(type.Key))
+            if (!CatalogueSlug.IsValid(type.Key) || type.Key.Length > CatalogueBounds.MaximumGarmentKeyLength)
             {
-                return CatalogueErrors.Invalid($"Garment key '{type.Key}' must be a lowercase slug.");
+                return CatalogueErrors.Invalid(
+                    $"Garment key '{type.Key}' must be a lowercase slug "
+                    + $"(max {CatalogueBounds.MaximumGarmentKeyLength}).");
             }
 
-            if (string.IsNullOrWhiteSpace(type.Uz))
+            if (type.Uz.Length == 0)
             {
                 return CatalogueErrors.Invalid($"Garment '{type.Key}' needs an Uzbek name.");
+            }
+
+            string[] names = [type.Uz, type.Ru, type.En];
+            if (names.Any(name => name.Length > CatalogueBounds.MaximumNameLength))
+            {
+                return CatalogueErrors.Invalid(
+                    $"Garment '{type.Key}' has a name longer than {CatalogueBounds.MaximumNameLength} characters.");
             }
         }
 
         return null;
     }
 
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
-    private static partial Regex Key();
+    private static AppError? SizePresetProblem(IReadOnlyList<string> sizes)
+    {
+        if (sizes.FirstOrDefault(size => size.Length > CatalogueBounds.MaximumSizeLength) is { } size)
+        {
+            return CatalogueErrors.Invalid(
+                $"Size '{size}' in the size preset is longer than {CatalogueBounds.MaximumSizeLength} characters.");
+        }
+
+        return sizes.Count > CatalogueBounds.MaximumCodes
+            ? CatalogueErrors.Invalid($"The size preset holds at most {CatalogueBounds.MaximumCodes} sizes.")
+            : null;
+    }
+
+    private static AppError? ContactLinesProblem(IReadOnlyList<string> lines)
+    {
+        if (lines.Count > CatalogueBounds.MaximumContactLines)
+        {
+            return CatalogueErrors.Invalid($"Keep at most {CatalogueBounds.MaximumContactLines} contact lines.");
+        }
+
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (lines[index].Length > CatalogueBounds.MaximumContactLineLength)
+            {
+                return CatalogueErrors.Invalid(
+                    $"Contact line {index + 1} is longer than {CatalogueBounds.MaximumContactLineLength} characters.");
+            }
+        }
+
+        return null;
+    }
 }

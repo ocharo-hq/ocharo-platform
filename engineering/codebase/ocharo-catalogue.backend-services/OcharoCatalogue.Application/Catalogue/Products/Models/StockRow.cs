@@ -7,6 +7,8 @@ public sealed record StockRow(
     string Status,
     int Revision,
     string? NameUz,
+    string? NameRu,
+    string? NameEn,
     string? PreviewUrl,
     IReadOnlyList<string> Sizes,
     IReadOnlyDictionary<string, int>? Stock,

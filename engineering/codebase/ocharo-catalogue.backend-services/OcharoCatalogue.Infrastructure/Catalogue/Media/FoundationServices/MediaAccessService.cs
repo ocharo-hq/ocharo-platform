@@ -3,11 +3,11 @@ using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 
-/// <summary>Provides public media authority: an image is public while it belongs to a live approved product or a
-/// published immutable release.</summary>
+/// <summary>Provides public media authority: an image of a live approved product or of a published release.</summary>
 public sealed class MediaAccessService(ICatalogueRepository products, IDesignRepository designs)
 {
     /// <summary>Tells whether anyone may read the stored image <paramref name="hash"/>.</summary>
@@ -15,36 +15,28 @@ public sealed class MediaAccessService(ICatalogueRepository products, IDesignRep
     /// <param name="ct">The token that cancels the read.</param>
     public async Task<bool> IsPublicAsync(string hash, CancellationToken ct)
     {
-        if (hash.Length != 64 || hash.Any(character => !char.IsAsciiHexDigit(character)))
+        if (!MediaBytes.IsSha256(hash) || await products.FindMediaAsync(hash, ct) is null)
         {
             return false;
         }
 
-        foreach (var row in await products.GetProductsAsync(ct))
-        {
-            if (row.Status != ProductStatus.Active)
-            {
-                continue;
-            }
+        return await IsShownByProductAsync(hash, ct) || await IsShownByReleaseAsync(hash, ct);
+    }
 
-            var product = CatalogueJson.Read<ProductDocument>(row.Json);
-            if (ProductPublicationEligibility.ActiveImages(product).Any(image => image.Sha256 == hash)
-                && CatalogueLocales.All.Any(locale => ProductPublicationEligibility.Eligible(product, locale)))
-            {
-                return true;
-            }
-        }
+    private async Task<bool> IsShownByProductAsync(string hash, CancellationToken ct)
+    {
+        return (await products.GetProductsByMediaHashAsync(hash, ct))
+            .Where(row => row.Status == ProductStatus.Active)
+            .Select(row => CatalogueJson.Read<ProductDocument>(row.Json))
+            .Any(product => ProductPublicationEligibility.ActiveImages(product).Any(image => image.Sha256 == hash)
+                && CatalogueLocales.All.Any(locale => ProductPublicationEligibility.Eligible(product, locale)));
+    }
 
-        // Pinned historical releases remain accessible until explicitly withdrawn or their design is archived.
-        foreach (var row in await designs.PublicReleasesAsync(ct))
-        {
-            var release = CatalogueJson.Read<CataloguePreparedRelease>(row.Json);
-            if (release.Products.Any(product => product.Images.Any(image => image.Sha256 == hash)))
-            {
-                return true;
-            }
-        }
-
-        return false;
+    // Pinned historical releases remain accessible until explicitly withdrawn or their design is archived.
+    private async Task<bool> IsShownByReleaseAsync(string hash, CancellationToken ct)
+    {
+        return (await designs.PublicReleasesByMediaHashAsync(hash, ct))
+            .Select(row => CatalogueJson.Read<CataloguePreparedRelease>(row.Json))
+            .Any(release => release.Products.Any(product => product.Images.Any(image => image.Sha256 == hash)));
     }
 }

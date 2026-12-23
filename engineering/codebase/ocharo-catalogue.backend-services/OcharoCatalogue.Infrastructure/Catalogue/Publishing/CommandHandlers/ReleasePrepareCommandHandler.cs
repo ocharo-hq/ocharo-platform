@@ -8,7 +8,6 @@ using OcharoCatalogue.Application.Catalogue.Publishing.Constants;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Services;
 using OcharoCatalogue.Domain.Catalogue.Entities;
-using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Models;
@@ -39,7 +38,7 @@ public sealed class ReleasePrepareCommandHandler(
         CancellationToken ct)
     {
         var metadata = request.Metadata;
-        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var files = new Dictionary<string, ReleaseUpload>(StringComparer.Ordinal);
         if (request.FormMetadata is { } form)
         {
             if (form.Count != 1
@@ -96,12 +95,9 @@ public sealed class ReleasePrepareCommandHandler(
     private async Task<AppResult<CataloguePreparedRelease>> PrepareAsync(
         PreparationContext preparation,
         int expected,
-        IReadOnlyDictionary<string, byte[]> files,
+        IReadOnlyDictionary<string, ReleaseUpload> files,
         CancellationToken ct)
     {
-        CatalogueDesignValidator.Require(
-            files.Values.Sum(value => (long)value.Length) <= ReleaseLimits.MaximumTotalBytes,
-            "Catalogue artifacts exceed 256 MiB.");
         var uploads = new ReleaseArtifactTracker(files, artifacts);
         var pages = new List<CatalogueReleasePage>();
         foreach (var page in ReleaseSelectionPolicy.PdfPages(preparation))
@@ -170,7 +166,7 @@ public sealed class ReleasePrepareCommandHandler(
                 publicProducts)
             : null;
         var release = new CataloguePreparedRelease(
-            Guid.NewGuid(),
+            Guid.CreateVersion7(),
             preparation.Design.Id,
             preparation.Design.Revision,
             preparation.Definition.Slug,
@@ -184,14 +180,13 @@ public sealed class ReleasePrepareCommandHandler(
             pdf,
             uploads.Links);
 
-        // The artifacts reach their store before the release's transaction, which records where they went; a refused
-        // transaction leaves them stored, and preparing again finds them by SHA-256.
+        // Files holds its artifacts before the transaction records them; after a refused one they are found again.
         var artifactsToStore = uploads.Stored
             .Select(upload => new ReleaseArtifact(
                 upload.Sha256,
                 upload.Type,
                 ReleaseDownloadNames.For(release, upload.Name),
-                upload.Bytes))
+                upload.Upload.OpenRead))
             .DistinctBy(artifact => artifact.Sha256)
             .ToArray();
         var storage = await releaseAssets.StoreAsync(artifactsToStore, ct);
@@ -209,7 +204,7 @@ public sealed class ReleasePrepareCommandHandler(
         };
         await designs.PrepareAsync(
             record,
-            storage.Rows,
+            storage.Artifacts,
             storage.Files,
             ct);
         return AppResult<CataloguePreparedRelease>.Ok(release);
@@ -273,21 +268,21 @@ public sealed class ReleasePrepareCommandHandler(
         }
     }
 
-    private static AppError? Collect(IReadOnlyList<ReleaseUpload> uploads, Dictionary<string, byte[]> files)
+    private static AppError? Collect(IReadOnlyList<ReleaseUpload> uploads, Dictionary<string, ReleaseUpload> files)
     {
         long total = 0;
         foreach (var upload in uploads)
         {
-            total += upload.Bytes.Length;
-            if (upload.Bytes.Length <= 0
-                || upload.Bytes.Length > ReleaseLimits.MaximumFileBytes
+            total += upload.Length;
+            if (upload.Length <= 0
+                || upload.Length > ReleaseLimits.MaximumFileBytes
                 || total > ReleaseLimits.MaximumTotalBytes
                 || files.ContainsKey(upload.FileName))
             {
                 return CatalogueErrors.Invalid("Catalogue artifacts are oversized or duplicated.");
             }
 
-            files.Add(upload.FileName, upload.Bytes);
+            files.Add(upload.FileName, upload);
         }
 
         return null;

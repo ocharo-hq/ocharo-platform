@@ -1,11 +1,13 @@
 using System.Text.RegularExpressions;
 using OcharoCatalogue.Application.Catalogue.Collections.Models;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Collections.Mappers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Collections.FoundationServices;
@@ -13,7 +15,7 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Collections.FoundationService
 /// <summary>Provides the save of a named, ordered product selection (season lines, lookbooks, merchant sheets): a new
 /// one
 /// without an id, an existing one at the revision the caller edited.</summary>
-public sealed partial class CollectionSaveService(ICatalogueRepository repository, TimeProvider timeProvider)
+public sealed class CollectionSaveService(ICatalogueRepository repository, TimeProvider timeProvider)
 {
     /// <summary>
     /// Saves <paramref name="input"/> as a new collection when <paramref name="id"/> is null, else over it.
@@ -27,17 +29,16 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
         CancellationToken ct)
     {
         var creating = id is null;
-        id ??= string.IsNullOrWhiteSpace(input.Id) ? Slugify(input.Names.Uz) : input.Id.Trim();
-        if (!Slug().IsMatch(id) || id.Length > 64)
+        if (Problem(input) is { } problem)
         {
-            return AppResult<CollectionDetail>.Fail(
-                CatalogueErrors.Invalid("Collection id must be a lowercase slug (max 64)."));
+            return AppResult<CollectionDetail>.Fail(problem);
         }
 
-        if (string.IsNullOrWhiteSpace(input.Names.Uz) || input.Names.Uz.Length > 120)
+        id ??= string.IsNullOrWhiteSpace(input.Id) ? Slugify(input.Names.Uz) : input.Id.Trim();
+        if (!CatalogueSlug.IsValid(id) || id.Length > CatalogueBounds.MaximumIdLength)
         {
-            return AppResult<CollectionDetail>.Fail(
-                CatalogueErrors.Invalid("A collection needs an Uzbek name (max 120)."));
+            return AppResult<CollectionDetail>.Fail(CatalogueErrors.Invalid(
+                $"Collection id must be a lowercase slug (max {CatalogueBounds.MaximumIdLength})."));
         }
 
         var existing = await repository.FindCollectionAsync(id, ct);
@@ -57,7 +58,7 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
                 CatalogueErrors.Invalid("Send the revision you edited (expectedRevision)."));
         }
 
-        var known = (await repository.GetProductsAsync(ct)).Select(product => product.Id).ToHashSet();
+        var known = (await repository.GetProductIdsAsync(null, ct)).ToHashSet(StringComparer.Ordinal);
         var productIds = input.ProductIds.Distinct().ToList();
         var unknown = productIds.Where(productId => !known.Contains(productId)).ToList();
         if (unknown.Count > 0)
@@ -93,6 +94,45 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
         return AppResult<CollectionDetail>.Ok(CollectionDetails.ToDetail(saved));
     }
 
+    private static AppError? Problem(CollectionInput input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Names?.Uz))
+        {
+            return CatalogueErrors.Invalid(
+                $"A collection needs an Uzbek name (max {CatalogueBounds.MaximumNameLength}).");
+        }
+
+        string?[] names = [input.Names.Uz, input.Names.Ru, input.Names.En];
+        if (names.Any(name => name?.Trim().Length > CatalogueBounds.MaximumNameLength))
+        {
+            return CatalogueErrors.Invalid(
+                $"Collection names are at most {CatalogueBounds.MaximumNameLength} characters each.");
+        }
+
+        if (input.Description?.Trim().Length > CatalogueBounds.MaximumDescriptionLength)
+        {
+            return CatalogueErrors.Invalid(
+                $"The description is longer than {CatalogueBounds.MaximumDescriptionLength} characters.");
+        }
+
+        if (input.SortOrder is < -CatalogueBounds.MaximumSortOrder or > CatalogueBounds.MaximumSortOrder)
+        {
+            return CatalogueErrors.Invalid(
+                $"Sort order stays between -{CatalogueBounds.MaximumSortOrder} and "
+                + $"{CatalogueBounds.MaximumSortOrder}.");
+        }
+
+        if (input.ProductIds.Any(productId => productId is null))
+        {
+            return CatalogueErrors.Invalid("productIds must be a list without null entries.");
+        }
+
+        return input.ProductIds.Distinct().Count() > CatalogueBounds.MaximumCollectionProducts
+            ? CatalogueErrors.Invalid(
+                $"A collection lists at most {CatalogueBounds.MaximumCollectionProducts} products.")
+            : null;
+    }
+
     private static string? Trim(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -112,7 +152,7 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
             return $"collection-{Guid.NewGuid():N}"[..20];
         }
 
-        return slug[..Math.Min(slug.Length, 64)].Trim('-');
+        return slug[..Math.Min(slug.Length, CatalogueBounds.MaximumIdLength)].Trim('-');
     }
 
     private static string Slugged(char character, IReadOnlyDictionary<char, string> map)
@@ -124,7 +164,4 @@ public sealed partial class CollectionSaveService(ICatalogueRepository repositor
 
         return char.IsAsciiLetterOrDigit(character) ? character.ToString() : "-";
     }
-
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
-    private static partial Regex Slug();
 }

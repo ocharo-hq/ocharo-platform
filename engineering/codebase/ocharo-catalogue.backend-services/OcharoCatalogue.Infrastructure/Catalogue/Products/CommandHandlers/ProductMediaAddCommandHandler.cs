@@ -1,3 +1,4 @@
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
@@ -7,7 +8,6 @@ using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
-using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
@@ -17,8 +17,8 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 public sealed class ProductMediaAddCommandHandler(
     ICatalogueRepository repository,
     IMediaStore media,
-    ProductDetailService details,
-    TimeProvider timeProvider) : ICommandHandler<ProductMediaAddCommand, AppResult<ProductDetail>>
+    ProductSaveService products,
+    ProductDetailService details) : ICommandHandler<ProductMediaAddCommand, AppResult<ProductDetail>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<ProductDetail>> HandleAsync(ProductMediaAddCommand request, CancellationToken ct)
@@ -41,8 +41,14 @@ public sealed class ProductMediaAddCommandHandler(
             return AppResult<ProductDetail>.Fail(error);
         }
 
-        var stored = await media.StoreAsync(request.Bytes, ct);
         var document = CatalogueJson.Read<ProductDocument>(record.Json);
+        if (document.Media.Count >= CatalogueBounds.MaximumImages)
+        {
+            return AppResult<ProductDetail>.Fail(
+                CatalogueErrors.Invalid($"A product holds at most {CatalogueBounds.MaximumImages} images."));
+        }
+
+        var stored = await media.StoreAsync(request.Bytes, ct);
         if (document.Media.Any(image => image.Sha256 == stored.Sha256))
         {
             return AppResult<ProductDetail>.Fail(
@@ -61,14 +67,9 @@ public sealed class ProductMediaAddCommandHandler(
             MediaPreview.Exists(stored),
             null,
             null);
-        var updated = document with { Media = [.. document.Media, item] };
-        var next = ProductProjections.ToRecord(
-            updated,
-            record.Revision + 1,
-            record.CreatedAt,
-            timeProvider.GetUtcNow());
-        var saved = await repository.UpdateProductAsync(
-            next,
+        var saved = await products.UpdateAsync(
+            record,
+            document with { Media = [.. document.Media, item] },
             record.Revision,
             $"Added {request.Role} image {item.FileName}",
             ct);
@@ -78,6 +79,6 @@ public sealed class ProductMediaAddCommandHandler(
     private static string SafeFileName(string fileName)
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/'));
-        return string.IsNullOrWhiteSpace(name) || name.Length > 150 ? "image" : name;
+        return string.IsNullOrWhiteSpace(name) || name.Length > 150 || name.Contains('\0') ? "image" : name;
     }
 }

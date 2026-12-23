@@ -1,7 +1,7 @@
 using System.Text.Json;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
-using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
+using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Models;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Publishing.Policies;
@@ -21,7 +21,7 @@ public static class ReleaseSelectionPolicy
         }
 
         return preparation.Snapshot.GetProperty("pages").EnumerateArray()
-            .Where(page => CatalogueDesignValidator.Active(page)
+            .Where(page => DesignReferenceMapper.IsActive(page)
                 && References(page, preparation.Products).All(id => Eligible(preparation, id))
                 && PageImagesEligible(page, preparation.Products));
     }
@@ -44,9 +44,9 @@ public static class ReleaseSelectionPolicy
     {
         var hashes = page.GetProperty("elements").EnumerateArray()
             .Where(element => element.TryGetProperty("src", out _))
-            .Select(element => CatalogueDesignValidator.ImageHash(element.GetProperty("src").GetString()!))
+            .Select(element => DesignReferenceMapper.ToImageHash(element.GetProperty("src").GetString()!))
             .ToHashSet();
-        var explicitIds = CatalogueDesignValidator.ReferencesOnPage(page);
+        var explicitIds = DesignReferenceMapper.ToPageProductIds(page);
         if (explicitIds.Count > 0)
         {
             return explicitIds;
@@ -66,7 +66,7 @@ public static class ReleaseSelectionPolicy
             .Where(element => element.TryGetProperty("src", out _));
         foreach (var element in placed)
         {
-            var hash = CatalogueDesignValidator.ImageHash(element.GetProperty("src").GetString()!);
+            var hash = DesignReferenceMapper.ToImageHash(element.GetProperty("src").GetString()!);
             if (hash is null)
             {
                 continue;

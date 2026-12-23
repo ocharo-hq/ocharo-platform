@@ -19,8 +19,8 @@ public sealed class ImportExportTests
         await using var harness = await CatalogueHarness.CreateAsync(source);
         var importer = harness.Importer;
 
-        var report = await importer.ImportAsync(new ImportInput(null), CancellationToken.None);
-        var again = await importer.ImportAsync(new ImportInput(null), CancellationToken.None);
+        var report = await importer.ImportAsync(new ImportInput(), CancellationToken.None);
+        var again = await importer.ImportAsync(new ImportInput(), CancellationToken.None);
         var product = await harness.Products.GetAsync("nimcha-v06", CancellationToken.None);
 
         report.Scanned.Should().Be(2);
@@ -46,7 +46,7 @@ public sealed class ImportExportTests
         var source = Path.Combine(Path.GetTempPath(), "ocharo-catalogue-source", Guid.NewGuid().ToString("N"));
         CatalogueHarness.WriteWorkspaceProduct(source, "nimcha-v06", "nimcha", 110_000, 60_000, 60);
         await using var harness = await CatalogueHarness.CreateAsync(source);
-        await harness.Importer.ImportAsync(new ImportInput(null), CancellationToken.None);
+        await harness.Importer.ImportAsync(new ImportInput(), CancellationToken.None);
         var products = harness.Products;
         var imported = await products.GetAsync("nimcha-v06", CancellationToken.None);
         await products.UpdateAsync(imported.Document.Id, new ProductInput
@@ -83,7 +83,7 @@ public sealed class ImportExportTests
         var source = Path.Combine(Path.GetTempPath(), "ocharo-catalogue-source", Guid.NewGuid().ToString("N"));
         CatalogueHarness.WriteWorkspaceProduct(source, "kostyum-v01", "kostyum", 250_000, 180_000, 80);
         await using var harness = await CatalogueHarness.CreateAsync(source);
-        await harness.Importer.ImportAsync(new ImportInput(null), CancellationToken.None);
+        await harness.Importer.ImportAsync(new ImportInput(), CancellationToken.None);
         var product = await harness.Products.GetAsync("kostyum-v01", CancellationToken.None);
 
         var json = WorkspaceSchemaMapper.ToWorkspaceSchema(product.Document, product.UpdatedAt);

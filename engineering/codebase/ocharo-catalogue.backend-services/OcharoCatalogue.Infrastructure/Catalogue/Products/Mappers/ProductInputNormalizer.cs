@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
@@ -10,10 +10,31 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 
 /// <summary>Maps product input to a normalized product document; input that breaks a catalogue rule fails as invalid
 /// through the mediator's exception bridge.</summary>
-public static partial class ProductInputNormalizer
+public static class ProductInputNormalizer
 {
-    private const int MaxText = 600;
-    private const int MaxDescription = 4000;
+    // Fixed routes of the API and the app hold these places, so a product there could never be opened.
+    private static readonly string[] ReservedIds = ["bulk", "copy", "new", "stock"];
+
+    /// <summary>Refuses an id a new product cannot take, since a fixed route holds its place.</summary>
+    /// <param name="id">The id of the product to create.</param>
+    public static void RequireFreeId(string id)
+    {
+        if (ReservedIds.Contains(id))
+        {
+            throw Invalid($"Id '{id}' is reserved. Choose another id.");
+        }
+    }
+
+    /// <summary>Refuses more images than a product holds; one that has more already may not gain any.</summary>
+    /// <param name="count">How many images the product would have.</param>
+    /// <param name="stored">How many images it has now.</param>
+    public static void RequireImageCount(int count, int stored)
+    {
+        if (count > Math.Max(CatalogueBounds.MaximumImages, stored))
+        {
+            throw Invalid($"Too many images (max {CatalogueBounds.MaximumImages}).");
+        }
+    }
 
     /// <summary>Maps <paramref name="input"/> to the document saved under <paramref name="id"/>.</summary>
     /// <param name="input">The product fields.</param>
@@ -26,9 +47,10 @@ public static partial class ProductInputNormalizer
         CatalogueSettings settings,
         ProductCurrentParts current)
     {
-        if (!Slug().IsMatch(id) || id.Length > 64)
+        if (!CatalogueSlug.IsValid(id) || id.Length > CatalogueBounds.MaximumIdLength)
         {
-            throw Invalid("Id must be lowercase letters, digits and single hyphens (max 64).");
+            throw Invalid(
+                $"Id must be lowercase letters, digits and single hyphens (max {CatalogueBounds.MaximumIdLength}).");
         }
 
         var garmentType = input.GarmentType.Trim();
@@ -38,7 +60,7 @@ public static partial class ProductInputNormalizer
         }
 
         var variant = (input.VariantCode ?? "").Trim();
-        if (!Slug().IsMatch(variant) || variant.Length > 16)
+        if (!CatalogueSlug.IsValid(variant) || variant.Length > CatalogueBounds.MaximumVariantCodeLength)
         {
             throw Invalid("Variant code must be a short slug such as v07.");
         }
@@ -51,39 +73,31 @@ public static partial class ProductInputNormalizer
         var locales = input.Locales ?? current.Locales ?? ProductLocales.Empty();
         var sizes = Codes(
             input.Sizes,
-            12,
-            20,
+            CatalogueBounds.MaximumSizeLength,
             "size");
         var document = new ProductDocument
         {
             Id = id,
             GarmentType = garmentType,
             VariantCode = variant,
-            DesignId = Clean(input.DesignId, 64),
+            DesignId = Clean(input.DesignId, CatalogueBounds.MaximumDesignFamilyLength),
             Status = input.Status,
             SortOrder = Math.Clamp(
                 input.SortOrder,
-                -100_000,
-                100_000),
-            Sizes = Codes(
-                input.Sizes,
-                12,
-                20,
-                "size"),
+                -CatalogueBounds.MaximumSortOrder,
+                CatalogueBounds.MaximumSortOrder),
+            Sizes = sizes,
             FabricCodes = Codes(
                 input.FabricCodes,
-                40,
-                20,
+                CatalogueBounds.MaximumCodeLength,
                 "fabric code"),
             DecorationCodes = Codes(
                 input.DecorationCodes,
-                40,
-                20,
+                CatalogueBounds.MaximumCodeLength,
                 "decoration code"),
             Tags = Codes(
                 input.Tags,
-                40,
-                20,
+                CatalogueBounds.MaximumCodeLength,
                 "tag"),
             Locales = Locales(locales, current.Locales),
             Pricing = Pricing(
@@ -91,10 +105,10 @@ public static partial class ProductInputNormalizer
                 settings.Currency,
                 current.Pricing),
             Media = Media(input.Media, current.Media),
-            Issues = Issues(input.Issues),
+            Issues = Issues(input.Issues, current.Issues ?? []),
             SourceVerbatim = current.SourceVerbatim,
             Source = current.Source,
-            Notes = Clean(input.Notes, MaxDescription),
+            Notes = Clean(input.Notes, CatalogueBounds.MaximumDescriptionLength),
             Stock = Stock(input.Stock, sizes),
             MadeToOrder = input.MadeToOrder,
         };
@@ -106,8 +120,8 @@ public static partial class ProductInputNormalizer
         return document;
     }
 
-    /// <summary>Maps localized copy to its normalized form; additional languages <paramref name="previous"/> held stay
-    /// unless replaced.</summary>
+    /// <summary>Maps localized copy to its normalized form; an added language left out keeps its copy.</summary>
+    /// <remarks>Null or blank draft copy removes an added language; changed approved wording is a draft.</remarks>
     /// <param name="locales">The copy the caller sent.</param>
     /// <param name="previous">The stored copy; null for a new product.</param>
     public static ProductLocales Locales(ProductLocales locales, ProductLocales? previous = null)
@@ -128,13 +142,36 @@ public static partial class ProductInputNormalizer
                 throw Invalid($"Unsupported additional catalogue language '{entry.Key}'.");
             }
 
-            additional[entry.Key] = Locale(entry.Value, entry.Key);
+            var copy = Locale(
+                entry.Value,
+                entry.Key,
+                previous);
+            if (copy == ProductLocale.Empty())
+            {
+                additional.Remove(entry.Key);
+            }
+            else
+            {
+                additional[entry.Key] = copy;
+            }
         }
 
+        var uz = Locale(
+            locales.Uz,
+            "uz",
+            previous);
+        var ru = Locale(
+            locales.Ru,
+            "ru",
+            previous);
+        var en = Locale(
+            locales.En,
+            "en",
+            previous);
         return new ProductLocales(
-            Locale(locales.Uz, "uz"),
-            Locale(locales.Ru, "ru"),
-            Locale(locales.En, "en"))
+            uz,
+            ru,
+            en)
         {
             Additional = additional,
         };
@@ -158,9 +195,10 @@ public static partial class ProductInputNormalizer
             throw Invalid($"Stock names sizes the product does not offer: {string.Join(", ", unknown)}.");
         }
 
-        if (stock.Values.Any(value => value is < 0 or > 100_000))
+        if (stock.Values.Any(value => value is < 0 or > CatalogueBounds.MaximumStockPerSize))
         {
-            throw Invalid("Stock per size must be between 0 and 100,000.");
+            throw Invalid(FormattableString.Invariant(
+                $"Stock per size must be between 0 and {CatalogueBounds.MaximumStockPerSize:N0}."));
         }
 
         return sizes.ToDictionary(size => size, size => stock.GetValueOrDefault(size));
@@ -180,7 +218,10 @@ public static partial class ProductInputNormalizer
             b.Tiers);
     }
 
-    private static ProductLocale Locale(ProductLocale? locale, string code)
+    private static ProductLocale Locale(
+        ProductLocale? locale,
+        string code,
+        ProductLocales? stored)
     {
         locale ??= ProductLocale.Empty();
         if (!LocaleStatus.All.Contains(locale.Status))
@@ -190,16 +231,27 @@ public static partial class ProductInputNormalizer
 
         var normalized = new ProductLocale(
             locale.Status,
-            Clean(locale.Name, 120),
-            Clean(locale.Fabric, MaxText),
-            Clean(locale.Decoration, MaxText),
-            Clean(locale.Description, MaxDescription));
+            Clean(locale.Name, CatalogueBounds.MaximumNameLength),
+            Clean(locale.Fabric, CatalogueBounds.MaximumTextLength),
+            Clean(locale.Decoration, CatalogueBounds.MaximumTextLength),
+            Clean(locale.Description, CatalogueBounds.MaximumDescriptionLength));
         if (normalized.Status == LocaleStatus.Approved && normalized.Name is null)
         {
             throw Invalid($"Approved {code} copy needs a name.");
         }
 
-        return normalized;
+        // An approval covers the wording it was given for, so new wording waits for its own.
+        var replacesApproved = stored?.For(code) is { Status: LocaleStatus.Approved } approved
+            && !IsSameWording(normalized, approved);
+        return replacesApproved ? normalized with { Status = LocaleStatus.Draft } : normalized;
+    }
+
+    private static bool IsSameWording(ProductLocale a, ProductLocale b)
+    {
+        return Trimmed(a.Name) == Trimmed(b.Name)
+            && Trimmed(a.Fabric) == Trimmed(b.Fabric)
+            && Trimmed(a.Decoration) == Trimmed(b.Decoration)
+            && Trimmed(a.Description) == Trimmed(b.Description);
     }
 
     private static ProductPricing? Pricing(
@@ -207,14 +259,9 @@ public static partial class ProductInputNormalizer
         string currency,
         ProductPricing? previous)
     {
-        if (pricing is null || pricing.Tiers.Count == 0)
+        if (pricing?.Tiers is not { Count: > 0 })
         {
             return null;
-        }
-
-        if (pricing.Tiers.Count > 100)
-        {
-            throw Invalid("Too many price tiers.");
         }
 
         if (!PricingStatus.All.Contains(pricing.Status))
@@ -230,35 +277,12 @@ public static partial class ProductInputNormalizer
             throw Invalid($"Prices are recorded in {currency}.");
         }
 
-        var tiers = pricing.Tiers.OrderBy(tier => tier.MinimumQuantity).ToList();
-        for (var i = 0; i < tiers.Count; i++)
+        if (ProductPublicationEligibility.TierProblem(pricing.Tiers) is { } problem)
         {
-            var tier = tiers[i];
-            if (tier.MinimumQuantity < 1)
-            {
-                throw Invalid("A price tier starts at quantity 1 or more.");
-            }
-
-            if (tier.MaximumQuantity is { } max && max < tier.MinimumQuantity)
-            {
-                throw Invalid("A tier's maximum is below its minimum.");
-            }
-
-            if (tier.UnitPrice is < 0 or > 1_000_000_000)
-            {
-                throw Invalid("Unit price is out of range.");
-            }
-
-            if (i < tiers.Count - 1)
-            {
-                var next = tiers[i + 1];
-                if (tier.MaximumQuantity is null || tier.MaximumQuantity >= next.MinimumQuantity)
-                {
-                    throw Invalid("Price tiers overlap; only the last tier may be open-ended.");
-                }
-            }
+            throw Invalid(problem);
         }
 
+        var tiers = pricing.Tiers.OrderBy(tier => tier.MinimumQuantity).ToList();
         if (!ProductPublicationEligibility.StandardBands(tiers)
             && (previous is null || !SamePricing(previous, pricing)))
         {
@@ -269,7 +293,7 @@ public static partial class ProductInputNormalizer
             currency,
             pricing.Status,
             tiers,
-            Clean(pricing.Wording, MaxText));
+            Clean(pricing.Wording, CatalogueBounds.MaximumTextLength));
     }
 
     private static IReadOnlyList<ProductMedia> Media(
@@ -281,11 +305,12 @@ public static partial class ProductInputNormalizer
             return current;
         }
 
+        RequireImageCount(input.Count, current.Count);
         var byId = current.ToDictionary(media => media.Id);
         var result = new List<ProductMedia>();
         foreach (var item in input)
         {
-            if (!byId.TryGetValue(item.Id, out var existing))
+            if (item?.Id is null || !byId.TryGetValue(item.Id, out var existing))
             {
                 throw Invalid("Upload images before referencing them.");
             }
@@ -300,7 +325,7 @@ public static partial class ProductInputNormalizer
                 throw Invalid("An image is listed twice.");
             }
 
-            var group = item.Group is null ? existing.Group : Clean(item.Group, 30);
+            var group = item.Group is null ? existing.Group : Trimmed(item.Group);
             if (group is not null && !ProductMediaGroup.All.Contains(group))
             {
                 throw Invalid("Choose a recognised image group.");
@@ -309,7 +334,7 @@ public static partial class ProductInputNormalizer
             result.Add(existing with
             {
                 Role = item.Role,
-                Alt = Clean(item.Alt, 300),
+                Alt = Clean(item.Alt, CatalogueBounds.MaximumAltLength),
                 IsActive = item.IsActive ?? existing.IsActive,
                 Group = group,
             });
@@ -318,23 +343,40 @@ public static partial class ProductInputNormalizer
         return result;
     }
 
-    private static IReadOnlyList<ReviewIssue> Issues(IReadOnlyList<ReviewIssue>? issues)
+    private static IReadOnlyList<ReviewIssue> Issues(
+        IReadOnlyList<ReviewIssue>? issues,
+        IReadOnlyList<ReviewIssue> current)
     {
-        return (issues ?? []).Select(Issue).ToList();
+        // A product saved before the bounds keeps what it has: its notes may shrink, and their ids stay.
+        if (issues?.Count > Math.Max(CatalogueBounds.MaximumIssues, current.Count))
+        {
+            throw Invalid($"Too many review notes (max {CatalogueBounds.MaximumIssues}).");
+        }
+
+        var ids = current.Select(issue => issue.Id).ToHashSet(StringComparer.Ordinal);
+        return (issues ?? []).Select(issue => Issue(issue, ids)).ToList();
     }
 
-    private static ReviewIssue Issue(ReviewIssue issue)
+    private static ReviewIssue Issue(ReviewIssue? issue, IReadOnlySet<string> storedIds)
     {
+        if (issue is null)
+        {
+            throw Invalid("A review note is empty.");
+        }
+
         if (!IssueStatus.All.Contains(issue.Status))
         {
             throw Invalid("Unknown review status.");
         }
 
-        var question = Clean(issue.Question, 2000) ?? throw Invalid("A review note needs text.");
-        var id = string.IsNullOrWhiteSpace(issue.Id) ? Guid.NewGuid().ToString("N")[..10] : issue.Id.Trim();
+        var question = Clean(issue.Question, CatalogueBounds.MaximumQuestionLength)
+            ?? throw Invalid("A review note needs text.");
+        var id = issue.Id is not null && storedIds.Contains(issue.Id)
+            ? issue.Id
+            : Clean(issue.Id, CatalogueBounds.MaximumIdLength);
         return new ReviewIssue(
-            id,
-            Clean(issue.Field, 120) ?? "general",
+            id ?? Guid.NewGuid().ToString("N")[..10],
+            Clean(issue.Field, CatalogueBounds.MaximumIssueFieldLength) ?? "general",
             issue.Status,
             question);
     }
@@ -342,17 +384,21 @@ public static partial class ProductInputNormalizer
     private static IReadOnlyList<string> Codes(
         IReadOnlyList<string>? values,
         int maxLength,
-        int maxCount,
         string what)
     {
+        if (values?.Any(value => value is null) == true)
+        {
+            throw Invalid($"A {what} is empty.");
+        }
+
         var list = (values ?? [])
             .Select(value => value.Trim())
             .Where(value => value.Length > 0)
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        if (list.Count > maxCount)
+        if (list.Count > CatalogueBounds.MaximumCodes)
         {
-            throw Invalid($"Too many {what}s (max {maxCount}).");
+            throw Invalid($"Too many {what}s (max {CatalogueBounds.MaximumCodes}).");
         }
 
         if (list.Any(value => value.Length > maxLength))
@@ -365,13 +411,8 @@ public static partial class ProductInputNormalizer
 
     private static string? Clean(string? value, int max)
     {
-        var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return null;
-        }
-
-        if (trimmed.Length > max)
+        var trimmed = Trimmed(value);
+        if (trimmed?.Length > max)
         {
             throw Invalid($"Text is longer than {max} characters.");
         }
@@ -379,11 +420,13 @@ public static partial class ProductInputNormalizer
         return trimmed;
     }
 
+    private static string? Trimmed(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
     private static Exception Invalid(string message)
     {
         return CatalogueErrors.Invalid(message).ToException();
     }
-
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
-    private static partial Regex Slug();
 }

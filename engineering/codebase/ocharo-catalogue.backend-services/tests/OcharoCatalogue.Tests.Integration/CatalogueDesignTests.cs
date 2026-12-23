@@ -151,10 +151,10 @@ public sealed class CatalogueDesignTests
     [Fact] public async Task PdfParser_ShouldCheckCountAndGeometryAndRejectMagicOnlyFiles_WhenParsing()
     {
         await using var h=await CatalogueHarness.CreateAsync();var validator=h.Get<IDesignArtifactValidator>();
-        validator.ValidatePdf(Pdf(2),[new(210,297),new(210,297)]);
-        FluentActions.Invoking(()=>validator.ValidatePdf(Pdf(1),[new(210,297),new(210,297)])).Should().Throw<AppException>();
-        FluentActions.Invoking(()=>validator.ValidatePdf(Pdf(1,100,100),[new(210,297)])).Should().Throw<AppException>();
-        FluentActions.Invoking(()=>validator.ValidatePdf(Encoding.ASCII.GetBytes("%PDF-1.7\nnot a real PDF\n%%EOF"),[new(210,297)])).Should().Throw<AppException>();
+        validator.ValidatePdf(new MemoryStream(Pdf(2)),[new(210,297),new(210,297)]);
+        FluentActions.Invoking(()=>validator.ValidatePdf(new MemoryStream(Pdf(1)),[new(210,297),new(210,297)])).Should().Throw<AppException>();
+        FluentActions.Invoking(()=>validator.ValidatePdf(new MemoryStream(Pdf(1,100,100)),[new(210,297)])).Should().Throw<AppException>();
+        FluentActions.Invoking(()=>validator.ValidatePdf(new MemoryStream(Encoding.ASCII.GetBytes("%PDF-1.7\nnot a real PDF\n%%EOF")),[new(210,297)])).Should().Throw<AppException>();
     }
     [Fact] public async Task PublishedImages_ShouldRejectUnownedAndCorruptedMedia_WhenPublishing()
     {

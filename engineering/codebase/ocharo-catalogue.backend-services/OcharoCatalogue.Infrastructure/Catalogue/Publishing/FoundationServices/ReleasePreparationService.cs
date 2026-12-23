@@ -7,6 +7,8 @@ using OcharoCatalogue.Application.Catalogue.Publishing.Hashers;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
+using OcharoCatalogue.Infrastructure.Catalogue.Designs.Extensions;
+using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Policies;
@@ -46,7 +48,7 @@ public sealed class ReleasePreparationService(
 
         var input = new CatalogueDesignInput(design.Title, CatalogueJson.Read<JsonElement>(design.Json));
         var snapshot = CatalogueDesignValidator.Validate(input);
-        var definition = CatalogueDesignValidator.Definition(snapshot);
+        var definition = CatalogueDefinitionMapper.ToDefinition(snapshot);
         if (!definition.IsActive)
         {
             return AppResult<PreparationContext>.Fail(
@@ -58,7 +60,7 @@ public sealed class ReleasePreparationService(
             row => row.Id,
             row => CatalogueJson.Read<ProductDocument>(row.Json),
             StringComparer.Ordinal);
-        var references = CatalogueDesignValidator.References(snapshot)
+        var references = DesignReferenceMapper.ToProductIds(snapshot)
             .Concat(snapshot.GetProperty("pages").EnumerateArray()
                 .SelectMany(page => ReleaseSelectionPolicy.References(page, products)))
             .Distinct()
@@ -98,7 +100,7 @@ public sealed class ReleasePreparationService(
         IReadOnlyList<ProductRecord> rows,
         IReadOnlyDictionary<string, ProductDocument> products)
     {
-        var pages = snapshot.GetProperty("pages").EnumerateArray().Where(CatalogueDesignValidator.Active);
+        var pages = snapshot.GetProperty("pages").EnumerateArray().Where(DesignReferenceMapper.IsActive);
         foreach (var page in pages)
         {
             foreach (var productId in ReleaseSelectionPolicy.References(page, products))
@@ -122,32 +124,29 @@ public sealed class ReleasePreparationService(
         JsonElement page,
         string productId)
     {
-        var sourceRevision = 0;
         if (snapshot.TryGetProperty("productRevisions", out var evidence)
-            && evidence.TryGetProperty(productId, out var saved))
+            && evidence.TryGetProperty(productId, out var saved)
+            && saved.IsRevision())
         {
-            saved.TryGetInt32(out sourceRevision);
+            return saved.GetInt32();
         }
 
-        if (sourceRevision == 0
-            && page.TryGetProperty("catalogueSource", out var origin)
+        if (page.TryGetProperty("catalogueSource", out var origin)
             && origin.TryGetProperty("productId", out var sourceId)
             && sourceId.GetString() == productId
-            && origin.TryGetProperty("productRevision", out var productRevision))
+            && origin.TryGetProperty("productRevision", out var productRevision)
+            && productRevision.IsRevision())
         {
-            productRevision.TryGetInt32(out sourceRevision);
+            return productRevision.GetInt32();
         }
 
-        return sourceRevision;
+        return 0;
     }
 
     private static IEnumerable<string> ShownImages(PreparationContext preparation)
     {
         var pdfHashes = ReleaseSelectionPolicy.PdfPages(preparation)
-            .SelectMany(page => page.GetProperty("elements").EnumerateArray())
-            .Where(element => element.TryGetProperty("src", out _))
-            .Select(element => CatalogueDesignValidator.ImageHash(element.GetProperty("src").GetString()!))
-            .OfType<string>();
+            .SelectMany(DesignReferenceMapper.ToPageImageHashes);
         if (!preparation.Definition.Outputs.Web)
         {
             return pdfHashes;

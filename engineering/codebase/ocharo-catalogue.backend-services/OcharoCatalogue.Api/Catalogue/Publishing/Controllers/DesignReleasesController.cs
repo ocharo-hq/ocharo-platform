@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OcharoCatalogue.Api.Access;
 using OcharoCatalogue.Api.Catalogue.Publishing.Extensions;
+using OcharoCatalogue.Api.Catalogue.Publishing.Leases;
 using OcharoCatalogue.Api.Catalogue.Publishing.Requests;
 using OcharoCatalogue.Application.Catalogue.Publishing.Commands;
 using OcharoCatalogue.Application.Catalogue.Publishing.Constants;
@@ -77,12 +78,14 @@ public sealed class DesignReleasesController(ISender sender) : ControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = MaximumUploadBytes)]
     public async Task<IActionResult> PrepareWithArtifacts(Guid id, CancellationToken ct)
     {
+        // The form waits on disk; only the preparation whose turn it is reads and decodes its artifacts.
         var form = await Request.ReadFormAsync(ct);
+        using var turn = await ReleaseUploadLease.AcquireAsync(ct);
         var command = new ReleasePrepareCommand
         {
             DesignId = id,
             FormMetadata = form["metadata"].Select(value => value ?? "").ToArray(),
-            Files = await form.Files.ReadUploadsAsync(ct),
+            Files = form.Files.ToReleaseUploads(),
         };
         var result = await sender.SendAsync(command, ct);
 
@@ -113,7 +116,7 @@ public sealed class DesignReleasesController(ISender sender) : ControllerBase
 
     /// <summary>Withdraws every published release of the design.</summary>
     /// <param name="id">The design id.</param>
-    /// <param name="request">The design revision the caller withdraws.</param>
+    /// <param name="request">The design revision the caller saw.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPost("{id:guid}/withdraw")]
     [Authorize(Policy = CatalogueAccess.ApprovePolicy)]

@@ -9,12 +9,14 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.Models;
 /// <param name="Source">The import provenance.</param>
 /// <param name="Locales">The stored copy; null for a new product.</param>
 /// <param name="Pricing">The stored pricing; null for a new product.</param>
+/// <param name="Issues">The stored review notes; null for a new product.</param>
 public sealed record ProductCurrentParts(
     IReadOnlyList<ProductMedia> Media,
     string? SourceVerbatim,
     ProductSource? Source,
     ProductLocales? Locales = null,
-    ProductPricing? Pricing = null)
+    ProductPricing? Pricing = null,
+    IReadOnlyList<ReviewIssue>? Issues = null)
 {
     /// <summary>Holds the parts of a product that does not exist yet.</summary>
     public static readonly ProductCurrentParts None = new(

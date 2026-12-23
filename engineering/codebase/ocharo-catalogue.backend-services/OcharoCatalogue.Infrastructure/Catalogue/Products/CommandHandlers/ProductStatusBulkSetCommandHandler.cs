@@ -1,10 +1,9 @@
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
-using OcharoCatalogue.Application.Catalogue.Core.Repositories;
-using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Products.Commands;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
-using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
+using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
+using OcharoCatalogue.Infrastructure.Catalogue.Products.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Policies;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -12,7 +11,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 
 /// <summary>Handles <see cref="ProductStatusBulkSetCommand"/>.</summary>
-public sealed class ProductStatusBulkSetCommandHandler(ICatalogueRepository repository, TimeProvider timeProvider)
+public sealed class ProductStatusBulkSetCommandHandler(ProductSaveService products)
     : ICommandHandler<ProductStatusBulkSetCommand, AppResult<BulkResult>>
 {
     /// <inheritdoc />
@@ -24,42 +23,26 @@ public sealed class ProductStatusBulkSetCommandHandler(ICatalogueRepository repo
             return AppResult<BulkResult>.Fail(CatalogueErrors.Invalid("Unknown product status."));
         }
 
-        var skipped = new List<string>();
-        var changed = 0;
-        foreach (var id in input.ProductIds.Distinct())
+        var result = await products.UpdateRangeAsync(
+            input.ProductIds,
+            document => Decide(document, input.Status),
+            ct);
+        return AppResult<BulkResult>.Ok(result);
+    }
+
+    private static ProductBulkDecision Decide(ProductDocument document, string status)
+    {
+        if (document.Status == status)
         {
-            var record = await repository.FindProductAsync(id, ct);
-            if (record is null)
-            {
-                skipped.Add($"{id}: not found");
-                continue;
-            }
-
-            var document = CatalogueJson.Read<ProductDocument>(record.Json);
-            if (document.Status == input.Status)
-            {
-                continue;
-            }
-
-            var next = document with { Status = input.Status };
-            if (ProductActivationPolicy.Problem(next) is { } problem)
-            {
-                skipped.Add($"{id}: {problem}");
-                continue;
-            }
-
-            await repository.UpdateProductAsync(
-                ProductProjections.ToRecord(
-                    next,
-                    record.Revision + 1,
-                    record.CreatedAt,
-                    timeProvider.GetUtcNow()),
-                record.Revision,
-                $"Status {document.Status} → {input.Status}",
-                ct);
-            changed++;
+            return ProductBulkDecision.None;
         }
 
-        return AppResult<BulkResult>.Ok(new BulkResult(changed, skipped));
+        var next = document with { Status = status };
+        if (ProductActivationPolicy.Problem(next) is { } problem)
+        {
+            return ProductBulkDecision.Refused(problem);
+        }
+
+        return ProductBulkDecision.To(next, $"Status {document.Status} → {status}");
     }
 }

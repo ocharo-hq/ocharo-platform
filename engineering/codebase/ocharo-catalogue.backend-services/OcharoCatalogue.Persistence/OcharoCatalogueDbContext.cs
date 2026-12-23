@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 
 namespace OcharoCatalogue.Persistence;
@@ -72,7 +73,7 @@ public sealed class OcharoCatalogueDbContext(DbContextOptions<OcharoCatalogueDbC
         {
             e.ToTable("products");
             e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.Id).HasMaxLength(CatalogueBounds.MaximumIdLength);
             e.Property(x => x.Revision).IsConcurrencyToken();
         });
         modelBuilder.Entity<ProductRevisionRecord>(e =>

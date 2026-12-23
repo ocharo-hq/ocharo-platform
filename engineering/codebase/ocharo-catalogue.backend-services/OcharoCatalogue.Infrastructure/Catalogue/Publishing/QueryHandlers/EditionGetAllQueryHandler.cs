@@ -1,9 +1,7 @@
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
-using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
-using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -19,40 +17,12 @@ public sealed class EditionGetAllQueryHandler(IDesignRepository designs)
         EditionGetAllQuery request,
         CancellationToken ct)
     {
-        var code = request.Locale;
-        if (!CatalogueLocales.Supported(code))
+        if (!CatalogueLocales.Supported(request.Locale))
         {
             var error = CatalogueErrors.Invalid("Choose a supported catalogue language.");
             return AppResult<IReadOnlyList<PublishedEditionSummary>>.Fail(error);
         }
 
-        var records = await designs.PublicationsAsync(ct);
-        var editions = records
-            .Where(record => record.Locale == code)
-            .Select(record => ToSummary(record, records))
-            .ToArray();
-        return AppResult<IReadOnlyList<PublishedEditionSummary>>.Ok(editions);
-    }
-
-    private static PublishedEditionSummary ToSummary(
-        CatalogueReleaseRecord record,
-        IReadOnlyList<CatalogueReleaseRecord> records)
-    {
-        var release = CatalogueJson.Read<CataloguePreparedRelease>(record.Json);
-        var locales = records
-            .Where(other => other.Slug == release.Slug)
-            .Select(other => other.Locale)
-            .Distinct()
-            .ToArray();
-        return new PublishedEditionSummary(
-            release.Id,
-            release.Slug,
-            release.Title,
-            release.Description,
-            release.Locale,
-            release.CreatedAtUtc,
-            locales,
-            release.Web is not null,
-            release.PdfAsset is not null);
+        return AppResult<IReadOnlyList<PublishedEditionSummary>>.Ok(await designs.EditionsAsync(request.Locale, ct));
     }
 }

@@ -1,3 +1,4 @@
+using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 
 namespace OcharoCatalogue.Application.Catalogue.Core.Repositories;
@@ -11,12 +12,40 @@ public interface ICatalogueRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<IReadOnlyList<ProductRecord>> GetProductsAsync(CancellationToken ct);
 
+    /// <summary>Gets the product rows <paramref name="criteria"/> matches, unordered.</summary>
+    /// <param name="criteria">The columns to narrow by.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<ProductRecord>> GetProductsAsync(ProductCriteria criteria, CancellationToken ct);
+
+    /// <summary>Gets the product rows whose document text holds <paramref name="sha256"/>.</summary>
+    /// <remarks>Read the document to confirm the hash is one of its images.</remarks>
+    /// <param name="sha256">The media SHA-256; a value of another shape matches nothing.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<ProductRecord>> GetProductsByMediaHashAsync(string sha256, CancellationToken ct);
+
+    /// <summary>Gets which of <paramref name="hashes"/> are images of a product, reading each product once.</summary>
+    /// <param name="hashes">The media SHA-256 values.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlySet<string>> GetProductMediaHashesAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct);
+
+    /// <summary>Gets the product ids, unordered.</summary>
+    /// <param name="garmentType">The garment family key; null for every family.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<string>> GetProductIdsAsync(string? garmentType, CancellationToken ct);
+
+    /// <summary>Gets the garment type keys at least one product has, in order.</summary>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<string>> GetGarmentTypesInUseAsync(CancellationToken ct);
+
     /// <summary>Finds a product row; null when none has <paramref name="id"/>.</summary>
     /// <param name="id">The product id.</param>
     /// <param name="ct">The token that cancels the read.</param>
     Task<ProductRecord?> FindProductAsync(string id, CancellationToken ct);
 
     /// <summary>Inserts a new product at revision 1 together with its first revision snapshot.</summary>
+    /// <remarks>A taken id fails as a conflict, a garment type outside the settings as invalid.</remarks>
     /// <param name="record">The product row.</param>
     /// <param name="summary">The history line of the first revision.</param>
     /// <param name="ct">The token that cancels the write.</param>
@@ -28,6 +57,7 @@ public interface ICatalogueRepository
     /// <summary>
     /// Replaces a product when its stored revision equals <paramref name="expectedRevision"/>; stores a snapshot.
     /// </summary>
+    /// <remarks>A new garment type outside the settings fails as invalid.</remarks>
     /// <param name="record">The new product row.</param>
     /// <param name="expectedRevision">The revision the caller edited.</param>
     /// <param name="summary">The history line of the new revision.</param>
@@ -38,10 +68,19 @@ public interface ICatalogueRepository
         string summary,
         CancellationToken ct);
 
-    /// <summary>Gets every saved revision of a product.</summary>
+    /// <summary>Replaces several products in one transaction, all of them or none.</summary>
+    /// <remarks>Name each product once; on any id returned, nothing was written.</remarks>
+    /// <param name="updates">The new rows with the revision each was edited at.</param>
+    /// <param name="ct">The token that cancels the write.</param>
+    /// <returns>The ids missing or no longer at their expected revision; empty when every product was saved.</returns>
+    Task<IReadOnlyList<string>> UpdateProductRangeAsync(
+        IReadOnlyList<ProductUpdate> updates,
+        CancellationToken ct);
+
+    /// <summary>Gets the history lines of a product's saved revisions, newest first, without their documents.</summary>
     /// <param name="productId">The product id.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    Task<IReadOnlyList<ProductRevisionRecord>> GetRevisionsAsync(string productId, CancellationToken ct);
+    Task<IReadOnlyList<RevisionSummary>> GetRevisionsAsync(string productId, CancellationToken ct);
 
     /// <summary>Finds one saved revision of a product; null when it does not exist.</summary>
     /// <param name="productId">The product id.</param>
@@ -72,20 +111,37 @@ public interface ICatalogueRepository
         int? expectedRevision,
         CancellationToken ct);
 
-    /// <summary>Deletes a collection row.</summary>
+    /// <summary>Deletes a collection when its stored revision equals <paramref name="expectedRevision"/>.</summary>
+    /// <remarks>A missing collection fails as not found, a stale revision as a conflict.</remarks>
     /// <param name="id">The collection id.</param>
+    /// <param name="expectedRevision">The revision the caller saw.</param>
     /// <param name="ct">The token that cancels the write.</param>
-    Task DeleteCollectionAsync(string id, CancellationToken ct);
+    Task DeleteCollectionAsync(
+        string id,
+        int expectedRevision,
+        CancellationToken ct);
 
     /// <summary>Finds a stored file by its SHA-256; null when unknown.</summary>
     /// <param name="sha256">The file's SHA-256.</param>
     /// <param name="ct">The token that cancels the read.</param>
     Task<MediaBlobRecord?> FindMediaAsync(string sha256, CancellationToken ct);
 
-    /// <summary>Records a stored file once per SHA-256.</summary>
+    /// <summary>Gets the stored files <paramref name="hashes"/> name, unordered; an unknown hash has no row.</summary>
+    /// <param name="hashes">The SHA-256 values to look up.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<MediaBlobRecord>> GetMediaAsync(IReadOnlyCollection<string> hashes, CancellationToken ct);
+
+    /// <summary>Gets which of <paramref name="hashes"/> name a stored file.</summary>
+    /// <param name="hashes">The SHA-256 values to look up.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlySet<string>> GetKnownMediaHashesAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct);
+
+    /// <summary>Records a stored file unless its SHA-256 is recorded already, also by a write running beside.</summary>
     /// <param name="record">The stored file.</param>
     /// <param name="ct">The token that cancels the write.</param>
-    Task SaveMediaAsync(MediaBlobRecord record, CancellationToken ct);
+    Task AddMediaIfAbsentAsync(MediaBlobRecord record, CancellationToken ct);
 
     /// <summary>Gets the files stored before Files, which still have no file id.</summary>
     /// <param name="ct">The token that cancels the read.</param>
@@ -107,6 +163,7 @@ public interface ICatalogueRepository
     /// <summary>
     /// Saves the settings row: an insert without <paramref name="expectedRevision"/>, else revision-checked.
     /// </summary>
+    /// <remarks>Leaving out a garment type a product still has fails as invalid.</remarks>
     /// <param name="record">The settings row.</param>
     /// <param name="expectedRevision">The revision the caller edited; null for the first save.</param>
     /// <param name="ct">The token that cancels the write.</param>

@@ -5,8 +5,8 @@ using OcharoCatalogue.Application.Catalogue.Products.Commands;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
-using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Policies;
+using OcharoCatalogue.Infrastructure.Catalogue.Settings.FoundationServices;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
@@ -15,8 +15,9 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 /// <summary>Handles <see cref="ProductRestoreCommand"/>.</summary>
 public sealed class ProductRestoreCommandHandler(
     ICatalogueRepository repository,
-    ProductDetailService details,
-    TimeProvider timeProvider) : ICommandHandler<ProductRestoreCommand, AppResult<ProductDetail>>
+    CatalogueSettingsService settings,
+    ProductSaveService products,
+    ProductDetailService details) : ICommandHandler<ProductRestoreCommand, AppResult<ProductDetail>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<ProductDetail>> HandleAsync(ProductRestoreCommand request, CancellationToken ct)
@@ -43,13 +44,18 @@ public sealed class ProductRestoreCommandHandler(
                 CatalogueErrors.Invalid($"Cannot restore an active product: {problem}."));
         }
 
-        var next = ProductProjections.ToRecord(
+        var offered = (await settings.GetAsync(ct)).GarmentTypes;
+        if (document.GarmentType != record.GarmentType
+            && offered.All(garment => garment.Key != document.GarmentType))
+        {
+            return AppResult<ProductDetail>.Fail(CatalogueErrors.Invalid(
+                $"Cannot restore revision {request.Revision}: settings no longer have its garment type "
+                + $"'{document.GarmentType}'. Add it there first."));
+        }
+
+        var saved = await products.UpdateAsync(
+            record,
             document,
-            request.ExpectedRevision + 1,
-            record.CreatedAt,
-            timeProvider.GetUtcNow());
-        var saved = await repository.UpdateProductAsync(
-            next,
             request.ExpectedRevision,
             $"Restored revision {request.Revision}",
             ct);

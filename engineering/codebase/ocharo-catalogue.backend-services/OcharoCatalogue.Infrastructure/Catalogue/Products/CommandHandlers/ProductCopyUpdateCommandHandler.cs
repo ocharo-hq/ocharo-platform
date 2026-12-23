@@ -4,6 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Products.Commands;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.Policies;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
@@ -12,7 +13,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 
 /// <summary>Handles <see cref="ProductCopyUpdateCommand"/>.</summary>
-public sealed class ProductCopyUpdateCommandHandler(ICatalogueRepository repository, TimeProvider timeProvider)
+public sealed class ProductCopyUpdateCommandHandler(ICatalogueRepository repository, ProductSaveService products)
     : ICommandHandler<ProductCopyUpdateCommand, AppResult<ProductCopyRow>>
 {
     /// <inheritdoc />
@@ -37,12 +38,9 @@ public sealed class ProductCopyUpdateCommandHandler(ICatalogueRepository reposit
         }
 
         var approved = CatalogueLocales.All.Count(code => locales.For(code).Status == LocaleStatus.Approved);
-        var saved = await repository.UpdateProductAsync(
-            ProductProjections.ToRecord(
-                next,
-                input.ExpectedRevision + 1,
-                record.CreatedAt,
-                timeProvider.GetUtcNow()),
+        var saved = await products.UpdateAsync(
+            record,
+            next,
             input.ExpectedRevision,
             $"Edited copy ({approved}/{CatalogueLocales.All.Count} approved)",
             ct);

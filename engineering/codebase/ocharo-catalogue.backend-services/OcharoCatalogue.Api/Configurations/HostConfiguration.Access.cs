@@ -8,6 +8,7 @@ using OcharoCatalogue.Api.Catalogue.Core.Extensions;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Persistence;
 using WoD.Sdk.Beta.Be.Caching.Postgres;
+using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 
 namespace OcharoCatalogue.Api.Configurations;
@@ -29,11 +30,10 @@ public static partial class HostConfiguration
     /// </remarks>
     private static WebApplicationBuilder AddAccess(this WebApplicationBuilder builder)
     {
-        builder.Services.AddOptions<CatalogueAccessOptions>()
-            .BindConfiguration(CatalogueOptions.Section)
-            .Validate(options => options.OrganizationId != Guid.Empty,
-                "Catalogue:OrganizationId must name the Identity organization this catalogue belongs to.")
-            .ValidateOnStart();
+        builder.Services.AddValidatedSettings<CatalogueAccessOptions>(builder.Configuration, CatalogueOptions.Section,
+            rules => rules.ValidateSetting(nameof(CatalogueAccessOptions.OrganizationId), "required",
+                options => options.OrganizationId != Guid.Empty,
+                "Catalogue:OrganizationId must name the Identity organization this catalogue belongs to."));
         builder.Services.AddIdentityBff();
         builder.Services.AddPostgresDistributedCache();
         builder.Services.AddOptions<PostgresDistributedCacheOptions>().Configure<IConfiguration>((options, configuration) =>

@@ -17,8 +17,8 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Products.CommandHandlers;
 public sealed class ProductUpdateCommandHandler(
     ICatalogueRepository repository,
     CatalogueSettingsService settings,
-    ProductDetailService details,
-    TimeProvider timeProvider) : ICommandHandler<ProductUpdateCommand, AppResult<ProductDetail>>
+    ProductSaveService products,
+    ProductDetailService details) : ICommandHandler<ProductUpdateCommand, AppResult<ProductDetail>>
 {
     /// <inheritdoc />
     public async ValueTask<AppResult<ProductDetail>> HandleAsync(ProductUpdateCommand request, CancellationToken ct)
@@ -42,19 +42,16 @@ public sealed class ProductUpdateCommandHandler(
             current.SourceVerbatim,
             current.Source,
             current.Locales,
-            current.Pricing);
+            current.Pricing,
+            current.Issues);
         var document = ProductInputNormalizer.ToDocument(
             input with { VariantCode = input.VariantCode ?? current.VariantCode },
             request.Id,
             await settings.GetAsync(ct),
             parts);
-        var next = ProductProjections.ToRecord(
+        var saved = await products.UpdateAsync(
+            record,
             document,
-            expected + 1,
-            record.CreatedAt,
-            timeProvider.GetUtcNow());
-        var saved = await repository.UpdateProductAsync(
-            next,
             expected,
             ProductHistoryLines.Summary(input.ChangeSummary, ProductHistoryLines.Describe(current, document)),
             ct);

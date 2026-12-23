@@ -20,28 +20,28 @@ public sealed class ProductGetAllQueryHandler(ICatalogueRepository repository)
         CancellationToken ct)
     {
         var filter = request.Filter;
-        var records = await repository.GetProductsAsync(ct);
         var collections = (await repository.GetCollectionsAsync(ct))
             .Select(record => CatalogueJson.Read<CollectionDocument>(record.Json))
             .ToList();
-        HashSet<string>? inCollection = null;
+        IReadOnlyCollection<string>? listed = null;
         if (!string.IsNullOrWhiteSpace(filter.Collection))
         {
-            var collection = await repository.FindCollectionAsync(filter.Collection, ct);
+            var collection = collections.Find(candidate => candidate.Id == filter.Collection);
             if (collection is null)
             {
                 return AppResult<IReadOnlyList<ProductSummary>>.Fail(CatalogueErrors.NotFound("Collection"));
             }
 
-            inCollection = CatalogueJson.Read<CollectionDocument>(collection.Json).ProductIds.ToHashSet();
+            listed = collection.ProductIds;
         }
 
+        var criteria = new ProductCriteria(
+            Given(filter.GarmentType),
+            Given(filter.Status),
+            listed);
         var query = filter.Query?.Trim();
-        var rows = records
+        var rows = (await repository.GetProductsAsync(criteria, ct))
             .Select(record => (Record: record, Document: CatalogueJson.Read<ProductDocument>(record.Json)))
-            .Where(row => string.IsNullOrWhiteSpace(filter.GarmentType) || row.Record.GarmentType == filter.GarmentType)
-            .Where(row => string.IsNullOrWhiteSpace(filter.Status) || row.Record.Status == filter.Status)
-            .Where(row => inCollection is null || inCollection.Contains(row.Record.Id))
             .Where(row => string.IsNullOrWhiteSpace(filter.Tag) || row.Document.Tags.Contains(filter.Tag))
             .Where(row => string.IsNullOrEmpty(query) || Matches(row.Document, query))
             .OrderBy(row => row.Record.SortOrder)
@@ -53,6 +53,11 @@ public sealed class ProductGetAllQueryHandler(ICatalogueRepository repository)
                 CollectionIds(collections, row.Record.Id)))
             .ToList();
         return AppResult<IReadOnlyList<ProductSummary>>.Ok(rows);
+    }
+
+    private static string? Given(string? filter)
+    {
+        return string.IsNullOrWhiteSpace(filter) ? null : filter;
     }
 
     private static List<string> CollectionIds(IReadOnlyList<CollectionDocument> collections, string productId)

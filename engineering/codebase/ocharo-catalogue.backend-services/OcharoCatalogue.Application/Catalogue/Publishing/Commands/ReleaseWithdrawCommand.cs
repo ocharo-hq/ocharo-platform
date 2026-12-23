@@ -9,6 +9,6 @@ public sealed record ReleaseWithdrawCommand : ICommand<AppResult<Guid>>
     /// <summary>Gets the design id.</summary>
     public required Guid DesignId { get; init; }
 
-    /// <summary>Gets the design revision the caller withdraws.</summary>
+    /// <summary>Gets the design revision the caller saw; a later edit does not stop the withdrawal.</summary>
     public required int ExpectedRevision { get; init; }
 }

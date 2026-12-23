@@ -18,4 +18,7 @@ public sealed record EditionAssetGetQuery : IQuery<AppResult<CataloguePublicAsse
 
     /// <summary>Gets the artifact's name, such as <c>catalogue.pdf</c>.</summary>
     public required string Asset { get; init; }
+
+    /// <summary>Gets whether a page image's web preview is wanted rather than the artifact.</summary>
+    public bool IsPreview { get; init; }
 }

@@ -4,15 +4,14 @@ using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
 using WoD.Sdk.Beta.Be.Files;
 using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 
-/// <summary>Provides the boot-time fill of the file id of each image and release artifact stored before Files, from the
-/// files the migration moved: every Catalogue file in Files, matched by SHA-256 (Files t9 #5 step 6). It runs as
-/// Catalogue
-/// itself; a file the migration has not moved yet keeps reading from the local blob folder or SQLite.</summary>
-public sealed class FilesMediaBackfillService(
+/// <summary>Provides the fill of the file ids of images and release artifacts stored before WoD Files.</summary>
+/// <remarks>Files match by SHA-256; one not moved yet is still read from the blob folder or the database.</remarks>
+public sealed partial class FilesMediaBackfillService(
     ICatalogueRepository repository,
     IDesignRepository designs,
     IFileStoreBroker files,
@@ -46,10 +45,7 @@ public sealed class FilesMediaBackfillService(
             var page = await files.ListAsync(query, ct);
             if (page is Result<FilePage>.Failure failure)
             {
-                logger.LogWarning(
-                    "Catalogue's file ids stay unfilled: WoD Files answered {Type}: {Message}",
-                    failure.Error.Type,
-                    failure.Error.Message);
+                LogFileListingRefused(failure.Error.Type);
                 return;
             }
 
@@ -86,12 +82,22 @@ public sealed class FilesMediaBackfillService(
 
         if (filled > 0 || waiting.Count > 0 || artifacts.Count > 0)
         {
-            logger.LogInformation(
-                "Catalogue filled {Filled} file ids from WoD Files; {Waiting} images still read from the local "
-                + "blob folder, {Artifacts} release artifacts from SQLite.",
+            LogFileIdsFilled(
                 filled,
                 waiting.Count,
                 artifacts.Count);
         }
     }
+
+    [LoggerMessage(EventId = 8285, Level = LogLevel.Warning,
+        Message = "File ids stay unfilled, WoD Files answered {ErrorType}; the next start tries again")]
+    private partial void LogFileListingRefused(AppErrorType errorType);
+
+    [LoggerMessage(EventId = 8286, Level = LogLevel.Information,
+        Message = "Filled {UpdatedCount} file ids from WoD Files; {WaitingImageCount} images still read the blob "
+            + "folder, {WaitingArtifactCount} release artifacts the database")]
+    private partial void LogFileIdsFilled(
+        int updatedCount,
+        int waitingImageCount,
+        int waitingArtifactCount);
 }

@@ -5,14 +5,8 @@ using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 
 namespace OcharoCatalogue.Api.Catalogue.Core.Middlewares;
 
-/// <summary>
-/// Sets the catalogue's response headers and refuses cross-origin writes before sign-in runs: the private API is
-/// <c>no-store</c>, and the read-only public feed and media routes stay readable cross-origin so sibling Ocharo apps
-/// (Marketing, Blog) can consume them; <c>nosniff</c> and the other secure headers are the SDK pipeline's. A write is
-/// accepted from the host's own origin and from <see cref="CatalogueOptions.TrustedOrigins"/>; a refused one answers
-/// the
-/// SDK's problem details. Who may call what is the Identity sign-in's (<see cref="Access.CatalogueAccess"/>).
-/// </summary>
+/// <summary>Sets the catalogue's response headers and refuses cross-origin writes before sign-in runs.</summary>
+/// <remarks>Only the public feed and media are readable cross-origin; the private API is <c>no-store</c>.</remarks>
 public sealed class CatalogueHttpBoundaryMiddleware(RequestDelegate next, IOptions<CatalogueOptions> options)
 {
     /// <summary>Sets the headers, then refuses a cross-origin write or passes the request on.</summary>
@@ -20,7 +14,7 @@ public sealed class CatalogueHttpBoundaryMiddleware(RequestDelegate next, IOptio
     public async Task InvokeAsync(HttpContext context)
     {
         var path = context.Request.Path;
-        if (path.StartsWithSegments("/api/public") || path.StartsWithSegments("/api/catalogue/media"))
+        if (IsPublicRead(path))
         {
             context.Response.Headers.AccessControlAllowOrigin = "*";
         }
@@ -36,6 +30,14 @@ public sealed class CatalogueHttpBoundaryMiddleware(RequestDelegate next, IOptio
         }
 
         await next(context);
+    }
+
+    private static bool IsPublicRead(PathString path)
+    {
+        // An image's `content` route serves members on this origin alone.
+        return path.StartsWithSegments("/api/public")
+            || (path.StartsWithSegments("/api/catalogue/media", out var rest)
+                && !rest.Value!.TrimEnd('/').EndsWith("/content", StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool IsWrite(string method)

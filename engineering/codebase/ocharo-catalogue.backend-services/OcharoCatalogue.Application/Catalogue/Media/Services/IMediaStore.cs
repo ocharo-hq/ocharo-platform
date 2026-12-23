@@ -21,8 +21,20 @@ public interface IMediaStore
         bool preview,
         CancellationToken ct);
 
+    /// <summary>Opens a stored file's original bytes, wherever they are kept; null when unknown.</summary>
+    /// <param name="sha256">The file's SHA-256.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<MediaFile?> ReadAsync(string sha256, CancellationToken ct);
+
     /// <summary>Tells whether a stored file's bytes are there and still match their SHA-256.</summary>
     /// <param name="sha256">The file's SHA-256.</param>
     /// <param name="ct">The token that cancels the read.</param>
     Task<MediaCheck> CheckAsync(string sha256, CancellationToken ct);
+
+    /// <summary>Checks several stored files, a few at a time, and answers each by its SHA-256.</summary>
+    /// <param name="hashes">The SHA-256 of each file.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyDictionary<string, MediaCheck>> CheckRangeAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct);
 }

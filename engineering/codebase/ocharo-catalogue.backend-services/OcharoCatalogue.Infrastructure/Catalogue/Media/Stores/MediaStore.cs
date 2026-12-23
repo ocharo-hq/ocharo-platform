@@ -6,16 +6,15 @@ using OcharoCatalogue.Application.Catalogue.Media.Models;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Extensions;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
-using SkiaSharp;
 using WoD.Sdk.Beta.Be.Storage.Core;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
 
-/// <summary>Stores originals once per SHA-256 and a WebP preview (alpha preserved) for fast grids, in the local blob
-/// folder. It serves a run with no WoD Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
-/// through it the files stored before Files until the migration fills their ids (research/files-adoption.md
-/// #24).</summary>
+/// <summary>Stores originals once per SHA-256, each with a WebP preview, in the local blob folder.</summary>
+/// <remarks>Its use beside WoD Files is described in <c>engineering/research/files-adoption.md</c> #24.</remarks>
 public sealed class MediaStore(
     ICatalogueRepository repository,
     IBlobRepository blobs,
@@ -25,7 +24,7 @@ public sealed class MediaStore(
     /// <inheritdoc />
     public async Task<MediaBlobRecord> StoreAsync(byte[] bytes, CancellationToken ct)
     {
-        var contentType = MediaBytes.Check(bytes, options.Value.MaximumImageBytes);
+        var (contentType, width, height) = MediaBytes.Check(bytes, options.Value.MaximumImageBytes);
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var existing = await repository.FindMediaAsync(sha, ct);
         if (existing is not null)
@@ -43,27 +42,16 @@ public sealed class MediaStore(
                 ct);
         }
 
-        int? width = null;
-        int? height = null;
         string? previewPath = null;
-        using (var bitmap = SKBitmap.Decode(bytes))
+        if (MediaPreview.Render(bytes, options.Value.PreviewSize) is { } preview)
         {
-            if (bitmap is not null)
-            {
-                width = bitmap.Width;
-                height = bitmap.Height;
-                var preview = Preview(bitmap, options.Value.PreviewSize);
-                if (preview is not null)
-                {
-                    previewPath = $"previews/{sha[..2]}/{sha}.webp";
-                    await using var previewStream = new MemoryStream(preview, false);
-                    await blobs.SaveAsync(
-                        previewPath,
-                        previewStream,
-                        "image/webp",
-                        ct);
-                }
-            }
+            previewPath = $"previews/{sha[..2]}/{sha}.webp";
+            await using var previewStream = new MemoryStream(preview, false);
+            await blobs.SaveAsync(
+                previewPath,
+                previewStream,
+                MediaPreview.ContentType,
+                ct);
         }
 
         var record = new MediaBlobRecord
@@ -77,7 +65,7 @@ public sealed class MediaStore(
             Height = height,
             StoredAt = timeProvider.GetUtcNow(),
         };
-        await repository.SaveMediaAsync(record, ct);
+        await repository.AddMediaIfAbsentAsync(record, ct);
         return record;
     }
 
@@ -105,6 +93,17 @@ public sealed class MediaStore(
     }
 
     /// <inheritdoc />
+    public async Task<MediaFile?> ReadAsync(string sha256, CancellationToken ct)
+    {
+        if (!MediaBytes.IsSha256(sha256) || await repository.FindMediaAsync(sha256, ct) is not { } record)
+        {
+            return null;
+        }
+
+        return await ReadLocalAsync(record, ct);
+    }
+
+    /// <inheritdoc />
     public async Task<MediaCheck> CheckAsync(string sha256, CancellationToken ct)
     {
         if (!MediaBytes.IsSha256(sha256))
@@ -119,6 +118,50 @@ public sealed class MediaStore(
         }
 
         return await CheckLocalAsync(record, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, MediaCheck>> CheckRangeAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
+    {
+        var records = await FindRangeAsync(hashes, ct);
+        return await records.CheckRangeAsync(CheckLocalAsync, ct);
+    }
+
+    /// <summary>Finds the rows of several stored files by SHA-256; an unknown file has none.</summary>
+    /// <param name="hashes">The SHA-256 of each file.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    internal async Task<IReadOnlyDictionary<string, MediaBlobRecord?>> FindRangeAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
+    {
+        var records = (await repository.GetMediaAsync(hashes, ct))
+            .ToDictionary(record => record.Sha256, StringComparer.Ordinal);
+        return hashes
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(
+                hash => hash,
+                hash => records.GetValueOrDefault(hash),
+                StringComparer.Ordinal);
+    }
+
+    /// <summary>Opens a stored file's original bytes from the local blob folder; none once they are gone.</summary>
+    /// <param name="record">The stored file.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    internal async Task<MediaFile?> ReadLocalAsync(MediaBlobRecord record, CancellationToken ct)
+    {
+        var opened = await OpenLocalAsync(
+            record,
+            false,
+            ct);
+        return opened?.Content is { } stream
+            ? new MediaFile(
+                record.Sha256,
+                record.ContentType,
+                record.ByteLength,
+                stream)
+            : null;
     }
 
     /// <summary>Hashes a stored file's local bytes against its SHA-256.</summary>
@@ -172,31 +215,8 @@ public sealed class MediaStore(
 
         return new MediaContent(
             record,
-            fromPreview ? "image/webp" : record.ContentType,
+            fromPreview ? MediaPreview.ContentType : record.ContentType,
             null,
             stream);
-    }
-
-    private static byte[]? Preview(SKBitmap source, int longest)
-    {
-        var scale = Math.Min(1.0, longest / (double)Math.Max(source.Width, source.Height));
-        var width = Math.Max(1, (int)Math.Round(source.Width * scale));
-        var height = Math.Max(1, (int)Math.Round(source.Height * scale));
-        var info = new SKImageInfo(
-            width,
-            height,
-            SKColorType.Rgba8888,
-            SKAlphaType.Premul);
-        using var resized = scale < 1.0
-            ? source.Resize(info, new SKSamplingOptions(SKCubicResampler.Mitchell))
-            : source.Copy();
-        if (resized is null)
-        {
-            return null;
-        }
-
-        using var image = SKImage.FromBitmap(resized);
-        using var data = image.Encode(SKEncodedImageFormat.Webp, 82);
-        return data?.ToArray();
     }
 }

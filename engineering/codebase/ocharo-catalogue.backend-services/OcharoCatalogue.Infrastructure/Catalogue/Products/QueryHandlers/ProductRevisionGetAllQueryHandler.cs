@@ -21,13 +21,7 @@ public sealed class ProductRevisionGetAllQueryHandler(ICatalogueRepository repos
             return AppResult<IReadOnlyList<RevisionSummary>>.Fail(CatalogueErrors.NotFound("Product"));
         }
 
-        var revisions = (await repository.GetRevisionsAsync(request.Id, ct))
-            .OrderByDescending(revision => revision.Revision)
-            .Select(revision => new RevisionSummary(
-                revision.Revision,
-                revision.SavedAt,
-                revision.Summary))
-            .ToList();
+        var revisions = await repository.GetRevisionsAsync(request.Id, ct);
         return AppResult<IReadOnlyList<RevisionSummary>>.Ok(revisions);
     }
 }

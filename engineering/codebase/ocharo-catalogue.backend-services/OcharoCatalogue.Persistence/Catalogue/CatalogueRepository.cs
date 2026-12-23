@@ -3,18 +3,116 @@ using Microsoft.EntityFrameworkCore;
 using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
+using OcharoCatalogue.Application.Catalogue.Core.Serializers;
+using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
+using OcharoCatalogue.Domain.Catalogue.Models;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Uniqueness.Extensions;
 
 namespace OcharoCatalogue.Persistence.Catalogue;
 
-/// <summary>Stores catalogue state in PostgreSQL, with revision checks enforced inside one serializable transaction; a
-/// stale revision fails as a conflict, and a transaction another save overtook fails as busy.</summary>
+/// <summary>Stores catalogue state in PostgreSQL; a write locks the row it replaces and checks its revision.</summary>
+/// <remarks>Writes run read committed, so only a clash on the same row, id or garment type refuses a save.</remarks>
 public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogueRepository
 {
+    private const string ProductKeyConstraint = "pk_products";
+    private const string CollectionKeyConstraint = "pk_collections";
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<ProductRecord>> GetProductsAsync(CancellationToken ct)
     {
         return await db.Products.AsNoTracking().ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ProductRecord>> GetProductsAsync(ProductCriteria criteria, CancellationToken ct)
+    {
+        // PostgreSQL text holds no NUL, so such a value names no row and must not reach the query.
+        if (HasNul(criteria.GarmentType) || HasNul(criteria.Status))
+        {
+            return [];
+        }
+
+        var products = db.Products.AsNoTracking();
+        if (criteria.GarmentType is { } garmentType)
+        {
+            products = products.Where(product => product.GarmentType == garmentType);
+        }
+
+        if (criteria.Status is { } status)
+        {
+            products = products.Where(product => product.Status == status);
+        }
+
+        if (criteria.Ids is not null)
+        {
+            var ids = criteria.Ids.Where(id => !HasNul(id)).ToArray();
+            products = products.Where(product => ids.Contains(product.Id));
+        }
+
+        return await products.ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ProductRecord>> GetProductsByMediaHashAsync(string sha256, CancellationToken ct)
+    {
+        if (sha256.ToDocumentPattern() is not { } pattern)
+        {
+            return [];
+        }
+
+        return await db.Products.AsNoTracking()
+            .Where(product => EF.Functions.Like(product.Json, pattern))
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<string>> GetProductMediaHashesAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        var wanted = hashes.ToHashSet(StringComparer.Ordinal);
+        if (wanted.Count == 0)
+        {
+            return found;
+        }
+
+        // One document at a time, and no further than the last image takes.
+        var documents = db.Products.AsNoTracking().Select(product => product.Json).AsAsyncEnumerable();
+        await foreach (var document in documents.WithCancellation(ct))
+        {
+            var images = CatalogueJson.Read<ProductDocument>(document).Media.Select(image => image.Sha256);
+            found.UnionWith(images.Where(wanted.Contains));
+            if (found.Count == wanted.Count)
+            {
+                break;
+            }
+        }
+
+        return found;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetProductIdsAsync(string? garmentType, CancellationToken ct)
+    {
+        var products = db.Products.AsNoTracking();
+        if (garmentType is not null)
+        {
+            products = products.Where(product => product.GarmentType == garmentType);
+        }
+
+        return await products.Select(product => product.Id).ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetGarmentTypesInUseAsync(CancellationToken ct)
+    {
+        return await db.Products.AsNoTracking()
+            .Select(product => product.GarmentType)
+            .Distinct()
+            .OrderBy(garmentType => garmentType)
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
@@ -29,13 +127,16 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         string summary,
         CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        if (await db.Products.AnyAsync(product => product.Id == record.Id, ct))
+        // A write that failed earlier in this scope leaves nothing behind for this one to save.
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await RequireGarmentTypeAsync(record.GarmentType, ct);
+        db.Products.Add(record);
+        if (!await db.TrySaveChangesUniqueAsync(record, ProductKeyConstraint, ct))
         {
             throw Conflict($"A product with id '{record.Id}' already exists.");
         }
 
-        db.Products.Add(record);
         db.ProductRevisions.Add(Snapshot(record, summary));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -50,21 +151,24 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         string summary,
         CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var current = await db.Products.FirstOrDefaultAsync(product => product.Id == record.Id, ct)
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var current = (await LockProductsAsync([record.Id], ct)).SingleOrDefault()
             ?? throw CatalogueErrors.NotFound("Product").ToException();
         if (current.Revision != expectedRevision)
         {
             throw Conflict($"The product was saved elsewhere (now revision {current.Revision}). Reload before saving.");
         }
 
-        current.GarmentType = record.GarmentType;
-        current.Status = record.Status;
-        current.SortOrder = record.SortOrder;
-        current.Revision = expectedRevision + 1;
-        current.UpdatedAt = record.UpdatedAt;
-        current.Json = record.Json;
-        db.ProductRevisions.Add(Snapshot(current, summary));
+        if (current.GarmentType != record.GarmentType)
+        {
+            await RequireGarmentTypeAsync(record.GarmentType, ct);
+        }
+
+        Replace(
+            current,
+            record,
+            summary);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
@@ -72,10 +176,66 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ProductRevisionRecord>> GetRevisionsAsync(string productId, CancellationToken ct)
+    public async Task<IReadOnlyList<string>> UpdateProductRangeAsync(
+        IReadOnlyList<ProductUpdate> updates,
+        CancellationToken ct)
     {
-        return await db.ProductRevisions.AsNoTracking().Where(revision => revision.ProductId == productId).ToListAsync(
-            ct);
+        var ids = updates.Select(update => update.Record.Id).ToArray();
+        if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+        {
+            throw new ArgumentException("A range names each product once.", nameof(updates));
+        }
+
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var stored = (await LockProductsAsync(ids, ct)).ToDictionary(product => product.Id, StringComparer.Ordinal);
+        var conflicting = updates
+            .Where(update => !stored.TryGetValue(update.Record.Id, out var current)
+                || current.Revision != update.ExpectedRevision)
+            .Select(update => update.Record.Id)
+            .ToArray();
+        if (conflicting.Length > 0)
+        {
+            db.ChangeTracker.Clear();
+            return conflicting;
+        }
+
+        foreach (var update in updates)
+        {
+            var current = stored[update.Record.Id];
+            if (current.GarmentType != update.Record.GarmentType)
+            {
+                await RequireGarmentTypeAsync(update.Record.GarmentType, ct);
+            }
+
+            Replace(
+                current,
+                update.Record,
+                update.Summary);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+        return [];
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RevisionSummary>> GetRevisionsAsync(string productId, CancellationToken ct)
+    {
+        return await db.ProductRevisions.AsNoTracking()
+            .Where(revision => revision.ProductId == productId)
+            .OrderByDescending(revision => revision.Revision)
+            .Select(revision => new RevisionSummary(
+                revision.Revision,
+                revision.SavedAt,
+                revision.Summary))
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
@@ -106,25 +266,33 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         int? expectedRevision,
         CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        var current = await db.Collections.FirstOrDefaultAsync(collection => collection.Id == record.Id, ct);
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         if (expectedRevision is null)
         {
-            if (current is not null)
+            if (!CatalogueSlug.IsValid(record.Id) || record.Id.Length > CatalogueBounds.MaximumIdLength)
             {
-                throw Conflict($"Collection '{record.Id}' already exists.");
+                throw CatalogueErrors.Invalid(
+                    $"Collection id must be a lowercase slug (max {CatalogueBounds.MaximumIdLength}).").ToException();
             }
 
             record.Revision = 1;
             db.Collections.Add(record);
+            if (!await db.TrySaveChangesUniqueAsync(record, CollectionKeyConstraint, ct))
+            {
+                throw Conflict($"Collection '{record.Id}' already exists.");
+            }
         }
         else
         {
-            if (current is null)
-            {
-                throw CatalogueErrors.NotFound("Collection").ToException();
-            }
-
+            // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
+            var locked = await RelationalQueryableExtensions
+                .FromSqlRaw(
+                    db.Collections,
+                    $"SELECT * FROM {CatalogueDatabaseConstants.Schema}.collections WHERE id = {{0}} FOR UPDATE",
+                    record.Id)
+                .ToListAsync(ct);
+            var current = locked.SingleOrDefault() ?? throw CatalogueErrors.NotFound("Collection").ToException();
             if (current.Revision != expectedRevision)
             {
                 throw Conflict("The collection was saved elsewhere. Reload before saving.");
@@ -135,18 +303,34 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
             current.UpdatedAt = record.UpdatedAt;
             current.Json = record.Json;
             record = current;
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
         return record;
     }
 
     /// <inheritdoc />
-    public async Task DeleteCollectionAsync(string id, CancellationToken ct)
+    public async Task DeleteCollectionAsync(
+        string id,
+        int expectedRevision,
+        CancellationToken ct)
     {
-        await db.Collections.Where(collection => collection.Id == id).ExecuteDeleteAsync(ct);
+        var deleted = await db.Collections
+            .Where(collection => collection.Id == id && collection.Revision == expectedRevision)
+            .ExecuteDeleteAsync(ct);
+        if (deleted > 0)
+        {
+            return;
+        }
+
+        if (!await db.Collections.AnyAsync(collection => collection.Id == id, ct))
+        {
+            throw CatalogueErrors.NotFound("Collection").ToException();
+        }
+
+        throw Conflict("The collection was saved elsewhere. Reload before deleting.");
     }
 
     /// <inheritdoc />
@@ -156,16 +340,47 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
     }
 
     /// <inheritdoc />
-    public async Task SaveMediaAsync(MediaBlobRecord record, CancellationToken ct)
+    public async Task<IReadOnlyList<MediaBlobRecord>> GetMediaAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
     {
-        if (await db.MediaBlobs.AnyAsync(media => media.Sha256 == record.Sha256, ct))
+        var wanted = hashes.Distinct(StringComparer.Ordinal).ToArray();
+        return wanted.Length == 0
+            ? []
+            : await db.MediaBlobs.AsNoTracking().Where(media => wanted.Contains(media.Sha256)).ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<string>> GetKnownMediaHashesAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
+    {
+        var wanted = hashes.Distinct(StringComparer.Ordinal).ToArray();
+        if (wanted.Length == 0)
         {
-            return;
+            return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        db.MediaBlobs.Add(record);
-        await db.SaveChangesAsync(ct);
-        db.ChangeTracker.Clear();
+        var known = await db.MediaBlobs.AsNoTracking()
+            .Where(media => wanted.Contains(media.Sha256))
+            .Select(media => media.Sha256)
+            .ToListAsync(ct);
+        return known.ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc />
+    public async Task AddMediaIfAbsentAsync(MediaBlobRecord record, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync(
+            $"""
+             INSERT INTO catalogue.media_blobs
+                 (sha256, content_type, byte_length, file_id, blob_path, preview_path, width, height, stored_at)
+             VALUES
+                 ({record.Sha256}, {record.ContentType}, {record.ByteLength}, {record.FileId}, {record.BlobPath},
+                  {record.PreviewPath}, {record.Width}, {record.Height}, {record.StoredAt.ToUniversalTime()})
+             ON CONFLICT (sha256) DO NOTHING
+             """,
+            ct);
     }
 
     /// <inheritdoc />
@@ -198,7 +413,23 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         int? expectedRevision,
         CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+
+        // Exclusive against every product write's shared lock, so the types read below stay the types in use.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock({CatalogueDatabaseConstants.SettingsLockId})",
+            ct);
+        var offered = CatalogueJson.Read<CatalogueSettings>(record.Json).GarmentTypes
+            .Select(garment => garment.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        var orphaned = (await GetGarmentTypesInUseAsync(ct)).Where(type => !offered.Contains(type)).ToArray();
+        if (orphaned.Length > 0)
+        {
+            throw CatalogueErrors.Invalid($"Garment types still used by products: {string.Join(", ", orphaned)}.")
+                .ToException();
+        }
+
         var current = await db.Settings.FirstOrDefaultAsync(settings => settings.Id == record.Id, ct);
         if (current is null)
         {
@@ -232,7 +463,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
     {
         return new ProductRevisionRecord
         {
-            Id = Guid.NewGuid(),
+            Id = Guid.CreateVersion7(),
             ProductId = record.Id,
             Revision = record.Revision,
             SavedAt = record.UpdatedAt,
@@ -241,8 +472,56 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         };
     }
 
+    private static bool HasNul(string? value)
+    {
+        return value?.Contains('\0') == true;
+    }
+
     private static Exception Conflict(string message)
     {
         return CatalogueErrors.Conflict(message).ToException();
+    }
+
+    // Ordered by id, so two writes that share rows lock them in one order and cannot deadlock.
+    private Task<List<ProductRecord>> LockProductsAsync(string[] ids, CancellationToken ct)
+    {
+        const string Select = $"SELECT * FROM {CatalogueDatabaseConstants.Schema}.products";
+
+        // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
+        return RelationalQueryableExtensions
+            .FromSqlRaw(
+                db.Products,
+                Select + " WHERE id = ANY({0}) ORDER BY id FOR UPDATE",
+                [ids])
+            .ToListAsync(ct);
+    }
+
+    private void Replace(
+        ProductRecord current,
+        ProductRecord next,
+        string summary)
+    {
+        current.GarmentType = next.GarmentType;
+        current.Status = next.Status;
+        current.SortOrder = next.SortOrder;
+        current.Revision += 1;
+        current.UpdatedAt = next.UpdatedAt;
+        current.Json = next.Json;
+        db.ProductRevisions.Add(Snapshot(current, summary));
+    }
+
+    private async Task RequireGarmentTypeAsync(string garmentType, CancellationToken ct)
+    {
+        // Shared between product writes; a settings save takes it exclusively, so neither misses the other's change.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock_shared({CatalogueDatabaseConstants.SettingsLockId})",
+            ct);
+        var row = await FindSettingsAsync(ct);
+        var settings = row is null ? CatalogueSettings.Default() : CatalogueJson.Read<CatalogueSettings>(row.Json);
+        if (settings.GarmentTypes.All(garment => garment.Key != garmentType))
+        {
+            throw CatalogueErrors.Invalid($"Unknown garment type '{garmentType}'. Add it in settings first.")
+                .ToException();
+        }
     }
 }

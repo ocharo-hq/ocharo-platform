@@ -73,13 +73,19 @@ public sealed class CollectionsController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
-    /// <summary>Deletes a collection.</summary>
+    /// <summary>Deletes a collection at the revision the caller saw.</summary>
     /// <param name="id">The collection id.</param>
+    /// <param name="expectedRevision">The revision the caller deletes.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteById(string id, CancellationToken ct)
+    public async Task<IActionResult> DeleteById(
+        string id,
+        [FromQuery] int? expectedRevision,
+        CancellationToken ct)
     {
-        var result = await sender.SendAsync(new CollectionDeleteCommand { Id = id }, ct);
+        var result = await sender.SendAsync(
+            new CollectionDeleteCommand { Id = id, ExpectedRevision = expectedRevision },
+            ct);
 
         return result.Match<IActionResult>(
             () => NoContent(),

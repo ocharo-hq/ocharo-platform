@@ -1,6 +1,7 @@
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
+using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
 using OcharoCatalogue.Domain.Catalogue.Models;
@@ -31,8 +32,7 @@ public sealed class PublicCatalogueGetQueryHandler(
 
         var current = await settings.GetAsync(ct);
         var garments = current.GarmentTypes.ToDictionary(garment => garment.Key);
-        var products = (await repository.GetProductsAsync(ct))
-            .Where(record => record.Status == ProductStatus.Active)
+        var products = (await repository.GetProductsAsync(new ProductCriteria(Status: ProductStatus.Active), ct))
             .OrderBy(record => record.SortOrder)
             .ThenBy(record => record.GarmentType)
             .ThenBy(record => record.Id, StringComparer.Ordinal)

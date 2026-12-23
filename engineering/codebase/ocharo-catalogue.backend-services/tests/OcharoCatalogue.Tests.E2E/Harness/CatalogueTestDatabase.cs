@@ -100,7 +100,11 @@ public static class CatalogueTestDatabase
         {
             if (container is not null) return container.GetConnectionString();
 
-            var started = new PostgreSqlBuilder().WithImage("postgres:18-alpine").Build();
+            // The session cache leaves a pooled connection behind per host, more than the default 100 over a run.
+            var started = new PostgreSqlBuilder()
+                .WithImage("postgres:18-alpine")
+                .WithCommand("-c", "max_connections=500")
+                .Build();
             await started.StartAsync();
             var admin = started.GetConnectionString();
             await using (var connection = new NpgsqlConnection(admin))

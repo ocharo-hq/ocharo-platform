@@ -8,6 +8,9 @@ using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Options;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Extensions;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
 using WoD.Sdk.Beta.Be.Files.References;
 using WoD.Sdk.Beta.Be.Files.Store;
@@ -18,17 +21,13 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
 
-/// <summary>Stores originals in WoD Files once per SHA-256, and links to them for <see
-/// cref="MediaContent.LinkLifetime"/>;
-/// Files makes the WebP previews as variants. A file stored before Files reads from the local blob folder through
-/// <see cref="MediaStore"/> until the migration fills its id (research/files-adoption.md #24).</summary>
-/// <remarks>A person's request calls Files with their exchanged token, any other call with Catalogue's own; the Files
-/// client picks by whether the request has a signed-in session.</remarks>
+/// <summary>Stores originals in WoD Files once per SHA-256 and links to them; Files makes the WebP previews.</summary>
+/// <remarks>Files stored before it are described in <c>engineering/research/files-adoption.md</c> #24.</remarks>
 public sealed class FilesMediaStore(
     ICatalogueRepository repository,
     IFileUploadsBroker uploads,
     IFileReferencesBroker references,
-    IFileUrlsBroker urls,
+    FileLinkService links,
     IFileStoreBroker store,
     MediaStore local,
     IOptions<CatalogueOptions> options,
@@ -37,32 +36,18 @@ public sealed class FilesMediaStore(
     /// <inheritdoc />
     public async Task<MediaBlobRecord> StoreAsync(byte[] bytes, CancellationToken ct)
     {
-        var contentType = MediaBytes.Check(bytes, options.Value.MaximumImageBytes);
+        var (contentType, width, height) = MediaBytes.Check(bytes, options.Value.MaximumImageBytes);
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
         var existing = await repository.FindMediaAsync(sha, ct);
         string? lost = null;
         if (existing is { FileId: not null } && FileId.TryParse(existing.FileId, out var known))
         {
-            // A file deleted in Files (its API or console) is restored while its retention lasts; one already
-            // purged, or past restoring, is uploaded anew under a key of its own, since the first key still names
-            // the lost file.
-            var current = await store.GetAsync(known, ct);
-            if (current is Result<FileModel>.Success { Value.DeletedAtUtc: null })
+            if (await store.TryKeepAsync(known, ct))
             {
                 return existing;
             }
 
-            if (current is Result<FileModel>.Failure { Error.Type: not AppErrorType.NotFound } failure)
-            {
-                throw Refusal(failure.Error);
-            }
-
-            if (current is Result<FileModel>.Success
-                && await store.RestoreAsync(known, ct) is Result<FileModel>.Success)
-            {
-                return existing;
-            }
-
+            // The first upload's key still names the lost file, so the bytes go up under a key of their own.
             lost = existing.FileId;
         }
 
@@ -99,7 +84,6 @@ public sealed class FilesMediaStore(
             return existing;
         }
 
-        var (width, height) = MediaBytes.Dimensions(bytes);
         var record = new MediaBlobRecord
         {
             Sha256 = sha,
@@ -110,7 +94,7 @@ public sealed class FilesMediaStore(
             Height = height,
             StoredAt = timeProvider.GetUtcNow(),
         };
-        await repository.SaveMediaAsync(record, ct);
+        await repository.AddMediaIfAbsentAsync(record, ct);
         return record;
     }
 
@@ -144,15 +128,39 @@ public sealed class FilesMediaStore(
             Lifetime = MediaContent.LinkLifetime,
             Width = preview ? options.Value.PreviewSize : null,
         };
-        var link = Unwrap(await urls.IssueAsync(
+        var location = await links.LinkAsync(
             id,
             spec,
-            ct));
+            ct);
         return new MediaContent(
             record,
-            preview ? "image/webp" : record.ContentType,
-            link.Url,
+            preview ? MediaPreview.ContentType : record.ContentType,
+            location,
             null);
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaFile?> ReadAsync(string sha256, CancellationToken ct)
+    {
+        if (!MediaBytes.IsSha256(sha256) || await repository.FindMediaAsync(sha256, ct) is not { } record)
+        {
+            return null;
+        }
+
+        if (record.FileId is null || !FileId.TryParse(record.FileId, out var id))
+        {
+            return await local.ReadLocalAsync(record, ct);
+        }
+
+        var opened = Unwrap(await store.OpenReadAsync(
+            id,
+            null,
+            ct));
+        return new MediaFile(
+            record.Sha256,
+            record.ContentType,
+            record.ByteLength,
+            opened.Content);
     }
 
     /// <inheritdoc />
@@ -164,27 +172,16 @@ public sealed class FilesMediaStore(
         }
 
         var record = await repository.FindMediaAsync(sha256, ct);
-        if (record is null)
-        {
-            return MediaCheck.Missing;
-        }
+        return record is null ? MediaCheck.Missing : await CheckRecordAsync(record, ct);
+    }
 
-        if (record.FileId is null || !FileId.TryParse(record.FileId, out var id))
-        {
-            return await local.CheckLocalAsync(record, ct);
-        }
-
-        // Files hashed the bytes on upload; the check confirms the file is still there, ready and the same.
-        return await store.GetAsync(id, ct) switch
-        {
-            // Files answers a deleted file too, so a release never publishes an image its link would not serve.
-            Result<FileModel>.Success { Value.DeletedAtUtc: not null } => MediaCheck.Missing,
-            Result<FileModel>.Success { Value: { State: FileState.Ready } file } =>
-                file.Sha256 == sha256 ? MediaCheck.Ok : MediaCheck.Corrupt,
-            Result<FileModel>.Success => MediaCheck.Corrupt,
-            Result<FileModel>.Failure { Error.Type: AppErrorType.NotFound } => MediaCheck.Missing,
-            _ => MediaCheck.Unavailable,
-        };
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, MediaCheck>> CheckRangeAsync(
+        IReadOnlyCollection<string> hashes,
+        CancellationToken ct)
+    {
+        var records = await local.FindRangeAsync(hashes, ct);
+        return await records.CheckRangeAsync(CheckRecordAsync, ct);
     }
 
     /// <summary>
@@ -213,11 +210,24 @@ public sealed class FilesMediaStore(
         var refusal = error.Type switch
         {
             AppErrorType.Validation => CatalogueErrors.Invalid(error.Message),
-            AppErrorType.NotFound => CatalogueErrors.Missing("The file is gone from WoD Files."),
+            _ when error.IsFileMissing() => CatalogueErrors.Missing("The file is gone from WoD Files."),
             AppErrorType.ExternalUnavailable => CatalogueErrors.FilesUnavailable(
                 "WoD Files is unavailable; try again shortly."),
             _ => CatalogueErrors.FilesRefused($"WoD Files refused the call: {error.Message}"),
         };
         return refusal.ToException();
+    }
+
+    private async Task<MediaCheck> CheckRecordAsync(MediaBlobRecord record, CancellationToken ct)
+    {
+        if (record.FileId is null || !FileId.TryParse(record.FileId, out var id))
+        {
+            return await local.CheckLocalAsync(record, ct);
+        }
+
+        return await store.CheckAsync(
+            id,
+            record.Sha256,
+            ct);
     }
 }

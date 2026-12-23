@@ -1,4 +1,5 @@
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
+using OcharoCatalogue.Infrastructure.Catalogue.Media.Constants;
 using SkiaSharp;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
@@ -6,10 +7,10 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Media.Validators;
 /// <summary>Validates every stored image, whichever store keeps it.</summary>
 internal static class MediaBytes
 {
-    /// <summary>Returns the image's type, or refuses an empty, oversized or non-image upload.</summary>
+    /// <summary>Returns the image's type and pixel size, or refuses an oversized or unreadable upload.</summary>
     /// <param name="bytes">The uploaded bytes.</param>
     /// <param name="maximumBytes">The largest upload accepted.</param>
-    public static string Check(byte[] bytes, long maximumBytes)
+    public static (string ContentType, int Width, int Height) Check(byte[] bytes, long maximumBytes)
     {
         if (bytes.Length == 0 || bytes.LongLength > maximumBytes)
         {
@@ -17,8 +18,17 @@ internal static class MediaBytes
             throw CatalogueErrors.TooLarge(message).ToException();
         }
 
-        return DetectType(bytes)
+        var contentType = DetectType(bytes)
             ?? throw CatalogueErrors.UnsupportedMediaType("Only PNG, JPEG and WebP images are accepted.").ToException();
+        var (width, height) = Dimensions(bytes)
+            ?? throw CatalogueErrors.Invalid("The image is damaged or incomplete. Choose another file.").ToException();
+        if ((long)width * height > MediaLimits.MaximumMegapixels * 1_000_000L)
+        {
+            var message = $"Choose an image of up to {MediaLimits.MaximumMegapixels} megapixels.";
+            throw CatalogueErrors.TooLarge(message).ToException();
+        }
+
+        return (contentType, width, height);
     }
 
     /// <summary>Tells whether a route value is a lowercase SHA-256, the only key a stored file has.</summary>
@@ -26,22 +36,6 @@ internal static class MediaBytes
     public static bool IsSha256(string value)
     {
         return value.Length == 64 && value.All(char.IsAsciiHexDigitLower);
-    }
-
-    /// <summary>
-    /// Reads the image's pixel size from its header, without decoding it; none when it does not parse.
-    /// </summary>
-    /// <param name="bytes">The image bytes.</param>
-    public static (int? Width, int? Height) Dimensions(byte[] bytes)
-    {
-        using var data = SKData.CreateCopy(bytes);
-        using var codec = SKCodec.Create(data);
-        if (codec is null)
-        {
-            return (null, null);
-        }
-
-        return (codec.Info.Width, codec.Info.Height);
     }
 
     /// <summary>Gets the file extension Files checks the type against.</summary>
@@ -54,6 +48,14 @@ internal static class MediaBytes
             "image/jpeg" => "jpg",
             _ => "webp",
         };
+    }
+
+    // The header gives the size, so an image too large to decode is refused before anything decodes it.
+    private static (int Width, int Height)? Dimensions(byte[] bytes)
+    {
+        using var data = SKData.CreateCopy(bytes);
+        using var codec = SKCodec.Create(data);
+        return codec is { Info: { Width: > 0, Height: > 0 } info } ? (info.Width, info.Height) : null;
     }
 
     private static string? DetectType(byte[] b)

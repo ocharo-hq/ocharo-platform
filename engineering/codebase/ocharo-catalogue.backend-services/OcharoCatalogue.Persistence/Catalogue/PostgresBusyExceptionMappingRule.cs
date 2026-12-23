@@ -4,9 +4,8 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Persistence.Catalogue;
 
-/// <summary>Maps a save PostgreSQL could not serialize beside another one (a serialization failure, a deadlock or a lock
-/// not available) to the catalogue's busy conflict; the caller reloads and retries, as with the SQLite store's busy
-/// codes before.</summary>
+/// <summary>Maps a save PostgreSQL could not finish beside another one to the catalogue's busy conflict.</summary>
+/// <remarks>The caller reloads and retries.</remarks>
 public sealed class PostgresBusyExceptionMappingRule : IExceptionMappingRule
 {
     private static readonly HashSet<string> BusyStates =

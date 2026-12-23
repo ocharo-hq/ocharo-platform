@@ -5,6 +5,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Designs.Commands;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.Core.Extensions;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
@@ -34,7 +35,7 @@ public sealed class DesignDuplicateCommandHandler(IDesignRepository designs, Des
         var suffix = Guid.NewGuid().ToString("N")[..8];
         node["catalogue"]!["slug"] = old[..Math.Min(old.Length, 80)].TrimEnd('-') + "-copy-" + suffix;
         var title = string.IsNullOrWhiteSpace(request.Title)
-            ? source.Title[..Math.Min(source.Title.Length, 150)] + " (copy)"
+            ? source.Title.CutTo(150) + " (copy)"
             : request.Title;
         var input = new CatalogueDesignInput(title, JsonSerializer.SerializeToElement(node, CatalogueJson.Options));
         return await saves.SaveAsync(

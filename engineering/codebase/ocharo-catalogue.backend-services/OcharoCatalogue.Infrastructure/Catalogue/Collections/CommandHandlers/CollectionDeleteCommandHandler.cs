@@ -13,12 +13,16 @@ public sealed class CollectionDeleteCommandHandler(ICatalogueRepository reposito
     /// <inheritdoc />
     public async ValueTask<AppResult<string>> HandleAsync(CollectionDeleteCommand request, CancellationToken ct)
     {
-        if (await repository.FindCollectionAsync(request.Id, ct) is null)
+        if (request.ExpectedRevision is not { } expectedRevision)
         {
-            return AppResult<string>.Fail(CatalogueErrors.NotFound("Collection"));
+            return AppResult<string>.Fail(
+                CatalogueErrors.Invalid("Send the revision you are deleting (expectedRevision)."));
         }
 
-        await repository.DeleteCollectionAsync(request.Id, ct);
+        await repository.DeleteCollectionAsync(
+            request.Id,
+            expectedRevision,
+            ct);
         return AppResult<string>.Ok(request.Id);
     }
 }
