@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Foundation.Configuration;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.Web.ProblemDetails;
 using BrandWorkspace.Api.Access;
+using BrandWorkspace.Api.Configurations.Settings;
 using BrandWorkspace.Api.MediaProcessing.Constants;
 using BrandWorkspace.Application.Commerce.Services;
 using BrandWorkspace.Infrastructure;
@@ -11,6 +12,7 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Mediator.Logging;
 using WoD.Sdk.Beta.Be.Web.Json;
 using BrandWorkspace.Api.Foundation;
+using BrandWorkspace.Api.Foundation.Middleware;
 using BrandWorkspace.Infrastructure.Preparation.Services;
 using BrandWorkspace.Application.Preparation.Repositories;
 using BrandWorkspace.Application.Preparation.Services;
@@ -33,6 +35,7 @@ using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Access.Repositories;
 using BrandWorkspace.Persistence.Access.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using WoD.Sdk.Beta.Be.Identity.Authorization;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 using WoD.Sdk.Beta.Be.Identity.Jwt;
@@ -41,14 +44,16 @@ using WoD.Sdk.Beta.Be.Caching.Postgres;
 using System.Data.Common;
 using BrandWorkspace.Application.Foundation.Repositories;
 using BrandWorkspace.Domain.Foundation.Models;
+using BrandWorkspace.Persistence.Foundation.Errors;
 using BrandWorkspace.Persistence.Foundation.Repositories;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Data;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Dapper;
+using WoD.Sdk.Beta.Be.Data.Errors;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Files.Client;
 using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Files.Models;
@@ -58,6 +63,11 @@ using BrandWorkspace.Infrastructure.Files.Services;
 using BrandWorkspace.Persistence.Files.Repositories;
 using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Web.DataProtection;
+using WoD.Sdk.Beta.Be.Web.RateLimit;
+using BrandWorkspace.Infrastructure.Commerce.Settings;
+using BrandWorkspace.Infrastructure.Files.BackgroundServices;
+using BrandWorkspace.Infrastructure.Files.Settings;
+using BrandWorkspace.Infrastructure.Foundation.Settings;
 
 namespace BrandWorkspace.Api.Configurations;
 
@@ -77,6 +87,21 @@ public static partial class HostConfiguration
         + "--actor <identity-user-id|email> [--dry-run].";
 
     private const string MediaUsage = "Use media verify alone.";
+
+    /// <summary>Holds the route prefix of the anonymous routes other sites and apps read.</summary>
+    private const string PublicRoutePrefix = "api/public/";
+
+    /// <summary>Holds the public routes' per-IP policy, <c>RateLimits:Policies:public</c>.</summary>
+    internal const string PublicRateLimitPolicy = "public";
+
+    /// <summary>Holds the public-route requests one caller's network may make a minute, unless configured.</summary>
+    private const int PublicRequestsPerMinute = 600;
+
+    /// <summary>Holds how often a boot tries to reach the database before it gives up.</summary>
+    private const int DatabaseAttempts = 10;
+
+    /// <summary>Holds the wait between two of those tries.</summary>
+    private static readonly TimeSpan DatabaseRetryDelay = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Keeps only the permitted deployment environment inputs, after the settings files the boot floor added: every
@@ -110,11 +135,7 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>
-    /// Tunes the SDK boot floor to Desk's existing behaviour: no OTLP export, rate limit, output cache, embedder policy
-    /// or HTTPS redirect (the ingress terminates TLS); the SPA served from the host; forwarded headers trusted only
-    /// from loopback and <c>Deployment:TrustedProxies</c>.
-    /// </summary>
+    /// <summary>Tunes the SDK boot floor to Desk: its own SPA, with TLS and forwarding left to the ingress.</summary>
     private static void ConfigureApiDefaults(this WebApplicationBuilder builder, ApiDefaultsOptions options)
     {
         options.ServiceName = "brand-workspace";
@@ -130,7 +151,7 @@ public static partial class HostConfiguration
             options.TrustedProxies.Add(proxy);
     }
 
-    /// <summary>Registers the PostgreSQL pool, the SDK connection factory and Dapper's conventions.</summary>
+    /// <summary>Registers the PostgreSQL pool, the SDK connection factory, Dapper and database error mapping.</summary>
     private static WebApplicationBuilder AddPostgresDatabase(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(services => NpgsqlDataSource.Create(
@@ -139,6 +160,9 @@ public static partial class HostConfiguration
         builder.Services.AddSingleton<DbDataSource>(services => services.GetRequiredService<NpgsqlDataSource>());
         builder.Services.AddDataSourceConnectionFactory();
         builder.Services.AddDapperConventions();
+        // An unreachable or full database answers 503, a timed-out one 504 and a unique violation 409, never 500.
+        builder.Services.AddDbExceptionMapping();
+        builder.Services.AddExceptionMappingRule<ShutdownExceptionMappingRule>();
         return builder;
     }
 
@@ -150,6 +174,14 @@ public static partial class HostConfiguration
     {
         builder.Services.AddSingleton<IFoundationRepository, FoundationRepository>();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddValidatedSettings<WorkerSettings>(
+            builder.Configuration,
+            WorkerSettings.SectionName,
+            rules => rules.ValidateSetting(
+                nameof(WorkerSettings.HeartbeatStaleAfter),
+                "positive",
+                settings => settings.HeartbeatStaleAfter > TimeSpan.Zero,
+                "Worker:HeartbeatStaleAfter must be above zero."));
         builder.Services.AddDatabaseBespokeMigrations(typeof(FoundationRepository).Assembly, options =>
         {
             options.Version = BuildIdentity.ProductVersion;
@@ -249,29 +281,36 @@ public static partial class HostConfiguration
         }
     }
 
-    /// <summary>
-    /// Holds the root URL of the WoD Files instance Desk stores its media in; unset, every byte stays in PostgreSQL.
-    /// </summary>
-    private const string FilesBaseUrlKey = "Files:BaseUrl";
-
-    /// <summary>
-    /// Registers Desk's file store: WoD Files over HTTP when <see cref="FilesBaseUrlKey"/> is set, by tokens of Desk's
-    /// own Identity client <c>desk</c> (a person's exchanged within their BFF session, Desk's own client credentials
-    /// for the import CLI, the boot backfill and anonymous routes), else none. Both read at resolve time, so a test
-    /// host's settings decide (research/files-adoption.md #13, #15).
-    /// </summary>
-    /// <remarks>
-    /// The BFF registered by <see cref="AddAccess"/> supplies the person's token: its subject-token source reads the
-    /// signed-in session, so the Files client exchanges it without a bearer header.
-    /// </remarks>
+    /// <summary>Registers WoD Files as Desk's file store when <c>Files:BaseUrl</c> is set, else none.</summary>
+    /// <remarks>A person's call exchanges the token of the BFF session <see cref="AddAccess"/> registers.</remarks>
     private static WebApplicationBuilder AddDeskFiles(this WebApplicationBuilder builder)
     {
+        builder.Services.AddValidatedSettings<DeskFilesSettings>(
+            builder.Configuration,
+            DeskFilesSettings.SectionName,
+            rules => rules
+                .ValidateSetting(
+                    nameof(DeskFilesSettings.BaseUrl),
+                    "absolute-uri",
+                    settings => !settings.IsConfigured
+                        || Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out var url)
+                        && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp),
+                    "Files:BaseUrl must be an absolute HTTP or HTTPS URL.")
+                .ValidateSetting(
+                    nameof(DeskFilesSettings.BackfillTimeout),
+                    "range",
+                    settings => settings.BackfillTimeout > TimeSpan.Zero
+                        && settings.BackfillTimeout <= TimeSpan.FromDays(1),
+                    "Files:BackfillTimeout must be above zero and at most one day."));
         builder.Services.AddFilesClient(_ => { });
-        builder.Services.AddOptions<FilesClientOptions>().Configure<IConfiguration>((files, configuration) =>
+        builder.Services.AddOptions<FilesClientOptions>().Configure<DeskFilesSettings, IConfiguration>((
+            files,
+            settings,
+            configuration) =>
         {
-            if (configuration[FilesBaseUrlKey] is not { Length: > 0 } url)
+            if (!settings.IsConfigured)
                 return;
-            files.BaseAddress = new Uri(url);
+            files.BaseAddress = new Uri(settings.BaseUrl!);
             if (!Uri.TryCreate(configuration["Identity:Client:Authority"], UriKind.Absolute, out var authority))
                 return;
             files.Identity = new FilesClientIdentityOptions
@@ -282,38 +321,15 @@ public static partial class HostConfiguration
             };
         });
         builder.Services.AddScoped<FilesDeskStore>();
-        builder.Services.AddScoped<IDeskFileStore>(provider => UsesFiles(provider)
-            ? provider.GetRequiredService<FilesDeskStore>()
-            : NoDeskFiles.Instance);
+        builder.Services.AddScoped<IDeskFileStore>(provider =>
+            provider.GetRequiredService<DeskFilesSettings>().IsConfigured
+                ? provider.GetRequiredService<FilesDeskStore>()
+                : NoDeskFiles.Instance);
+        builder.Services.AddScoped<ThumbnailService>();
         builder.Services.AddScoped<IDeskFileIdRepository, DeskFileIdRepository>();
         builder.Services.AddScoped<DeskFilesBackfill>();
+        builder.Services.AddHostedService<DeskFilesBackfillBackgroundService>();
         return builder;
-    }
-
-    /// <summary>Tells whether this run stores media in WoD Files.</summary>
-    private static bool UsesFiles(IServiceProvider provider) =>
-        provider.GetRequiredService<IConfiguration>()[FilesBaseUrlKey] is { Length: > 0 };
-
-    /// <summary>
-    /// Fills the file ids of rows the migration moved before the API listens. An unreachable or slow Files leaves those
-    /// rows on their PostgreSQL bytes and never fails the boot; the next boot tries again.
-    /// </summary>
-    private static async Task BackfillFileIdsAsync(this WebApplication app)
-    {
-        using var scope = app.Services.CreateScope();
-        if (!UsesFiles(scope.ServiceProvider)) return;
-        using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        try
-        {
-            await scope.ServiceProvider.GetRequiredService<DeskFilesBackfill>().RunAsync(limit.Token);
-        }
-        catch (Exception exception) when (exception is HttpRequestException
-                                              or OperationCanceledException
-                                              or InvalidOperationException
-                                              or AppException)
-        {
-            app.Logger.LogWarning(exception, "Desk's file ids stay unfilled: WoD Files could not be reached at boot.");
-        }
     }
 
     /// <summary>Registers the organization-scoped content preparation workflow.</summary>
@@ -339,6 +355,11 @@ public static partial class HostConfiguration
     /// <summary>Registers commerce persistence and preserved source adoption.</summary>
     private static WebApplicationBuilder AddCommerce(this WebApplicationBuilder builder)
     {
+        // No rule refuses the boot: a binding that names no organization only keeps the one-off adoption off.
+        builder.Services.AddValidatedSettings<CommerceAdoptionSettings>(
+            builder.Configuration,
+            CommerceAdoptionSettings.SectionName,
+            _ => { });
         builder.Services.AddSingleton<ICommerceRules, CommerceRuleSet>();
         builder.Services.AddSingleton<ICommerceRepository, CommerceRepository>();
         builder.Services.AddSingleton<LegacyCommerceReader>();
@@ -365,10 +386,30 @@ public static partial class HostConfiguration
     /// <summary>Registers the optional image worker from explicit server configuration.</summary>
     private static WebApplicationBuilder AddMediaProcessing(this WebApplicationBuilder builder)
     {
-        builder.Services.AddBackgroundRemoval(options =>
+        builder.Services.AddValidatedSettings<ImageProcessingSettings>(
+            builder.Configuration,
+            ImageProcessingSettings.SectionName,
+            rules => rules
+                .ValidateSetting(
+                    nameof(ImageProcessingSettings.WorkerBaseUrl),
+                    "worker-origin",
+                    settings => string.IsNullOrEmpty(settings.WorkerBaseUrl)
+                        || ImageProcessingSettings.IsWorkerOrigin(settings.WorkerBaseUrl),
+                    "ImageProcessing:WorkerBaseUrl must be an HTTPS origin, or an HTTP one on loopback or a "
+                    + "single-label container name.")
+                .ValidateSetting(
+                    nameof(ImageProcessingSettings.WorkerKey),
+                    "length",
+                    settings => string.IsNullOrEmpty(settings.WorkerBaseUrl)
+                        || ImageProcessingSettings.IsWorkerKey(settings.WorkerKey),
+                    "ImageProcessing:WorkerKey must be 16 to 512 characters when a worker is set."));
+        builder.Services.AddBackgroundRemoval();
+        builder.Services.AddOptions<BackgroundRemovalOptions>().Configure<ImageProcessingSettings>((
+            options,
+            settings) =>
         {
-            options.BaseUrl = builder.Configuration["ImageProcessing:WorkerBaseUrl"];
-            options.ApiKey = builder.Configuration["ImageProcessing:WorkerKey"];
+            options.BaseUrl = settings.WorkerBaseUrl;
+            options.ApiKey = settings.WorkerKey;
             // The worker is a sibling container on the platform's private network, which carries the ingress's own
             // plain HTTP.
             options.AllowPrivateNetworkHttp = true;
@@ -406,17 +447,36 @@ public static partial class HostConfiguration
         return app;
     }
 
-    /// <summary>Maps the controllers and warns once about any runtime-config address left out.</summary>
+    /// <summary>Registers the per-IP limit of the public routes; a target overrides either part of it.</summary>
+    private static WebApplicationBuilder AddPublicRateLimit(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddOptions<RateLimitSettings>()
+            .PostConfigure<IConfiguration>((limits, configuration) =>
+            {
+                limits.Policies.TryAdd(PublicRateLimitPolicy, new RateLimitPolicySettings());
+                // The SDK's policy starts at 100, so a target that sets only a window would otherwise get that.
+                var key = $"{RateLimitSettings.SectionName}:Policies:{PublicRateLimitPolicy}:PermitLimit";
+                if (string.IsNullOrEmpty(configuration[key]))
+                    limits.Policies[PublicRateLimitPolicy].PermitLimit = PublicRequestsPerMinute;
+            })
+            .Validate(
+                limits => limits.Policies.Values.All(policy => policy.PermitLimit > 0 && policy.Window > TimeSpan.Zero),
+                "Every RateLimits:Policies entry needs a PermitLimit and a Window above zero.");
+        return builder;
+    }
+
+    /// <summary>Maps the controllers, limits the public ones per IP and names any runtime address left out.</summary>
     private static WebApplication MapControllerEndpoints(this WebApplication app)
     {
         var rejected = app.Services.GetRequiredService<OcharoAppsSettings>().RejectedSettings();
         if (rejected.Count > 0)
+            app.Logger.RuntimeConfigSettingsLeftOut(string.Join(", ", rejected));
+        app.MapControllers().Add(endpoint =>
         {
-            app.Logger.LogWarning(
-                "Runtime config leaves out {Settings}: each must be a plain HTTPS address.",
-                string.Join(", ", rejected));
-        }
-        app.MapControllers();
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: { } route }
+                && route.StartsWith(PublicRoutePrefix, StringComparison.OrdinalIgnoreCase))
+                endpoint.Metadata.Add(new EnableRateLimitingAttribute(PublicRateLimitPolicy));
+        });
         return app;
     }
 
@@ -462,6 +522,7 @@ public static partial class HostConfiguration
         app.UseHttpProblemDetails();
         app.UseApiDefaults(identity =>
         {
+            identity.UseMiddleware<PublicNetworkMiddleware>();
             identity.Use(async (context, next) =>
             {
                 if (context.Request.Path.StartsWithSegments("/api/identity")
@@ -469,6 +530,9 @@ public static partial class HostConfiguration
                 {
                     context.Response.OnStarting(() =>
                     {
+                        // Only a thumbnail asks to be kept, and only by the member's own browser.
+                        if (context.Response.GetTypedHeaders().CacheControl is { Private: true })
+                            return Task.CompletedTask;
                         context.Response.Headers.CacheControl = "no-store";
                         context.Response.Headers.Pragma = "no-cache";
                         return Task.CompletedTask;
@@ -486,36 +550,37 @@ public static partial class HostConfiguration
         return app;
     }
 
-    /// <summary>Applies the schema before the API listens, so readiness never precedes it.</summary>
-    /// <remarks>An unreachable database is retried ten times, two seconds apart; any other failure, or the last
-    /// attempt, aborts startup so a rollout stops on an unmigrated schema.</remarks>
-    private static async Task MigrateOnStartupAsync(this WebApplication app)
+    /// <summary>Waits for the database, then applies the schema on a local run, else verifies its level.</summary>
+    /// <remarks>A schema that differs from this build aborts the start, so a rollout stops on it.</remarks>
+    private static async Task PrepareSchemaAsync(this WebApplication app)
     {
+        var stopping = app.Lifetime.ApplicationStopping;
+        await app.WaitForDatabaseAsync(stopping);
+        // Desk's own set and every set a module registers (the session cache's `distributed_cache`).
+        await app.Services.MigrateBespokeOnStartupAsync(stopping);
+    }
+
+    /// <summary>Opens one connection, trying again while PostgreSQL is unreachable or still starting.</summary>
+    private static async Task WaitForDatabaseAsync(this WebApplication app, CancellationToken cancellationToken)
+    {
+        var database = app.Services.GetRequiredService<NpgsqlDataSource>();
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                // Desk's own set, then every set a module registers (the session cache's `distributed_cache`).
-                var result = await app.Services.ApplyMigrationSetsAsync(
-                    "startup",
-                    ct: app.Lifetime.ApplicationStopping);
-                if (result is not Result<IReadOnlyList<MigrationSetApplied>>.Success success)
-                {
-                    throw new InvalidOperationException(
-                        $"Migration failed ({result}); inspect schema history and source integrity.");
-                }
-                app.Logger.LogInformation(
-                    "Schema ready; {Count} migrations applied at startup.",
-                    success.Value.Sum(set => set.Applied.Count));
+                await using var connection = await database.OpenConnectionAsync(cancellationToken);
                 return;
             }
-            catch (Exception exception)
-                when (attempt < 10 && exception is NpgsqlException { IsTransient: true } or TimeoutException)
+            catch (Exception exception) when (attempt < DatabaseAttempts
+                                                  && exception is NpgsqlException { IsTransient: true }
+                                                      or TimeoutException)
             {
-                app.Logger.LogWarning(
-                    "Startup migration attempt {Attempt} could not reach the database; retrying.",
-                    attempt);
-                await Task.Delay(TimeSpan.FromSeconds(2), app.Lifetime.ApplicationStopping);
+                app.Logger.DatabaseConnectRetried(
+                    exception.GetType().Name,
+                    attempt,
+                    DatabaseAttempts,
+                    (long)DatabaseRetryDelay.TotalMilliseconds);
+                await Task.Delay(DatabaseRetryDelay, cancellationToken);
             }
         }
     }

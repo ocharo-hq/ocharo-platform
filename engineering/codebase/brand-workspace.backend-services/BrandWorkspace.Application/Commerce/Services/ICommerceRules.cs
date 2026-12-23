@@ -1,3 +1,4 @@
+using BrandWorkspace.Application.Commerce.Models;
 using BrandWorkspace.Domain.Commerce.Models;
 
 namespace BrandWorkspace.Application.Commerce.Services;
@@ -28,10 +29,15 @@ public interface ICommerceRules
     /// <param name="snapshot">The draft holding its products.</param>
     bool EditionEligible(CatalogueEdition edition, CommerceSnapshot snapshot);
 
-    /// <summary>Tells whether an edition's PDF may be published.</summary>
+    /// <summary>Tells whether every output a prepared edition holds may be published.</summary>
     /// <param name="edition">The edition to check.</param>
     /// <param name="snapshot">The draft holding its products.</param>
-    bool PdfEligible(CatalogueEdition edition, CommerceSnapshot snapshot);
+    bool EditionPublishable(CatalogueEdition edition, CommerceSnapshot snapshot);
+
+    /// <summary>Names what leaves the public site when one snapshot replaces another.</summary>
+    /// <param name="live">The snapshot of the live release.</param>
+    /// <param name="next">The draft about to be published.</param>
+    PublicationRemovals Removals(CommerceSnapshot live, CommerceSnapshot next);
 
     /// <summary>Lists the media hashes a release may serve publicly.</summary>
     /// <param name="snapshot">The released draft.</param>

@@ -62,6 +62,18 @@ public sealed class FilesDeskStore(
             new FileReference(reference.RecordType, reference.RecordId),
             token));
 
+    public async Task DetachAsync(string fileId, DeskFileReference reference, CancellationToken token)
+    {
+        var detached = await references.DetachAsync(
+            Parse(fileId),
+            new FileReference(reference.RecordType, reference.RecordId),
+            token);
+        // Released already, or swept: nothing keeps the bytes for this record either way.
+        detached.Match(
+            () => true,
+            error => error.Type is AppErrorType.NotFound or AppErrorType.FileNotFound ? true : throw Refusal(error));
+    }
+
     public async Task<Uri> LinkAsync(string fileId, int? width, bool download, CancellationToken token)
     {
         var spec = new UrlSpec

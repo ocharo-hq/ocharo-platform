@@ -1,3 +1,5 @@
+using BrandWorkspace.Application.Foundation.Models;
+using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Queries;
 using BrandWorkspace.Domain.Sourcing.Models;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
@@ -8,10 +10,10 @@ namespace BrandWorkspace.Infrastructure.Sourcing.QueryHandlers;
 
 /// <summary>Handles <see cref="SupplierGetAllQuery"/>.</summary>
 public sealed class SupplierGetAllQueryHandler(SourcingService service)
-    : IQueryHandler<SupplierGetAllQuery, AppResult<IReadOnlyList<SupplierSummary>>>
+    : IQueryHandler<SupplierGetAllQuery, AppResult<ListPage<SupplierSummary>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<SupplierSummary>>> HandleAsync(
+    public async ValueTask<AppResult<ListPage<SupplierSummary>>> HandleAsync(
         SupplierGetAllQuery request,
         CancellationToken cancellationToken)
     {
@@ -22,6 +24,6 @@ public sealed class SupplierGetAllQueryHandler(SourcingService service)
             request.Limit,
             request.Offset,
             cancellationToken);
-        return AppResult<IReadOnlyList<SupplierSummary>>.Ok(suppliers);
+        return AppResult<ListPage<SupplierSummary>>.Ok(suppliers);
     }
 }

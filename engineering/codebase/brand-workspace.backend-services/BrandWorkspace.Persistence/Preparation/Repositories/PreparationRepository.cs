@@ -40,6 +40,10 @@ public sealed class PreparationRepository(
     private const string MediaFileJoin =
         "LEFT JOIN preparation.media_files f ON f.organization_id=m.organization_id AND f.media_id=m.id";
 
+    /// <summary>Joins the file id recorded for an export stored before Files.</summary>
+    private const string ExportFileJoin =
+        "LEFT JOIN preparation.export_files f ON f.organization_id=e.organization_id AND f.export_id=e.id";
+
     private const string ImageMissing = "The image was not found.";
 
     private const string DraftMissing = "The draft was not found.";
@@ -506,8 +510,16 @@ public sealed class PreparationRepository(
 
     public async Task<Result<byte[]>> GetExportContentAsync(Guid organizationId, Guid exportId, CancellationToken token)
     {
-        if (await ReadExportAsync(organizationId, exportId, token) is not { } export)
-            return Result<byte[]>.Fail(ExportMissing());
+        const string sql =
+            $"""
+             SELECT e.bytes,COALESCE(e.file_id,f.file_id) AS file_id,e.sha256
+             FROM preparation.exports e {ExportFileJoin}
+             WHERE e.organization_id=@organizationId AND e.id=@exportId
+             """;
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        StoredExportRow? export = await connection.QueryFirstOrDefaultAsync<StoredExportRow>(
+            Command(sql, new { organizationId, exportId }, null, token));
+        if (export is null) return Result<byte[]>.Fail(ExportMissing());
         return Result<byte[]>.Ok(export.Bytes ?? await files.ReadAsync(export.FileId!, export.Sha256, token));
     }
 
@@ -516,23 +528,18 @@ public sealed class PreparationRepository(
         Guid exportId,
         CancellationToken token)
     {
-        if (await ReadExportAsync(organizationId, exportId, token) is not { } export)
-            return Result<ExportFileLookup>.Fail(ExportMissing());
-        return Result<ExportFileLookup>.Ok(new ExportFileLookup(export.FileId));
-    }
-
-    /// <summary>Reads an export's stored bytes, or the Files file that holds them, and their SHA-256.</summary>
-    private async Task<StoredExportRow?> ReadExportAsync(Guid organizationId, Guid exportId, CancellationToken token)
-    {
+        // Without the ZIP's bytes, which a link never needs.
         const string sql =
-            """
-            SELECT e.bytes,COALESCE(e.file_id,f.file_id) AS file_id,e.sha256 FROM preparation.exports e
-            LEFT JOIN preparation.export_files f ON f.organization_id=e.organization_id AND f.export_id=e.id
-            WHERE e.organization_id=@organizationId AND e.id=@exportId
-            """;
+            $"""
+             SELECT COALESCE(e.file_id,f.file_id) AS file_id,e.sha256
+             FROM preparation.exports e {ExportFileJoin}
+             WHERE e.organization_id=@organizationId AND e.id=@exportId
+             """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
-        return await connection.QueryFirstOrDefaultAsync<StoredExportRow>(
+        StoredExportRow? export = await connection.QueryFirstOrDefaultAsync<StoredExportRow>(
             Command(sql, new { organizationId, exportId }, null, token));
+        if (export is null) return Result<ExportFileLookup>.Fail(ExportMissing());
+        return Result<ExportFileLookup>.Ok(new ExportFileLookup(export.FileId));
     }
 
     private static async Task<Result<Draft>> ReadDraftAsync(

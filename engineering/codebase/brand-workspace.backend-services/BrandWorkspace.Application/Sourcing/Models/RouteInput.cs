@@ -1,8 +1,10 @@
+using BrandWorkspace.Domain.Sourcing.Enums;
+
 namespace BrandWorkspace.Application.Sourcing.Models;
 
 /// <summary>Validated, normalized contact route fields; the person must belong to the same supplier.</summary>
 public sealed record RouteInput(
-    string Channel,
+    ContactChannelType Channel,
     string Destination,
     string? Label,
     string? SourceUrl,

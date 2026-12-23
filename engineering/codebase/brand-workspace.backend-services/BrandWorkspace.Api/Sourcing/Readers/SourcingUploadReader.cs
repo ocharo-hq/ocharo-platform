@@ -1,7 +1,7 @@
 using BrandWorkspace.Api.Foundation.Readers;
 using BrandWorkspace.Api.Sourcing.Models;
 using BrandWorkspace.Application.Foundation.Errors;
-using BrandWorkspace.Infrastructure.Sourcing.Services;
+using BrandWorkspace.Domain.Sourcing.Constants;
 using Microsoft.AspNetCore.Http.Features;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -13,7 +13,7 @@ namespace BrandWorkspace.Api.Sourcing.Readers;
 public static class SourcingUploadReader
 {
     /// <summary>Holds the largest upload body: the largest video and room for its fields.</summary>
-    public const int MaximumRequestBytes = SourcingMediaInspector.MaximumVideoBytes + 64 * 1024;
+    public const int MaximumRequestBytes = SourcingMediaConstants.MaximumVideoBytes + 64 * 1024;
 
     /// <summary>Holds the form limits of an upload.</summary>
     private static readonly FormOptions Limits = new()
@@ -59,7 +59,7 @@ public static class SourcingUploadReader
             supplierId = parsed;
         }
         var file = form.Files[0];
-        if (file.Length is <= 0 or > SourcingMediaInspector.MaximumVideoBytes)
+        if (file.Length is <= 0 or > SourcingMediaConstants.MaximumVideoBytes)
             return Result<SourcingUploadForm>.Fail(DeskErrors.TooLarge("Files must contain 1 byte to 64 MiB."));
         using var content = new MemoryStream((int)file.Length);
         await file.CopyToAsync(content, cancellationToken);

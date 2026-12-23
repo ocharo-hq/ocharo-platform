@@ -4,10 +4,12 @@ using System.Text.Json;
 using BrandWorkspace.Application.Commerce.Models;
 using BrandWorkspace.Application.Commerce.Repositories;
 using BrandWorkspace.Application.Commerce.Services;
+using BrandWorkspace.Application.Foundation.Constants;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Domain.Commerce.Models;
 using BrandWorkspace.Persistence.Commerce.Serializers;
 using Dapper;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -26,7 +28,19 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
 
     private const int MaximumEditionBlobBytes = 64 * 1024 * 1024;
 
+    /// <summary>Holds the longest stored draft, in characters of its JSON.</summary>
+    private const int MaximumSnapshotLength = 4_000_000;
+
+    /// <summary>Holds how many removals a refusal's text names; its <c>removed</c> member lists them all.</summary>
+    private const int MaximumNamedRemovals = 10;
+
+    /// <summary>Holds how often a withdrawal runs when PostgreSQL ends it to resolve a deadlock.</summary>
+    private const int WithdrawalAttempts = 3;
+
     private static readonly JsonSerializerOptions Json = CommerceJson.Options;
+
+    /// <summary>Holds parsed release snapshots, which never change, bounded by the characters of their JSON.</summary>
+    private readonly MemoryCache releaseSnapshots = new(new MemoryCacheOptions { SizeLimit = 16_000_000 });
 
     public async Task<Result<CommerceDraftLookup>> GetAsync(Guid organizationId, Guid brandId, CancellationToken token)
     {
@@ -156,11 +170,13 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             && existing.IsActive == edition.IsActive
             && existing.Description == edition.Description)
             return Result<CommerceDraft>.Ok(draft);
+        // A renamed catalogue replaces its old name in the same language; a design's other languages stay.
         var snapshot = draft.Snapshot with
         {
             CatalogueEditions = draft.Snapshot.CatalogueEditions
                 .Where(e => (e.Locale != edition.Locale || e.Slug != edition.Slug)
-                    && (edition.Slug is null || e.SourceDesignId != edition.SourceDesignId))
+                    && (edition.Slug is null || e.Locale != edition.Locale
+                        || e.SourceDesignId != edition.SourceDesignId))
                 .Append(edition)
                 .ToArray()
         };
@@ -181,31 +197,17 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         Guid brandId,
         int expectedRevision,
         string locale,
+        IReadOnlyCollection<Guid> editionIds,
         string note,
+        bool allowRemovals,
         CancellationToken token)
     {
-        return PublishEditionAsync(
+        return PublishDraftAsync(
             new DraftWrite(organizationId, actor, brandId, expectedRevision, null),
             locale,
-            null,
+            editionIds,
             note,
-            token);
-    }
-
-    public Task<Result<CommerceRelease>> PublishCatalogueEditionByIdAsync(
-        Guid organizationId,
-        string actor,
-        Guid brandId,
-        int expectedRevision,
-        Guid editionId,
-        string note,
-        CancellationToken token)
-    {
-        return PublishEditionAsync(
-            new DraftWrite(organizationId, actor, brandId, expectedRevision, null),
-            null,
-            editionId,
-            note,
+            allowRemovals,
             token);
     }
 
@@ -216,7 +218,11 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
     {
         const string sql =
             $"""
-             SELECT {ReleaseColumns} FROM commerce.releases
+             SELECT {ReleaseColumns},
+                 id IS NOT DISTINCT FROM (
+                     SELECT active_release_id FROM commerce.profiles
+                     WHERE organization_id=@organizationId AND brand_id=@brandId) AS is_live
+             FROM commerce.releases
              WHERE organization_id=@organizationId AND brand_id=@brandId
              ORDER BY revision DESC
              """;
@@ -228,32 +234,52 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         return Result<IReadOnlyList<CommerceRelease>>.Ok(rows.Select(row => row.ToRelease()).ToList());
     }
 
-    public async Task<Result<CommerceRelease>> PublishAsync(
+    public Task<Result<CommerceRelease>> PublishAsync(
         Guid organizationId,
         string actor,
         Guid brandId,
         int expectedRevision,
+        IReadOnlyCollection<Guid> editionIds,
         string note,
+        bool allowRemovals,
         CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(note) || note.Length > 1000)
-            return Invalid<CommerceRelease>("Record the reason for publishing (maximum 1000 characters).");
+        return PublishDraftAsync(
+            new DraftWrite(organizationId, actor, brandId, expectedRevision, null),
+            null,
+            editionIds,
+            note,
+            allowRemovals,
+            token);
+    }
+
+    public async Task<Result<CommerceRelease>> ActivateAsync(
+        Guid organizationId,
+        Guid brandId,
+        Guid releaseId,
+        CancellationToken token)
+    {
+        const string releaseSql =
+            $"""
+             SELECT {ReleaseColumns} FROM commerce.releases
+             WHERE organization_id=@organizationId AND brand_id=@brandId AND id=@releaseId AND withdrawn_at IS NULL
+             """;
+        const string headSql =
+            """
+            UPDATE commerce.profiles SET active_release_id=@releaseId
+            WHERE organization_id=@organizationId AND brand_id=@brandId
+            """;
+        var target = new { organizationId, brandId, releaseId };
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
         if (await BrandMissingAsync(connection, transaction, organizationId, brandId, true, token) is { } missing)
             return Result<CommerceRelease>.Fail(missing);
-        if (await ReadAsync(connection, transaction, organizationId, brandId, token) is not { } draft)
-            return Result<CommerceRelease>.Fail(DeskErrors.NotFound("Save the brand draft first."));
-        if (draft.Revision != expectedRevision)
-            return Result<CommerceRelease>.Fail(DeskErrors.Conflict("The draft changed. Review the latest revision."));
-        Result<CommerceRelease> release = await WriteReleaseAsync(
-            connection,
-            transaction,
-            new DraftWrite(organizationId, actor, brandId, draft.Revision, draft.Snapshot),
-            note,
-            token);
-        if (release.IsSuccess) await transaction.CommitAsync(token);
-        return release;
+        ReleaseRow? row = await connection.QueryFirstOrDefaultAsync<ReleaseRow>(
+            Command(releaseSql, target, transaction, token));
+        if (row is null) return Result<CommerceRelease>.Fail(DeskErrors.NotFound("Release unavailable."));
+        await connection.ExecuteAsync(Command(headSql, target, transaction, token));
+        await transaction.CommitAsync(token);
+        return Result<CommerceRelease>.Ok(row.ToRelease() with { IsLive = true });
     }
 
     public async Task<Result> WithdrawAsync(
@@ -264,55 +290,85 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         string reason,
         CancellationToken token)
     {
-        const string withdrawSql =
-            """
-            UPDATE commerce.releases SET withdrawn_at=@now,withdrawn_by=@actor,withdrawal_reason=@reason
-            WHERE organization_id=@organizationId AND brand_id=@brandId AND id=@releaseId AND withdrawn_at IS NULL
-            """;
-        const string headSql =
-            """
-            UPDATE commerce.profiles SET active_release_id=NULL
-            WHERE organization_id=@organizationId AND brand_id=@brandId AND active_release_id=@releaseId
-            """;
-        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 1000)
+        if (!Reason(reason))
             return Result.Fail(DeskErrors.Invalid("A withdrawal reason is required."));
-        await using var connection = await connectionFactory.CreateOpenAsync(token);
-        await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
-        if (await BrandMissingAsync(connection, transaction, organizationId, brandId, true, token) is { } missing)
-            return Result.Fail(missing);
-        var withdrawal = new { organizationId, brandId, releaseId, now = time.GetUtcNow(), actor, reason };
-        if (await connection.ExecuteAsync(Command(withdrawSql, withdrawal, transaction, token)) != 1)
-            return Result.Fail(DeskErrors.NotFound("Active release unavailable."));
-        await connection.ExecuteAsync(Command(headSql, new { organizationId, brandId, releaseId }, transaction, token));
-        await transaction.CommitAsync(token);
-        return Result.Ok();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await WithdrawOnceAsync(organizationId, actor, brandId, releaseId, reason, token);
+            }
+            catch (PostgresException exception) when (exception.SqlState
+                is PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure)
+            {
+                // PostgreSQL rolled the whole attempt back, so running it again is safe.
+                if (attempt == WithdrawalAttempts)
+                    return Result.Fail(DeskErrors.Conflict("The brand is busy. Withdraw the release again shortly."));
+            }
+        }
     }
 
     public async Task<CommerceRelease?> PublicAsync(string slug, Guid? releaseId, CancellationToken token)
     {
-        var columns = string.Join(",", ReleaseColumns.Split(',').Select(column => "r." + column));
-        var sql =
-            $"""
-             SELECT {columns} FROM commerce.releases r
-             JOIN commerce.profiles p ON p.organization_id=r.organization_id AND p.brand_id=r.brand_id
-             WHERE p.public_slug=@slug
-                 AND r.id=COALESCE(@releaseId::uuid,p.active_release_id)
-                 AND r.withdrawn_at IS NULL
-             """;
+        const string sql =
+            """
+            SELECT r.id,r.brand_id,r.revision,r.source_revision,r.published_at,r.note,r.withdrawn_at,
+                r.id IS NOT DISTINCT FROM p.active_release_id AS is_live
+            FROM commerce.releases r
+            JOIN commerce.profiles p ON p.organization_id=r.organization_id AND p.brand_id=r.brand_id
+            WHERE p.public_slug=@slug
+                AND r.id=COALESCE(@releaseId::uuid,p.active_release_id)
+                AND r.withdrawn_at IS NULL
+            """;
+        const string snapshotSql = "SELECT snapshot::text FROM commerce.releases WHERE id=@id";
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         ReleaseRow? row = await connection.QueryFirstOrDefaultAsync<ReleaseRow>(
             Command(sql, new { slug, releaseId }, null, token));
-        return row?.ToRelease();
+        if (row is null) return null;
+        if (!releaseSnapshots.TryGetValue(row.Id, out CommerceSnapshot? snapshot))
+        {
+            var json = await connection.ExecuteScalarAsync<string>(
+                Command(snapshotSql, new { id = row.Id }, null, token));
+            snapshot = JsonSerializer.Deserialize<CommerceSnapshot>(json!, Json)!;
+            releaseSnapshots.Set(row.Id, snapshot, new MemoryCacheEntryOptions { Size = json!.Length });
+        }
+        return row.ToRelease(snapshot!);
     }
 
-    public async Task<CommerceBlob?> BlobAsync(Guid brandId, string sha256, CancellationToken token)
+    public async Task<CommerceBlob?> BlobAsync(
+        Guid brandId,
+        string sha256,
+        bool preferFile,
+        CancellationToken token)
     {
         const string sql =
-            "SELECT content_type,bytes,file_id FROM commerce.media WHERE brand_id=@brandId AND sha256=@sha256";
+            """
+            SELECT content_type,CASE WHEN file_id IS NULL OR NOT @preferFile THEN bytes END AS bytes,file_id
+            FROM commerce.media WHERE brand_id=@brandId AND sha256=@sha256
+            """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         BlobRow? row = await connection.QueryFirstOrDefaultAsync<BlobRow>(
-            Command(sql, new { brandId, sha256 }, null, token));
+            Command(sql, new { brandId, sha256, preferFile }, null, token));
         return row is null ? null : new CommerceBlob(sha256, row.ContentType, row.Bytes ?? [], row.FileId);
+    }
+
+    public async Task<CommerceBlob?> FindMediaAsync(
+        Guid organizationId,
+        Guid brandId,
+        string sha256,
+        CancellationToken token)
+    {
+        const string sql =
+            """
+            SELECT m.content_type,m.file_id
+            FROM commerce.media m
+            JOIN preparation.brands b ON b.id=m.brand_id
+            WHERE b.organization_id=@organizationId AND m.brand_id=@brandId AND m.sha256=@sha256
+            """;
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        BlobRow? row = await connection.QueryFirstOrDefaultAsync<BlobRow>(
+            Command(sql, new { organizationId, brandId, sha256 }, null, token));
+        return row is null ? null : new CommerceBlob(sha256, row.ContentType, [], row.FileId);
     }
 
     public async Task<string?> MediaFileAsync(Guid brandId, string sha256, CancellationToken token)
@@ -376,14 +432,54 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         return Result<IReadOnlyList<CreativeImport>>.Ok(imports);
     }
 
-    /// <summary>Publishes a saved catalogue edition, first approving it when its owner has not yet.</summary>
-    private async Task<Result<CommerceRelease>> PublishEditionAsync(
-        DraftWrite target,
-        string? locale,
-        Guid? editionId,
-        string note,
+    /// <summary>Withdraws a release and clears the brand's head in one transaction.</summary>
+    private async Task<Result> WithdrawOnceAsync(
+        Guid organizationId,
+        string actor,
+        Guid brandId,
+        Guid releaseId,
+        string reason,
         CancellationToken token)
     {
+        const string withdrawSql =
+            """
+            UPDATE commerce.releases SET withdrawn_at=@now,withdrawn_by=@actor,withdrawal_reason=@reason
+            WHERE organization_id=@organizationId AND brand_id=@brandId AND id=@releaseId AND withdrawn_at IS NULL
+            """;
+        const string headSql =
+            """
+            UPDATE commerce.profiles SET active_release_id=NULL
+            WHERE organization_id=@organizationId AND brand_id=@brandId AND active_release_id=@releaseId
+            """;
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
+        if (await BrandMissingAsync(connection, transaction, organizationId, brandId, true, token) is { } missing)
+            return Result.Fail(missing);
+        var withdrawal = new { organizationId, brandId, releaseId, now = time.GetUtcNow(), actor, reason };
+        if (await connection.ExecuteAsync(Command(withdrawSql, withdrawal, transaction, token)) != 1)
+            return Result.Fail(DeskErrors.NotFound("Active release unavailable."));
+        await connection.ExecuteAsync(Command(headSql, new { organizationId, brandId, releaseId }, transaction, token));
+        await transaction.CommitAsync(token);
+        return Result.Ok();
+    }
+
+    /// <summary>Publishes the draft, first approving the named editions its owner has not approved yet.</summary>
+    /// <param name="target">The brand, actor and revision the owner saw.</param>
+    /// <param name="locale">The language whose unnamed edition is approved too, if any.</param>
+    /// <param name="editionIds">The editions to approve.</param>
+    /// <param name="note">The reason for publishing.</param>
+    /// <param name="allowRemovals">Whether what the live release serves may leave the public site.</param>
+    /// <param name="token">The token that cancels the publish.</param>
+    private async Task<Result<CommerceRelease>> PublishDraftAsync(
+        DraftWrite target,
+        string? locale,
+        IReadOnlyCollection<Guid> editionIds,
+        string note,
+        bool allowRemovals,
+        CancellationToken token)
+    {
+        if (!Reason(note))
+            return Invalid<CommerceRelease>("Record the reason for publishing (maximum 1000 characters).");
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
         if (await BrandMissingAsync(connection, transaction, target.OrganizationId, target.BrandId, true, token)
@@ -393,27 +489,33 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             return Result<CommerceRelease>.Fail(DeskErrors.NotFound("Save the brand draft first."));
         if (draft.Revision != target.ExpectedRevision)
             return Result<CommerceRelease>.Fail(DeskErrors.Conflict("The draft changed. Review the latest revision."));
-        var edition = draft.Snapshot.CatalogueEditions.SingleOrDefault(e => editionId is not null
-            ? e.Id == editionId
-            : e.Locale == locale && e.Slug is null);
-        if (edition is null)
+        var named = editionIds.ToHashSet();
+        var ofLocale = draft.Snapshot.CatalogueEditions
+            .FirstOrDefault(e => locale is not null && e.Locale == locale && e.Slug is null);
+        if (locale is not null && ofLocale is null)
         {
             return Result<CommerceRelease>.Fail(
                 DeskErrors.NotFound("Attach a saved catalogue edition for this language first."));
         }
-        if (!rules.EditionEligible(edition, draft.Snapshot)
-            || (edition.PdfSha256 is not null && !rules.PdfEligible(edition, draft.Snapshot)))
+        if (ofLocale is not null) named.Add(ofLocale.Id);
+        var chosen = draft.Snapshot.CatalogueEditions.Where(e => named.Contains(e.Id)).ToArray();
+        if (chosen.Length != named.Count)
+        {
+            return Result<CommerceRelease>.Fail(DeskErrors.NotFound(
+                "The draft holds no such catalogue edition; it may have been prepared again. Reload the draft."));
+        }
+        if (chosen.FirstOrDefault(e => !rules.EditionPublishable(e, draft.Snapshot)) is { } refused)
         {
             return Invalid<CommerceRelease>(
-                "This edition contains inactive or unconfirmed products. "
-                + "Prepare a new edition after reviewing its language.");
+                $"The edition '{refused.Slug ?? refused.Title}' ({refused.Locale}) contains inactive or unconfirmed "
+                + "products. Prepare a new edition after reviewing its language.");
         }
-        if (!edition.ApprovedForPublication)
+        if (chosen.Any(e => !e.ApprovedForPublication))
         {
             var approved = draft.Snapshot with
             {
                 CatalogueEditions = draft.Snapshot.CatalogueEditions
-                    .Select(e => e.Id == edition.Id ? e with { ApprovedForPublication = true } : e)
+                    .Select(e => named.Contains(e.Id) ? e with { ApprovedForPublication = true } : e)
                     .ToArray()
             };
             Result<CommerceDraft> written = await WriteDraftAsync(
@@ -432,6 +534,7 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             transaction,
             target with { ExpectedRevision = draft.Revision, Snapshot = draft.Snapshot },
             note,
+            allowRemovals,
             token);
         if (release.IsSuccess) await transaction.CommitAsync(token);
         return release;
@@ -470,6 +573,9 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             """;
         var snapshot = draft.Snapshot!;
         rules.Validate(snapshot);
+        // Measured as stored: the options that write it leave every script's letters unescaped.
+        var json = JsonSerializer.Serialize(snapshot, Json);
+        if (json.Length > MaximumSnapshotLength) return Invalid<CommerceDraft>("Draft is too large.");
         var revision = checked(draft.ExpectedRevision + 1);
         var now = time.GetUtcNow();
         var profile = new { organizationId = draft.OrganizationId, brandId = draft.BrandId, revision, now };
@@ -509,7 +615,7 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             organizationId = draft.OrganizationId,
             brandId = draft.BrandId,
             revision,
-            snapshot = JsonSerializer.Serialize(snapshot, Json),
+            snapshot = json,
             actor = draft.Actor,
             now,
         };
@@ -523,14 +629,25 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         DbTransaction transaction,
         DraftWrite draft,
         string note,
+        bool allowRemovals,
         CancellationToken token)
     {
-        const string mediaSql = "SELECT 1 FROM commerce.media WHERE brand_id=@brandId AND sha256=@sha256";
+        const string mediaSql =
+            "SELECT count(*)::int FROM commerce.media WHERE brand_id=@brandId AND sha256 = ANY(@hashes)";
+        const string liveSql =
+            """
+            SELECT r.snapshot::text FROM commerce.profiles p
+            JOIN commerce.releases r ON r.id=p.active_release_id AND r.withdrawn_at IS NULL
+            WHERE p.organization_id=@organizationId AND p.brand_id=@brandId
+            """;
         const string duplicateSql =
             """
-            SELECT 1 FROM commerce.releases
-            WHERE organization_id=@organizationId AND brand_id=@brandId AND source_revision=@sourceRevision
-                AND withdrawn_at IS NULL
+            SELECT r.revision,r.id IS NOT DISTINCT FROM p.active_release_id AS is_live
+            FROM commerce.releases r
+            JOIN commerce.profiles p ON p.organization_id=r.organization_id AND p.brand_id=r.brand_id
+            WHERE r.organization_id=@organizationId AND r.brand_id=@brandId AND r.source_revision=@sourceRevision
+                AND r.withdrawn_at IS NULL
+            ORDER BY is_live DESC, r.revision DESC LIMIT 1
             """;
         const string versionSql =
             """
@@ -550,33 +667,35 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
                 @releaseId,@organizationId,@brandId,@revision,@sourceRevision,@snapshot::jsonb,@note,@actor,
                 @publishedAt)
             """;
-        if (string.IsNullOrWhiteSpace(note) || note.Length > 1000)
-            return Invalid<CommerceRelease>("Record the reason for publishing (maximum 1000 characters).");
         var snapshot = draft.Snapshot!;
         var organizationId = draft.OrganizationId;
         var brandId = draft.BrandId;
         var sourceRevision = draft.ExpectedRevision;
         rules.Validate(snapshot);
-        var approvedHashes = rules.ApprovedHashes(snapshot)
+        var hashes = rules.ApprovedHashes(snapshot)
             .Concat(snapshot.CatalogueEditions.Where(e => e.ApprovedForPublication).SelectMany(EditionHashes))
-            .Distinct();
-        foreach (var hash in approvedHashes)
-        {
-            int? stored = await connection.ExecuteScalarAsync<int?>(
-                Command(mediaSql, new { brandId, sha256 = hash }, transaction, token));
-            if (stored is null)
-            {
-                return Invalid<CommerceRelease>(
-                    "Approved image bytes are missing; attach the image before publishing.");
-            }
-        }
-        int? duplicate = await connection.ExecuteScalarAsync<int?>(
+            .Distinct()
+            .ToArray();
+        int stored = await connection.ExecuteScalarAsync<int>(
+            Command(mediaSql, new { brandId, hashes }, transaction, token));
+        if (stored != hashes.Length)
+            return Invalid<CommerceRelease>("Approved image bytes are missing; attach the image before publishing.");
+        HeldRevisionRow? held = await connection.QueryFirstOrDefaultAsync<HeldRevisionRow>(
             Command(duplicateSql, new { organizationId, brandId, sourceRevision }, transaction, token));
-        if (duplicate is not null)
+        if (held is not null)
         {
-            return Result<CommerceRelease>.Fail(
-                DeskErrors.Conflict("This draft revision already has an active release."));
+            return Result<CommerceRelease>.Fail(DeskErrors.Conflict(held.IsLive
+                ? $"Release {held.Revision} of this draft revision is already live."
+                : $"Release {held.Revision} already holds this draft revision and is not live; activate it instead."));
         }
+        if (!allowRemovals
+            && await connection.ExecuteScalarAsync<string?>(
+                Command(liveSql, new { organizationId, brandId }, transaction, token)) is { } live
+            && rules.Removals(JsonSerializer.Deserialize<CommerceSnapshot>(live, Json)!, snapshot) is
+            {
+                Names.Count: > 0,
+            } removals)
+            return Result<CommerceRelease>.Fail(WouldRemove(removals));
         var revision = await connection.ExecuteScalarAsync<int>(
             Command(versionSql, new { organizationId, brandId }, transaction, token));
         var release = new CommerceRelease(
@@ -586,7 +705,8 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             sourceRevision,
             time.GetUtcNow(),
             note.Trim(),
-            snapshot);
+            snapshot,
+            IsLive: true);
         try
         {
             var head = new { organizationId, brandId, slug = snapshot.Slug, releaseId = release.Id };
@@ -651,6 +771,30 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         return new CommerceDraft(brandId, row.CurrentRevision, snapshot, row.UpdatedAt);
     }
 
+    /// <summary>Refuses a publish that takes something off the public site, naming it and the way on.</summary>
+    private static AppError WouldRemove(PublicationRemovals removals)
+    {
+        var named = string.Join(", ", removals.Names.Take(MaximumNamedRemovals));
+        if (removals.Names.Count > MaximumNamedRemovals)
+            named += $" and {removals.Names.Count - MaximumNamedRemovals} more";
+        var advice = removals.ApprovableEditionIds.Count > 0
+            ? "To keep a catalogue that was prepared again, approve its edition in the same publish (editionIds); "
+                + "to let the rest go, publish with allowRemovals."
+            : "Restore it in the draft first, or publish with allowRemovals to let it go.";
+        return DeskErrors.ReasonedConflict(
+            $"Publishing would remove {named} from the public site. {advice}",
+            ProblemReasonConstants.PublicationWouldRemove,
+            new Dictionary<string, object?>
+            {
+                ["removed"] = removals.Names,
+                ["approvableEditionIds"] = removals.ApprovableEditionIds,
+            });
+    }
+
+    /// <summary>Tells whether a publish or withdrawal reason can be recorded.</summary>
+    private static bool Reason(string? text) =>
+        !string.IsNullOrWhiteSpace(text) && text.Length <= 1000 && !text.Contains('\0');
+
     private static IEnumerable<string> EditionHashes(CatalogueEdition edition)
     {
         IEnumerable<string> pdf = edition.PdfSha256 is { } hash ? [hash] : [];
@@ -688,6 +832,13 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         public DateTimeOffset UpdatedAt { get; init; }
     }
 
+    /// <summary>The release that already holds a draft revision.</summary>
+    private sealed class HeldRevisionRow
+    {
+        public int Revision { get; init; }
+        public bool IsLive { get; init; }
+    }
+
     /// <summary>One stored release, as its columns read.</summary>
     private sealed class ReleaseRow
     {
@@ -699,8 +850,14 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         public string Note { get; init; } = string.Empty;
         public string Snapshot { get; init; } = string.Empty;
         public DateTimeOffset? WithdrawnAt { get; init; }
+        public bool IsLive { get; init; }
 
         public CommerceRelease ToRelease()
+        {
+            return ToRelease(JsonSerializer.Deserialize<CommerceSnapshot>(Snapshot, Json)!);
+        }
+
+        public CommerceRelease ToRelease(CommerceSnapshot snapshot)
         {
             return new CommerceRelease(
                 Id,
@@ -709,8 +866,9 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
                 SourceRevision,
                 PublishedAt,
                 Note,
-                JsonSerializer.Deserialize<CommerceSnapshot>(Snapshot, Json)!,
-                WithdrawnAt);
+                snapshot,
+                WithdrawnAt,
+                IsLive);
         }
     }
 

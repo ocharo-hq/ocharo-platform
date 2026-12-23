@@ -8,7 +8,11 @@ using BrandWorkspace.Application.Access.Repositories;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
+using BrandWorkspace.Domain.Sourcing.Constants;
+using BrandWorkspace.Domain.Sourcing.Enums;
 using BrandWorkspace.Domain.Sourcing.Models;
+using Microsoft.Extensions.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Infrastructure.Sourcing.Services;
@@ -20,7 +24,8 @@ public sealed partial class SourcingImportService(
     ISourcingRepository repository,
     SourcingValidationService validation,
     SourcingMediaInspector inspector,
-    SourcingService sourcing)
+    SourcingService sourcing,
+    ILogger<SourcingImportService> logger)
 {
     public const string Format = "ocharo.sourcing-import.v1";
     private const long MaximumBundleBytes = 16 * 1024 * 1024;
@@ -30,10 +35,8 @@ public sealed partial class SourcingImportService(
         MaxDepth = 16
     };
 
-    /// <summary>
-    /// Imports the bundle; a supplier, person or route Desk refuses stops the import with that error, while a refused
-    /// media file only counts as a failure.
-    /// </summary>
+    /// <summary>Imports the bundle and reports each record; an invalid bundle writes nothing.</summary>
+    /// <remarks>A refused media file only counts; a cancel or another failed write stops the import here.</remarks>
     public async Task<Result<SourcingImportReport>> ImportAsync(
         OrganizationAccess access,
         string bundlePath,
@@ -44,128 +47,170 @@ public sealed partial class SourcingImportService(
         PlannedBundle plan = await ReadAsync(bundlePath, token);
         var report = new SourcingImportReport(dryRun, plan.Source);
         var supplierIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        SourcingImportCounts counts = report.Suppliers;
+        string current = "bundle";
 
-        foreach (PlannedSupplier planned in plan.Suppliers)
+        try
         {
-            Supplier? supplier = await repository.FindSupplierByKeyAsync(access.OrganizationId, planned.Key, token);
-            if (supplier is null)
+            foreach (PlannedSupplier planned in plan.Suppliers)
             {
-                report.Suppliers.Created++;
-                if (!dryRun)
+                (counts, current) = (report.Suppliers, $"supplier {planned.Key}");
+                Supplier? supplier = await repository.FindSupplierByKeyAsync(access.OrganizationId, planned.Key, token);
+                if (supplier is null)
                 {
-                    Result<Supplier> created = await repository.CreateSupplierAsync(
-                        access.OrganizationId,
-                        access.UserId,
-                        planned.Key,
-                        planned.Input,
-                        token);
-                    if (created.IsFailure(out AppError? error, out supplier))
-                        return Result<SourcingImportReport>.Fail(error);
-                }
-            }
-            else report.Suppliers.Existing++;
-            if (supplier is not null) supplierIds[planned.Key] = supplier.Id;
-
-            var personIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
-            foreach (PlannedPerson person in planned.People)
-            {
-                SupplierPerson? existing = supplier?.People.FirstOrDefault(candidate =>
-                    string.Equals(candidate.Name, person.Input.Name, StringComparison.OrdinalIgnoreCase));
-                if (existing is not null)
-                {
-                    report.People.Existing++;
-                    personIds[person.Key] = existing.Id;
-                    continue;
-                }
-                report.People.Created++;
-                if (dryRun || supplier is null) continue;
-                Result<SupplierPerson> created = await repository.CreatePersonAsync(
-                    access.OrganizationId,
-                    access.UserId,
-                    supplier.Id,
-                    person.Input,
-                    token);
-                if (created.IsFailure(out AppError? error, out var added))
-                    return Result<SourcingImportReport>.Fail(error);
-                personIds[person.Key] = added.Id;
-            }
-
-            // An imported route never replaces a primary route chosen in Desk.
-            bool hasPrimary = supplier?.Routes.Any(route => route.IsPrimary) ?? false;
-            foreach (PlannedRoute route in planned.Routes)
-            {
-                if (supplier?.Routes.Any(existing => existing.Channel == route.Input.Channel
-                        && existing.Destination == route.Input.Destination) == true)
-                {
-                    report.Routes.Existing++;
-                    continue;
-                }
-                report.Routes.Created++;
-                if (dryRun || supplier is null) continue;
-                RouteInput input = route.Input with
-                {
-                    IsPrimary = route.Input.IsPrimary && !hasPrimary,
-                    PersonId = route.PersonKey is not null && personIds.TryGetValue(route.PersonKey, out Guid personId)
-                        ? personId
-                        : null
-                };
-                Result<ContactRoute> created = await repository.CreateRouteAsync(
-                    access.OrganizationId,
-                    access.UserId,
-                    supplier.Id,
-                    input,
-                    token);
-                if (created.IsFailure(out AppError? error, out _)) return Result<SourcingImportReport>.Fail(error);
-                hasPrimary |= input.IsPrimary;
-            }
-        }
-
-        foreach (PlannedMedia media in plan.Media)
-        {
-            try
-            {
-                byte[] bytes = await File.ReadAllBytesAsync(media.Path, token);
-                InspectedMedia content = await inspector.InspectAsync(bytes, token);
-                if (media.Sha256 is not null && media.Sha256 != content.Sha256)
-                    throw DeskErrors.Invalid("The file's SHA-256 differs from the bundle.").ToException();
-                if (await repository.FindMediaBySha256Async(access.OrganizationId, content.Sha256, token) is not null)
-                {
-                    report.Media.Existing++;
-                    continue;
-                }
-                if (!dryRun)
-                {
-                    Guid? supplierId = media.SupplierKey is not null
-                        && supplierIds.TryGetValue(media.SupplierKey, out Guid id)
-                            ? id
-                            : null;
-                    var item = new NewSourcingMedia(
-                        supplierId,
-                        content,
-                        media.Capture,
-                        media.OriginalName,
-                        media.Caption,
-                        media.SourceLabel,
-                        media.SourceMessageId,
-                        media.ReceivedAt);
-                    Result<SourcingMediaUpload> stored = await sourcing.StoreAsync(access, item, token);
-                    if (stored is Result<SourcingMediaUpload>.Failure refused)
+                    if (!dryRun)
                     {
-                        report.Media.Failed++;
-                        report.Failures.Add(new SourcingImportFailure(media.Reference, refused.Error.Message));
+                        Result<Supplier> created = await repository.CreateSupplierAsync(
+                            access.OrganizationId,
+                            access.UserId,
+                            planned.Key,
+                            planned.Input,
+                            token);
+                        if (created.IsFailure(out AppError? error, out supplier)) throw error.ToException();
+                    }
+                    report.Suppliers.Created++;
+                }
+                else report.Suppliers.Existing++;
+                if (supplier is not null) supplierIds[planned.Key] = supplier.Id;
+
+                var personIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
+                foreach (PlannedPerson person in planned.People)
+                {
+                    (counts, current) = (report.People, $"supplier {planned.Key} person {person.Key}");
+                    SupplierPerson? existing = supplier?.People.FirstOrDefault(candidate =>
+                        string.Equals(candidate.Name, person.Input.Name, StringComparison.OrdinalIgnoreCase));
+                    if (existing is not null)
+                    {
+                        report.People.Existing++;
+                        personIds[person.Key] = existing.Id;
                         continue;
                     }
+                    if (!dryRun && supplier is not null)
+                    {
+                        Result<SupplierPerson> created = await repository.CreatePersonAsync(
+                            access.OrganizationId,
+                            access.UserId,
+                            supplier.Id,
+                            person.Input,
+                            token);
+                        if (created.IsFailure(out AppError? error, out var added)) throw error.ToException();
+                        personIds[person.Key] = added.Id;
+                    }
+                    report.People.Created++;
                 }
-                report.Media.Created++;
-                report.Media.Bytes += bytes.Length;
+
+                // An imported route never replaces a primary route chosen in Desk.
+                bool hasPrimary = supplier?.Routes.Any(route => route.IsPrimary) ?? false;
+                foreach (PlannedRoute route in planned.Routes)
+                {
+                    (counts, current) = (report.Routes, $"supplier {planned.Key} route {Label(route.Input.Channel)}");
+                    if (supplier?.Routes.Any(existing => existing.Channel == route.Input.Channel
+                            && existing.Destination == route.Input.Destination) == true)
+                    {
+                        report.Routes.Existing++;
+                        continue;
+                    }
+                    if (!dryRun && supplier is not null)
+                    {
+                        RouteInput input = route.Input with
+                        {
+                            IsPrimary = route.Input.IsPrimary && !hasPrimary,
+                            PersonId = route.PersonKey is not null
+                                && personIds.TryGetValue(route.PersonKey, out Guid personId)
+                                    ? personId
+                                    : null
+                        };
+                        Result<ContactRoute> created = await repository.CreateRouteAsync(
+                            access.OrganizationId,
+                            access.UserId,
+                            supplier.Id,
+                            input,
+                            token);
+                        if (created.IsFailure(out AppError? error, out _)) throw error.ToException();
+                        hasPrimary |= input.IsPrimary;
+                    }
+                    report.Routes.Created++;
+                }
             }
-            catch (Exception exception) when (exception is AppException or IOException or UnauthorizedAccessException)
+
+            foreach (PlannedMedia media in plan.Media)
             {
-                report.Media.Failed++;
-                report.Failures.Add(new SourcingImportFailure(media.Reference, exception.Message));
+                (counts, current) = (report.Media, media.Reference);
+                try
+                {
+                    await ImportMediaAsync(access, media, supplierIds, report, token);
+                }
+                catch (Exception exception) when (exception
+                    is AppException or IOException or UnauthorizedAccessException)
+                {
+                    report.Media.Failed++;
+                    report.Failures.Add(new SourcingImportFailure(media.Reference, exception.Message));
+                }
             }
         }
+        catch (Exception exception)
+        {
+            // What was written stays in Desk, and this report is the only record of it.
+            LogImportStopped(exception, current);
+            counts.Failed++;
+            report.Aborted = true;
+            report.Failures.Add(new SourcingImportFailure(current, exception switch
+            {
+                AppException => exception.Message,
+                OperationCanceledException => "The import was cancelled here; run it again to finish.",
+                _ => $"{exception.GetType().Name}; the log has the cause.",
+            }));
+        }
         return Result<SourcingImportReport>.Ok(report);
+    }
+
+    /// <summary>Stores one bundle media file unless Desk already holds its bytes.</summary>
+    private async Task ImportMediaAsync(
+        OrganizationAccess access,
+        PlannedMedia media,
+        IReadOnlyDictionary<string, Guid> supplierIds,
+        SourcingImportReport report,
+        CancellationToken token)
+    {
+        if (new FileInfo(media.Path).Length > SourcingMediaConstants.MaximumVideoBytes)
+            throw DeskErrors.TooLarge("Files must be at most 64 MiB.").ToException();
+        byte[] bytes = await File.ReadAllBytesAsync(media.Path, token);
+        string sha256 = SourcingMediaInspector.Hash(bytes);
+        if (media.Sha256 is not null && media.Sha256 != sha256)
+            throw DeskErrors.Invalid("The file's SHA-256 differs from the bundle.").ToException();
+        SourcingMedia? existing = report.DryRun
+            ? await repository.FindMediaBySha256Async(access.OrganizationId, sha256, token)
+            : await sourcing.KeepMediaAsync(access, sha256, token);
+        if (existing is not null)
+        {
+            report.Media.Existing++;
+            return;
+        }
+        InspectedMedia content = await inspector.InspectAsync(bytes, sha256, token);
+        if (!report.DryRun)
+        {
+            Guid? supplierId = media.SupplierKey is not null && supplierIds.TryGetValue(media.SupplierKey, out Guid id)
+                ? id
+                : null;
+            var item = new NewSourcingMedia(
+                supplierId,
+                content,
+                media.Capture,
+                media.OriginalName,
+                media.Caption,
+                media.SourceLabel,
+                media.SourceMessageId,
+                media.ReceivedAt);
+            Result<SourcingMediaUpload> stored = await sourcing.StoreAsync(access, item, token);
+            if (stored is Result<SourcingMediaUpload>.Failure refused)
+            {
+                report.Media.Failed++;
+                report.Failures.Add(new SourcingImportFailure(media.Reference, refused.Error.Message));
+                return;
+            }
+        }
+        report.Media.Created++;
+        report.Media.Bytes += bytes.Length;
     }
 
     /// <summary>Validates the whole bundle before any write; structural errors stop the import.</summary>
@@ -206,7 +251,7 @@ public sealed partial class SourcingImportService(
                     item.City,
                     item.Website,
                     item.Notes);
-                if (input.Stage == "qualified")
+                if (input.Stage == SupplierStageType.Qualified)
                 {
                     throw DeskErrors.Invalid("Imports never mark a supplier qualified; review it in Desk.")
                         .ToException();
@@ -241,7 +286,8 @@ public sealed partial class SourcingImportService(
                     if (routes.Any(existing => existing.Input.Channel == routeInput.Channel
                             && existing.Input.Destination == routeInput.Destination))
                     {
-                        throw DeskErrors.Invalid($"Route {routeInput.Channel} {routeInput.Destination} is repeated.")
+                        var channel = Label(routeInput.Channel);
+                        throw DeskErrors.Invalid($"Route {channel} {routeInput.Destination} is repeated.")
                             .ToException();
                     }
                     routes.Add(new PlannedRoute(routeInput, route.PersonKey));
@@ -285,7 +331,13 @@ public sealed partial class SourcingImportService(
         return new PlannedBundle(document.Source, suppliers, media);
     }
 
-    [GeneratedRegex("^[a-f0-9]{64}$")]
+    private static string Label(ContactChannelType channel) =>
+        EnumNameMapper<ContactChannelType>.ToLabel(channel, CaseStyle.Snake);
+
+    [LoggerMessage(EventId = 8340, Level = LogLevel.Error, Message = "The sourcing import stopped at {Item}")]
+    private partial void LogImportStopped(Exception exception, string item);
+
+    [GeneratedRegex(@"^[a-f0-9]{64}\z")]
     private static partial Regex Sha256Pattern();
 
     private sealed record PlannedBundle(
@@ -304,7 +356,7 @@ public sealed partial class SourcingImportService(
         string? SupplierKey,
         string Path,
         string? Sha256,
-        string Capture,
+        MediaCaptureType Capture,
         string OriginalName,
         string Caption,
         string? SourceLabel,

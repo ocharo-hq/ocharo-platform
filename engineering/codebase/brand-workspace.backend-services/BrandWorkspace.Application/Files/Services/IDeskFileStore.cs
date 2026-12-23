@@ -30,6 +30,9 @@ public interface IDeskFileStore
     /// <summary>Attaches one more record to a file already in Files; attaching twice is a no-op.</summary>
     Task AttachAsync(string fileId, DeskFileReference reference, CancellationToken token);
 
+    /// <summary>Releases one record's hold on a file; a hold or a file already gone is a no-op.</summary>
+    Task DetachAsync(string fileId, DeskFileReference reference, CancellationToken token);
+
     /// <summary>
     /// Issues a link valid for <see cref="DeskFiles.LinkLifetime"/>: a variant at least <paramref name="width"/> wide
     /// when asked, saved under the file's name when <paramref name="download"/>.

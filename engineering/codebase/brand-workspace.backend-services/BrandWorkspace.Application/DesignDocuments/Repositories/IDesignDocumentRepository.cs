@@ -1,4 +1,5 @@
 using BrandWorkspace.Application.DesignDocuments.Models;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -7,7 +8,8 @@ namespace BrandWorkspace.Application.DesignDocuments.Repositories;
 /// <summary>Stores organization-qualified documents with serialized, immutable revision transitions.</summary>
 public interface IDesignDocumentRepository
 {
-    Task<IReadOnlyList<DesignDocumentSummary>> GetDocumentsAsync(
+    /// <summary>Lists a page of the organization's documents, the latest saved first, and how many there are.</summary>
+    Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         Guid organizationId,
         string? kind,
         bool includeArchived,

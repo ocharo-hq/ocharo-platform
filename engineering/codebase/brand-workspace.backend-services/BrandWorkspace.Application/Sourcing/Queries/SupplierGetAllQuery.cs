@@ -1,4 +1,6 @@
 using BrandWorkspace.Application.Access.Models;
+using BrandWorkspace.Application.Foundation.Models;
+using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Domain.Sourcing.Models;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -6,7 +8,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace BrandWorkspace.Application.Sourcing.Queries;
 
 /// <summary>Represents a query to list the organization's suppliers, searched and paged.</summary>
-public sealed record SupplierGetAllQuery : IQuery<AppResult<IReadOnlyList<SupplierSummary>>>
+public sealed record SupplierGetAllQuery : IQuery<AppResult<ListPage<SupplierSummary>>>
 {
     /// <summary>Gets the caller's resolved organization membership.</summary>
     public required OrganizationAccess Access { get; init; }

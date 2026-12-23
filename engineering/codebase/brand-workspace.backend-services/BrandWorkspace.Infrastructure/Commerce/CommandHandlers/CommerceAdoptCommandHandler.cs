@@ -4,9 +4,11 @@ using BrandWorkspace.Application.Commerce.Repositories;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Domain.Commerce.Models;
 using BrandWorkspace.Infrastructure.Commerce.Services;
+using BrandWorkspace.Infrastructure.Commerce.Settings;
 using BrandWorkspace.Infrastructure.Foundation.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -20,6 +22,7 @@ public sealed class CommerceAdoptCommandHandler(
     ICommerceRepository repository,
     LegacyCommerceReader reader,
     CommerceMediaFiles media,
+    IOptionsSnapshot<CommerceAdoptionSettings> adoption,
     IConfiguration configuration,
     IHostEnvironment environment)
     : ICommandHandler<CommerceAdoptCommand, AppResult<CommerceDraft>>
@@ -36,8 +39,7 @@ public sealed class CommerceAdoptCommandHandler(
             return AppResult<CommerceDraft>.Fail(DeskErrors.Forbidden("Owner approval is required."));
         var organizationId = request.Access.OrganizationId;
         // Global preserved data may only enter the explicitly bound organization. Check before donor access.
-        if (!Guid.TryParse(configuration["Commerce:AdoptionOrganizationId"], out var adoptionOrganizationId)
-            || adoptionOrganizationId == Guid.Empty || adoptionOrganizationId != organizationId)
+        if (adoption.Value.AdoptingOrganization != organizationId)
         {
             return AppResult<CommerceDraft>.Fail(
                 DeskErrors.Forbidden("Preserved source adoption is not enabled for this organization."));
@@ -52,7 +54,7 @@ public sealed class CommerceAdoptCommandHandler(
             return AppResult<CommerceDraft>.Fail(
                 DeskErrors.Conflict("Adoption is only allowed into an empty brand draft."));
         }
-        var root = configuration["Commerce:SourceRoot"];
+        var root = adoption.Value.SourceRoot;
         if (string.IsNullOrWhiteSpace(root))
         {
             if (!environment.IsLocalRun(configuration))

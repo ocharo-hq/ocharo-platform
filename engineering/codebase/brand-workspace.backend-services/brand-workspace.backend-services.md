@@ -1,6 +1,6 @@
 # Backend foundation
 
-*Last updated: 2026-11-10*
+*Last updated: 2026-12-23*
 
 .NET 11 API and independent worker, with PostgreSQL-owned technical diagnostics.
 The API exposes no business mutation and starts no job processor. Authentication,
@@ -55,10 +55,14 @@ built host without serving, and its exit code is the process's; anything else se
 
 A verb's stdout carries only its own output; the host's logs go to stderr.
 
-The API owns Desk's schema. Serving applies pending embedded SQL migrations (SDK checksum
-journal, PostgreSQL advisory lock `8264001`) before it listens, deployed included, so `/health`
-never reports ready ahead of them. An unreachable database is retried ten times, two seconds apart;
-any other migration failure aborts startup. The `migrate` verb applies the same sets and exits.
+The API owns Desk's schema (embedded SQL migrations, SDK checksum journal, PostgreSQL advisory lock `8264001`).
+Before it listens, a local run applies the pending ones; a deployed run only verifies the recorded level and refuses
+to start on a database that does not match its build, so the deploy's `migrate` step comes first. A boot tries to
+reach PostgreSQL ten times, two seconds apart. Migration `015` adds the query indexes and the commerce bounds beside
+the serving release: indexes build concurrently and constraints are validated after they are added. Stored rows that
+break a bound stop it before it changes anything, naming each rule; a stopped run is safe to run again. Its foreign-key
+step takes both tables at once or tries again, 20 seconds in each of the runner's three attempts, so it never deadlocks
+with a publish or a withdrawal.
 The worker never applies Desk's schema and refuses to start before it exists; the executing worker
 installs the job queue's own schema (Hangfire's idempotent installer) as it builds its storage.
 The API serves HTTPS `8264` only (Ocharo's HTTPS-only override; `8265` stays reserved);
@@ -85,6 +89,29 @@ Deployed targets run as `Production`. The API trusts `X-Forwarded-For`, `-Proto`
 loopback and the addresses in `Deployment:TrustedProxies` (a JSON array; default empty). On the shared VPS
 the target sets it to the ingress, `["172.30.0.2"]`, so sign-in sees HTTPS and the public host.
 
+## Settings the boot checks
+
+A value that breaks its rule refuses the start and fails `config check`. The API takes `ImageProcessing`,
+`Files:BaseUrl` and `Commerce` from the environment too; every other key below comes from a settings file.
+
+| Key | Default | Rule |
+|---|---|---|
+| `Worker:HeartbeatInterval` | `00:00:05` | above zero (worker) |
+| `Worker:HeartbeatStaleAfter` | `00:00:30` | above zero (API); above the interval (worker) |
+| `Worker:HeartbeatRetention` | `1.00:00:00` | above the staleness (worker) |
+| `Worker:QueuePollInterval` | `00:00:01` | above zero (worker) |
+| `Worker:WorkerCount` | `1` | above zero (worker) |
+| `Files:BaseUrl` | unset | an absolute HTTP or HTTPS URL |
+| `Files:BackfillTimeout` | `00:02:00` | above zero, at most one day |
+| `Commerce:AdoptionOrganizationId` | unset | no rule: anything but a non-empty id keeps adoption off |
+| `Commerce:SourceRoot` | unset | names the preserved sources; a local run defaults to the repository's |
+| `ImageProcessing:WorkerBaseUrl` | unset | HTTPS, or HTTP on loopback or a single-label container name |
+| `ImageProcessing:WorkerKey` | unset | 16 to 512 characters when a worker is set |
+| `RateLimits:Policies:public:PermitLimit` | `600` | above zero; requests one client may make to the public routes in a window |
+| `RateLimits:Policies:public:Window` | `00:01:00` | above zero |
+
+The API and the worker read `Worker:HeartbeatStaleAfter` each from its own settings: keep them equal.
+
 ## Harmless durable probe
 
 ```sh
@@ -110,8 +137,10 @@ does not consume pending work.
 ## HTTP contract
 
 The host boots on the be sdk's `AddApiDefaults`/`UseApiDefaults` (service name `brand-workspace`): Serilog, proxy-aware
-hosting, the secure headers, compression, the SPA bundle and its fallback, and `/health`. OTLP export, rate limiting,
-output caching, the embedder policy and the HTTPS redirect stay off, as before. Every response carries the SDK's secure
+hosting, the secure headers, compression, the SPA bundle and its fallback, and `/health`. OTLP export, the host-wide
+rate limit, output caching, the embedder policy and the HTTPS redirect stay off. The anonymous routes under
+`/api/public/` are limited per client IP, an IPv6 caller by its /64 network (policy `public`, `429` beyond it), a server
+that reads them counting as one client; Blog and Marketing read Catalogue and Brand, not Desk. Every response carries the SDK's secure
 headers, `Cross-Origin-Resource-Policy: same-origin` included; the public brand routes (`/api/public/v1/brands/{slug}/…`)
 answer `cross-origin` instead, because Blog and Marketing pages embed their media and edition files.
 
@@ -120,14 +149,20 @@ Every route is a sealed controller under its domain's `Controllers/` that sends 
 resolves the member's access from the Identity claims and projects them into Desk. Answers are `{ "data": … }` on the SDK
 JSON (`AddControllersWithSdkJson`: camelCase, null members left out, enums as camelCase strings); failures are the SDK's
 problem details, `detail` the message and `code` the error kind (`Validation`, `NotFound`, `Conflict`, `Forbidden`, …).
-Desk's status mapper answers 413 for an oversized body, 415 for an unsupported image type and 502 for a call WoD Files
-refused. Dictionary keys travel as written, so size labels such as `XL` keep their case; the commerce draft reads
+Desk's status mapper answers 413 for an oversized body (a chunked one the server cuts included), 415 for an
+unsupported image type and 502 for a call WoD Files refused. An unreachable or full database answers 503, a timed-out
+one 504 and a unique violation 409. Dictionary keys travel as written, so size labels such as `XL` keep their case; the commerce draft reads
 `{}` before its first save, and the public brand routes answer their payload bare, as Marketing and Blog read it.
+The lists of designs, drafts, preparation images, suppliers and supplier media send `X-Total-Count`, the size of the
+whole list; designs, suppliers and supplier media take `limit` and `offset`. A design in the list carries
+`cover { background, brandId, imageSha256 }` from its first active page. A publish that would take something off the
+public site answers 409 with `reason: "publication_would_remove"`
+([catalogue outputs](../../architecture/catalogue-outputs.md#preparation-release-and-history)).
 Commerce's stored snapshots keep their own JSON (`CommerceJson`: nulls written). Below the handlers, validators and repositories raise catalog errors
 (`DeskErrors`) that the mediator's exception-mapping interceptor returns as failures.
 
-- `GET /health`: the boot bundle's endpoint, anonymous: `200 Healthy` once PostgreSQL answers and Desk's
-  schema is in place, else `503 Unhealthy`. No schema creation occurs during this check.
+- `GET /health`: the boot bundle's endpoint, anonymous: `200 Healthy` once PostgreSQL answers and the tables the
+  routes read are in place, else `503 Unhealthy`. No schema creation occurs during this check.
 - `GET /api/system/status` (`SystemController`): HTTP `200` with this schema when persistence is ready, `503`
   problem JSON otherwise; `version` is the informational version:
 
@@ -143,8 +178,9 @@ Commerce's stored snapshots keep their own JSON (`CommerceJson`: nulls written).
 
 `worker.lastSeenAtUtc` is left out while no heartbeat exists.
 
-The worker stores a heartbeat every five seconds. No heartbeat means `waiting`;
-one within 30 seconds means `healthy`; an older or future timestamp means `stale`.
+The worker stores a heartbeat every `Worker:HeartbeatInterval` and each beat drops the rows of workers silent
+for longer than `Worker:HeartbeatRetention`. No heartbeat means `waiting`; one no older than
+`Worker:HeartbeatStaleAfter` means `healthy`; an older or future timestamp means `stale`.
 This is worker-process liveness, not provider readiness or proof that a particular
 job succeeded. A database outage produces HTTP `503`, never a fabricated heartbeat.
 Unknown `/api` paths, including dotted paths and non-GET methods, return JSON `404`.
@@ -173,6 +209,7 @@ through Ocharo's Identity on its own.
 
 - Desk keeps no accounts, sessions or memberships: `[OrganizationAccess]` reads the role from the claims and projects the
   person and organization into `access.users` and `access.organizations`, which the records' foreign keys need.
+  A changed name or email is followed; a name is cut to 120 characters, and an email over 256 is stored as none.
 - Migration `013-identity-cutover` (a contract, `since` `v0.2.7`) dropped Desk's own sign-in storage with its rows:
   `access.sessions`, `memberships`, the `sso_*` and `telegram_*` tables and the six EF `identity_*` tables. The `011`
   reserved for it stays a gap: deployed databases already held `012-files`, and the migrator refuses a pending ordinal
@@ -195,14 +232,19 @@ migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives 
 | `commerce.media` | `desk.commerce-media:{brand_id}/{sha256}` | the member route answers bytes (design export); the public media and edition assets redirect |
 | `sourcing.media_contents` | `desk.sourcing-media:{organization_id}/{sha256}` | content redirects; the thumbnail redirects to the 480 px variant, and no thumbnail bytes are stored |
 
-- every route keeps its own access decision and its `no-store`; a link lives 15 minutes.
+- every route keeps its own access decision and, thumbnails aside, its `no-store`; a link lives 15 minutes.
+- `/media/{id}/thumbnail` and `/brands/{brandId}/commerce/media/{sha256}/thumbnail` open to whoever reads the original and
+  answer at most 480 px: a redirect to the file's variant, else a WebP made from the PostgreSQL bytes, two at a time.
+  Browsers keep them privately: a redirect for 10 minutes, a WebP for a day. A PDF has none (`404`). Load them with
+  `<img>`: the redirect sends no CORS header.
 - migration `012-files` adds `file_id` beside each `bytes` column and drops its `NOT NULL`. The immutable preparation rows
   never change: a row stored before Files gets its file id in an insert-only `media_files` or `export_files` record.
 - the commerce attach references the preparation image's file instead of copying its bytes.
-- the boot fills file ids for rows stored before Files: a `desk` file in Files with the row's SHA-256 and its own
-  reference. Until then the row reads its PostgreSQL bytes; an unreachable Files leaves the boot running.
-- a person's request calls Files with their exchanged token (the BFF session); the `import sourcing` verb, the boot and
-  anonymous routes call it as Desk, by client credentials of `Identity:Client`. The worker touches no media.
+- after the start, a background run fills file ids for rows stored before Files: a `desk` file in Files with the row's
+  SHA-256 and its own reference. It stops after `Files:BackfillTimeout`; until filled, a row reads its PostgreSQL bytes,
+  and an unreachable Files never holds the start back.
+- a person's request calls Files with their exchanged token (the BFF session); the `import sourcing` verb, the backfill
+  and anonymous routes call it as Desk, by client credentials of `Identity:Client`. The worker touches no media.
 - with `Files:BaseUrl` unset, every byte stays in PostgreSQL as before.
 
 ## SDK adoption boundary
@@ -221,9 +263,22 @@ private SDK API was introduced. Shared SDK files were not changed.
 Application schema migration uses public `AddDatabaseBespokeMigrations(assembly)`
 and `AddDataSourceConnectionFactory`. The executing worker installs the Hangfire schema, through
 Hangfire's own idempotent installer; the API registers no job client. No EF model competes
-for schema ownership, so the SDK's EF startup runner does not apply; the SDK's bespoke startup
-helper needs `AddPostgresPersistence`, so the host calls the same runner directly.
+for schema ownership, so the SDK's EF startup runner does not apply; the host starts through the SDK's
+`MigrateBespokeOnStartupAsync`.
 Forwarded headers come from the boot bundle, trusting loopback and `Deployment:TrustedProxies`. The Data Protection
 key ring uses the SDK's `AddPersistentDataProtection`: application name `DataProtection:ApplicationName`, else
 `brand-workspace:{Environment}`; key directory `DataProtection:KeysPath`, else, on a local run only, the user's
 application-data folder `brand-workspace/{Environment}/keys`.
+
+## Log events
+
+Source-generated, each with an id of its own; a new event takes the next free id of its owner's range.
+
+| EventId | Owner | Level | Event |
+|---|---|---|---|
+| 8300 | API startup (8300-8319) | Warning | runtime config leaves out a malformed address |
+| 8301 | API startup | Warning | database not reached, the boot tries again |
+| 8320 | Files backfill (8320-8339) | Warning | WoD Files refused the listing |
+| 8321 | Files backfill | Information | file ids filled, rows still waiting |
+| 8322 | Files backfill | Warning | the run stopped on a failure or its time bound |
+| 8340 | Sourcing import (8340-8359) | Error | the import stopped at an item |

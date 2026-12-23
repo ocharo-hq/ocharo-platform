@@ -1,6 +1,7 @@
 using BrandWorkspace.Api.Access.Filters;
 using BrandWorkspace.Api.Commerce.Models;
 using BrandWorkspace.Api.Commerce.Readers;
+using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Application.Commerce.Commands;
 using BrandWorkspace.Application.Commerce.Queries;
@@ -115,6 +116,19 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
+    /// <summary>Opens a brand image's thumbnail, for an img: a redirect to its Files variant, else a WebP.</summary>
+    [HttpGet("brands/{brandId:guid}/commerce/media/{sha256}/thumbnail")]
+    public async Task<IActionResult> OpenThumbnail(Guid brandId, string sha256, CancellationToken cancellationToken)
+    {
+        var result = await sender.SendAsync(new CommerceThumbnailOpenQuery
+        {
+            Access = OrganizationAccessFilter.GetAccess(HttpContext),
+            BrandId = brandId,
+            Sha256 = sha256,
+        }, cancellationToken);
+        return result.Match<IActionResult>(ok => this.Thumbnail(ok.Data), fail => this.ToProblem(fail.Error));
+    }
+
     /// <summary>Attaches a catalogue edition from its artifacts, sent as multipart form data.</summary>
     [HttpPost("brands/{brandId:guid}/commerce/catalogue-editions")]
     [DisableFormValueModelBinding]
@@ -149,6 +163,8 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             ExpectedRevision = request.ExpectedRevision,
             EditionId = editionId,
             Note = request.Note,
+            AllowRemovals = request.AllowRemovals,
+            EditionIds = request.EditionIds ?? [],
         }, cancellationToken);
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
@@ -170,6 +186,8 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             ExpectedRevision = request.ExpectedRevision,
             Locale = locale,
             Note = request.Note,
+            AllowRemovals = request.AllowRemovals,
+            EditionIds = request.EditionIds ?? [],
         }, cancellationToken);
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
@@ -201,7 +219,26 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             BrandId = brandId,
             ExpectedRevision = request.ExpectedRevision,
             Note = request.Note,
+            AllowRemovals = request.AllowRemovals,
+            EditionIds = request.EditionIds ?? [],
         }, cancellationToken);
+        return result.Match<IActionResult>(
+            ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
+            fail => this.ToProblem(fail.Error));
+    }
+
+    /// <summary>Makes an earlier release the live one again.</summary>
+    [HttpPost("brands/{brandId:guid}/commerce/releases/{releaseId:guid}/activate")]
+    public async Task<IActionResult> Activate(Guid brandId, Guid releaseId, CancellationToken cancellationToken)
+    {
+        var result = await sender.SendAsync(
+            new ReleaseActivateCommand
+            {
+                Access = OrganizationAccessFilter.GetAccess(HttpContext),
+                BrandId = brandId,
+                ReleaseId = releaseId,
+            },
+            cancellationToken);
         return result.Match<IActionResult>(
             ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
             fail => this.ToProblem(fail.Error));

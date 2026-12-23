@@ -1,6 +1,6 @@
 # Sourcing contract — suppliers, contacts and shared media
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
 ## Increment
 
@@ -34,10 +34,16 @@ Country is ISO 3166-1 alpha-2 upper case. Blank optional strings normalize to `n
 |---|---|---|---|
 | `image/jpeg`, `image/png`, `image/webp` | SDK probe decodes one frame ≤ 8192 px per side, ≤ 50 MP | 20 MiB | WebP thumbnail ≤ 480 px (auto-oriented), width/height, EXIF `takenAt`, `hasLocation`, 64-bit perceptual hash |
 | `application/pdf` | starts with `%PDF-` | 25 MiB | none |
-| `video/mp4` | bytes 4–7 are `ftyp` | 64 MiB | none |
+| `video/mp4` | an `ftyp` box with an MP4 major or compatible brand (`isom`, `iso2`–`iso6`, `mp41`, `mp42`, `avc1`, `M4V `) | 64 MiB | none |
 
+- HEIC, AVIF and QuickTime files share the `ftyp` box; each is refused with its format named.
 - SHA-256 is computed server-side over the original bytes; an upload whose hash already exists in the
-  organization returns the existing item with `duplicate: true` and stores nothing.
+  organization returns the existing item with `duplicate: true` before any decoding and stores nothing; it takes
+  the item's WoD Files reference again, in case an interrupted delete had released it.
+- Deleting an item also releases its WoD Files copy. Files removes a released copy only when its own instance sets
+  `Files:Policies:desk:OrphanRetention`; without that setting it keeps the copy for ever. When Files cannot be
+  reached the delete answers 503 and the item stays. A run without Files answers 503 for a file-only item.
+- A delete that has begun finishes even when the browser leaves.
 - Near duplicates: images whose perceptual hashes differ by ≤ 6 bits are returned as `nearDuplicateIds`;
   they are warnings, never automatic merges.
 - Original bytes are served unchanged (GPS included) to members only; `hasLocation` lets the UI warn
@@ -49,7 +55,7 @@ Base: `/api/organizations/{organizationId}/sourcing`. Reads need membership; wri
 
 | Method | Path | Body / query | Returns `data` |
 |---|---|---|---|
-| GET | `/suppliers` | `query?`, `stage?`, `limit` (≤ 200, default 50), `offset` | `SupplierSummary[]` ordered by name |
+| GET | `/suppliers` | `query?`, `stage?`, `limit` (≤ 200, default 50), `offset` | `SupplierSummary[]` ordered by name; `X-Total-Count` header |
 | POST | `/suppliers` | `{ name, stage?, country?, city?, website?, notes? }` | `Supplier` |
 | GET | `/suppliers/{supplierId}` | — | `Supplier` |
 | PUT | `/suppliers/{supplierId}` | `{ expectedRevision, name, stage, country, city, website, notes }` | `Supplier` |
@@ -59,7 +65,7 @@ Base: `/api/organizations/{organizationId}/sourcing`. Reads need membership; wri
 | POST | `/suppliers/{supplierId}/routes` | `{ channel, destination, label?, sourceUrl?, verified, isPrimary, personId?, notes? }` | `ContactRoute` |
 | PUT | `/routes/{routeId}` | `{ expectedRevision, channel, destination, label, sourceUrl, verified, isPrimary, personId, notes }` | `ContactRoute` |
 | DELETE | `/routes/{routeId}` | `expectedRevision` query | `{ id }` |
-| GET | `/media` | `supplierId?` or `unassigned=true`, `limit` (≤ 200, default 100), `offset` | `SourcingMedia[]`, newest `receivedAt` first, then newest upload |
+| GET | `/media` | `supplierId?` or `unassigned=true`, `limit` (≤ 200, default 100), `offset` | `SourcingMedia[]`, newest `receivedAt` first, then newest upload; `X-Total-Count` header |
 | GET | `/media/summary` | — | `{ total, unassigned }` |
 | POST | `/media` | multipart: one `file`; optional `supplierId`, `capture` (default `original`), `caption` | `{ media: SourcingMedia, duplicate, nearDuplicateIds }` |
 | PUT | `/media/{mediaId}` | `{ expectedRevision, supplierId, capture, caption }` | `SourcingMedia` |
@@ -126,6 +132,8 @@ existing suppliers (by `key`), people (by supplier + case-insensitive name), rou
 channel + destination) and media (by SHA-256) are counted as `existing` and never overwritten, so edits
 made in Desk survive a re-import. A declared `sha256` that differs from the file's bytes fails that item.
 `--dry-run` validates and reports without writing.
+A refused media file counts as a failure and the import goes on. Any other failed write stops it: the summary still
+prints what was written, with `aborted: true` and the failed record, and the command exits `2`.
 `--actor` names a person Desk has seen sign in through Ocharo's Identity: their Identity user id (`sub`),
 or the email their sign-in carried when one person holds it. Ocharo people sign in by phone and carry no email, so
 the id is what works for them. Identity keeps every role, and a verb runs without a sign-in, so the person imports as

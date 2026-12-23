@@ -1,6 +1,7 @@
 using BrandWorkspace.Api.Access.Filters;
 using BrandWorkspace.Api.DesignDocuments.Models;
 using BrandWorkspace.Api.DesignDocuments.Readers;
+using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Application.DesignDocuments.Commands;
 using BrandWorkspace.Application.DesignDocuments.Queries;
@@ -39,7 +40,7 @@ public sealed class DesignDocumentsController(ISender sender) : ControllerBase
             Offset = offset ?? 0,
         }, cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<DesignDocumentSummary>>.Ok(ok.Data)),
+            ok => this.OkPage(ok.Data),
             fail => this.ToProblem(fail.Error));
     }
 

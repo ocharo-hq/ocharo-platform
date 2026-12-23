@@ -3,25 +3,15 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using System.Text.RegularExpressions;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
+using BrandWorkspace.Domain.Sourcing.Constants;
+using BrandWorkspace.Domain.Sourcing.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 
 namespace BrandWorkspace.Infrastructure.Sourcing.Services;
 
 /// <summary>Normalizes and bounds sourcing fields before they reach organization-scoped persistence.</summary>
 public sealed partial class SourcingValidationService
 {
-    public static readonly IReadOnlyList<string> Stages = [
-        "lead",
-        "contacted",
-        "replied",
-        "quoted",
-        "qualified",
-        "dropped",
-    ];
-    public static readonly IReadOnlyList<string> Channels =
-        ["whatsapp", "email", "phone", "form", "website", "instagram", "facebook", "telegram", "marketplace", "other"];
-    public static readonly IReadOnlyList<string> Captures = ["original", "screenshot", "derived"];
-    public const int MaximumAssignedMedia = 200;
-
     public SupplierInput Supplier(
         string? name,
         string? stage,
@@ -31,20 +21,20 @@ public sealed partial class SourcingValidationService
         string? notes)
     {
         return new SupplierInput(
-            Required(name, "Supplier name", 160),
-            Stage(stage ?? "lead"),
+            Required(name, "Supplier name", SourcingConstants.SupplierNameMaxLength),
+            stage is null ? SupplierStageType.Lead : Stage(stage),
             Country(country),
-            Optional(city, "City", 120),
+            Optional(city, "City", SourcingConstants.CityMaxLength),
             Url(website, "Website"),
-            Text(notes, "Notes", 8000));
+            Text(notes, "Notes", SourcingConstants.SupplierNotesMaxLength));
     }
 
     public PersonInput Person(string? name, string? role, string? notes)
     {
         return new PersonInput(
-            Required(name, "Person name", 160),
-            Optional(role, "Role", 120),
-            Text(notes, "Notes", 4000));
+            Required(name, "Person name", SourcingConstants.PersonNameMaxLength),
+            Optional(role, "Role", SourcingConstants.RoleMaxLength),
+            Text(notes, "Notes", SourcingConstants.NotesMaxLength));
     }
 
     public RouteInput Route(
@@ -57,54 +47,42 @@ public sealed partial class SourcingValidationService
         Guid? personId,
         string? notes)
     {
-        string validatedChannel = Channel(channel);
+        ContactChannelType validatedChannel = Channel(channel);
         return new RouteInput(
             validatedChannel,
             Destination(validatedChannel, destination),
-            Optional(label, "Label", 120),
+            Optional(label, "Label", SourcingConstants.RouteLabelMaxLength),
             Url(sourceUrl, "Source link"),
             verified,
             isPrimary,
             personId,
-            Text(notes, "Notes", 4000));
+            Text(notes, "Notes", SourcingConstants.NotesMaxLength));
     }
 
     public MediaUpdateInput Media(Guid? supplierId, string? capture, string? caption)
     {
-        return new MediaUpdateInput(supplierId, Capture(capture), Text(caption, "Caption", 2000));
+        return new MediaUpdateInput(supplierId, Capture(capture), Caption(caption));
     }
 
-    public string Stage(string? value)
+    public SupplierStageType Stage(string? value) => Member<SupplierStageType>(value?.Trim())
+        ?? throw Invalid("Choose a supplier stage: " + Labels<SupplierStageType>() + ".");
+
+    public SupplierStageType? StageFilter(string? value) => string.IsNullOrWhiteSpace(value) ? null : Stage(value);
+
+    public ContactChannelType Channel(string? value) => Member<ContactChannelType>(value?.Trim())
+        ?? throw Invalid("Choose a contact channel: " + Labels<ContactChannelType>() + ".");
+
+    public MediaCaptureType Capture(string? value)
     {
-        string stage = value?.Trim() ?? "";
-        return Stages.Contains(stage)
-            ? stage
-            : throw Invalid("Choose a supplier stage: " + string.Join(", ", Stages) + ".");
+        return string.IsNullOrWhiteSpace(value)
+            ? MediaCaptureType.Original
+            : Member<MediaCaptureType>(value.Trim())
+                ?? throw Invalid("Capture must be original, screenshot or derived.");
     }
 
-    public string? StageFilter(string? value) => string.IsNullOrWhiteSpace(value) ? null : Stage(value);
+    public string Caption(string? value) => Text(value, "Caption", SourcingMediaConstants.CaptionMaxLength);
 
-    public string Channel(string? value)
-    {
-        string channel = value?.Trim() ?? "";
-        return Channels.Contains(channel)
-            ? channel
-            : throw Invalid("Choose a contact channel: " + string.Join(", ", Channels) + ".");
-    }
-
-    public string Capture(string? value)
-    {
-        string capture = string.IsNullOrWhiteSpace(value) ? "original" : value.Trim();
-        return Captures.Contains(capture) ? capture : throw Invalid("Capture must be original, screenshot or derived.");
-    }
-
-    public string Caption(string? value) => Text(value, "Caption", 2000);
-
-    public string? Query(string? value)
-    {
-        string? query = Optional(value, "Search", 120);
-        return query;
-    }
+    public string? Query(string? value) => Optional(value, "Search", SourcingConstants.SearchMaxLength);
 
     public string? Key(string? value)
     {
@@ -113,9 +91,11 @@ public sealed partial class SourcingValidationService
             : throw Invalid("Import keys use 1–64 lowercase letters, digits and hyphens.");
     }
 
-    public string? SourceLabel(string? value) => Optional(value, "Source label", 200);
+    public string? SourceLabel(string? value) =>
+        Optional(value, "Source label", SourcingMediaConstants.SourceLabelMaxLength);
 
-    public string? SourceMessageId(string? value) => Optional(value, "Source message", 200);
+    public string? SourceMessageId(string? value) =>
+        Optional(value, "Source message", SourcingMediaConstants.SourceMessageMaxLength);
 
     /// <summary>
     /// Keeps only the final file name segment and replaces characters that are unsafe in headers or paths.
@@ -128,12 +108,15 @@ public sealed partial class SourcingValidationService
             .Select(character => char.IsControl(character) || character is ':' or '"' ? '_' : character)
             .ToArray());
         if (name is "" or "." or "..") name = "upload";
-        return name.Length <= 255 ? name : name[..255];
+        const int maximum = SourcingMediaConstants.OriginalNameMaxLength;
+        if (name.Length <= maximum) return name;
+        // Cutting between the two halves of a pair leaves text PostgreSQL's encoder refuses.
+        return name[..(char.IsHighSurrogate(name[maximum - 1]) ? maximum - 1 : maximum)];
     }
 
     public void Page(int limit, int offset)
     {
-        if (limit is < 1 or > 200 || offset is < 0 or > 1000000)
+        if (limit is < 1 or > SourcingConstants.PageMaxLimit || offset is < 0 or > SourcingConstants.PageMaxOffset)
             throw Invalid("Limit must be 1 to 200 and offset must be 0 to 1000000.");
     }
 
@@ -144,26 +127,26 @@ public sealed partial class SourcingValidationService
 
     public IReadOnlyList<Guid> MediaIds(IReadOnlyList<Guid>? ids)
     {
-        if (ids is null || ids.Count is < 1 or > MaximumAssignedMedia)
-            throw Invalid($"Select 1 to {MaximumAssignedMedia} media items.");
+        if (ids is null || ids.Count is < 1 or > SourcingMediaConstants.MaximumAssignedMedia)
+            throw Invalid($"Select 1 to {SourcingMediaConstants.MaximumAssignedMedia} media items.");
         return ids.Distinct().ToArray();
     }
 
-    private string Destination(string channel, string? value)
+    private string Destination(ContactChannelType channel, string? value)
     {
-        string destination = Required(value, "Destination", 512);
+        string destination = Required(value, "Destination", SourcingConstants.DestinationMaxLength);
         switch (channel)
         {
-            case "whatsapp" or "phone":
+            case ContactChannelType.Whatsapp or ContactChannelType.Phone:
                 string number = PhoneSeparators().Replace(destination, "");
                 return PhonePattern().IsMatch(number) ? number
                     : throw Invalid("Phone and WhatsApp destinations need 6 to 20 digits, optionally starting with +.");
-            case "email":
+            case ContactChannelType.Email:
                 string email = destination.ToLowerInvariant();
-                return email.Length <= 254 && EmailPattern().IsMatch(email)
+                return email.Length <= SourcingConstants.EmailMaxLength && EmailPattern().IsMatch(email)
                     ? email
                     : throw Invalid("Enter a valid email address.");
-            case "website" or "form" or "marketplace":
+            case ContactChannelType.Website or ContactChannelType.Form or ContactChannelType.Marketplace:
                 return Url(destination, "Destination")!;
             default:
                 return destination;
@@ -183,10 +166,28 @@ public sealed partial class SourcingValidationService
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         string url = value.Trim();
-        if (url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+        if (url.Length > SourcingConstants.UrlMaxLength || url.Any(char.IsControl)
+            || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
             || uri.Scheme is not ("http" or "https") || string.IsNullOrEmpty(uri.Host))
             throw Invalid($"{field} must be an http or https address.");
         return url;
+    }
+
+    /// <summary>Gets the member a wire label names, spelled exactly; none otherwise.</summary>
+    private static TEnum? Member<TEnum>(string? label)
+        where TEnum : struct, Enum
+    {
+        return EnumNameMapper<TEnum>.TryParse(label, CaseStyle.Snake, out var value)
+            && EnumNameMapper<TEnum>.ToLabel(value, CaseStyle.Snake) == label
+                ? value
+                : null;
+    }
+
+    private static string Labels<TEnum>()
+        where TEnum : struct, Enum
+    {
+        return string.Join(", ", Enum.GetValues<TEnum>()
+            .Select(value => EnumNameMapper<TEnum>.ToLabel(value, CaseStyle.Snake)));
     }
 
     private static string Required(string? value, string field, int maximum)
@@ -214,18 +215,18 @@ public sealed partial class SourcingValidationService
 
     private static AppException Invalid(string message) => DeskErrors.Invalid(message).ToException();
 
-    [GeneratedRegex("^[a-z0-9][a-z0-9-]{0,63}$")]
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{0,63}\z")]
     private static partial Regex KeyPattern();
 
-    [GeneratedRegex("^[A-Z]{2}$")]
+    [GeneratedRegex(@"^[A-Z]{2}\z")]
     private static partial Regex CountryPattern();
 
     [GeneratedRegex(@"[\s\-().]")]
     private static partial Regex PhoneSeparators();
 
-    [GeneratedRegex(@"^\+?[0-9]{6,20}$")]
+    [GeneratedRegex(@"^\+?[0-9]{6,20}\z")]
     private static partial Regex PhonePattern();
 
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+\z")]
     private static partial Regex EmailPattern();
 }

@@ -1,10 +1,12 @@
 using BrandWorkspace.Api.Access.Filters;
+using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Api.Foundation.Models;
 using BrandWorkspace.Api.Sourcing.Models;
 using BrandWorkspace.Api.Sourcing.Readers;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Sourcing.Commands;
+using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Queries;
 using BrandWorkspace.Domain.Sourcing.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -43,7 +45,7 @@ public sealed class SourcingController(ISender sender) : ControllerBase
             Offset = offset ?? 0,
         }, cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<SupplierSummary>>.Ok(ok.Data)),
+            ok => this.OkPage(ok.Data),
             fail => this.ToProblem(fail.Error));
     }
 
@@ -246,7 +248,7 @@ public sealed class SourcingController(ISender sender) : ControllerBase
             Offset = offset ?? 0,
         }, cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<SourcingMedia>>.Ok(ok.Data)),
+            ok => this.OkPage(ok.Data),
             fail => this.ToProblem(fail.Error));
     }
 

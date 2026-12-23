@@ -42,9 +42,7 @@ public static class PublicProjection
     {
         CommerceRules.Require(CatalogueLanguages.Supported(locale), "Choose a supported catalogue language.");
         var allowed = r.Snapshot.Products.Where(p => ProductPublicationEligibility.Eligible(p, locale)).ToArray();
-        var visibleEditions = r.Snapshot.CatalogueEditions
-            .Where(e => e.ApprovedForPublication && CommerceRules.EditionEligible(e, r.Snapshot))
-            .ToArray();
+        var visibleEditions = CommerceRules.ServedEditions(r.Snapshot).ToArray();
         return new
         {
             schemaVersion = 1,

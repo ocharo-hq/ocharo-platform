@@ -25,7 +25,9 @@ public sealed class ReleasePublishCommandHandler(ICommerceRepository repository)
             request.Access.UserId,
             request.BrandId,
             request.ExpectedRevision,
+            request.EditionIds,
             request.Note,
+            request.AllowRemovals,
             cancellationToken);
         return release.ToAppResult();
     }

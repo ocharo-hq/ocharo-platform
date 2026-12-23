@@ -7,6 +7,7 @@ using BrandWorkspace.Infrastructure.Commerce.Services;
 using System.Text.Json;
 using BrandWorkspace.Application.DesignDocuments.Models;
 using BrandWorkspace.Application.DesignDocuments.Repositories;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -20,7 +21,7 @@ public sealed class DesignDocumentService(
     DesignDocumentValidationService validation,
     ICommerceRepository commerce)
 {
-    public Task<IReadOnlyList<DesignDocumentSummary>> GetDocumentsAsync(
+    public Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         OrganizationAccess access,
         string? kind,
         bool includeArchived,

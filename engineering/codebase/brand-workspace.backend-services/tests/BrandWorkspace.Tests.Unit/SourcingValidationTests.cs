@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using AwesomeAssertions;
 using BrandWorkspace.Application.Preparation.Models;
+using BrandWorkspace.Domain.Sourcing.Enums;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
 using Xunit;
 
@@ -39,7 +40,7 @@ public sealed class SourcingValidationTests
     {
         var input = _validation.Supplier("  Kashweave ", null, "in", " ", "", null);
         input.Name.Should().Be("Kashweave");
-        input.Stage.Should().Be("lead");
+        input.Stage.Should().Be(SupplierStageType.Lead);
         input.Country.Should().Be("IN");
         input.City.Should().BeNull();
         input.Website.Should().BeNull();

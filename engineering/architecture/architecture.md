@@ -1,6 +1,6 @@
 # Architecture
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
 ## Product and runtime boundaries
 
@@ -49,8 +49,8 @@ The worker is a separate executable; its normal host consumes durable
 PostgreSQL jobs. A client-only diagnostic command submits harmless probes without starting a worker.
 
 Schema changes have one explicit owner: the API executable's `migrate` verb, packaged as the
-one-shot Compose migration service; the API also applies pending migrations as it boots, and the executing
-worker installs only its own queue schema. The selected shared SDK supports embedded SQL migrations with PostgreSQL locking, so the
+one-shot Compose migration service; a deployed API only verifies the recorded level as it boots (a local run applies
+pending migrations), and the executing worker installs only its own queue schema. The selected shared SDK supports embedded SQL migrations with PostgreSQL locking, so the
 foundation does not carry the template's SQLite initialization path. Desk keeps no accounts: people sign in
 through Ocharo's WoD Identity, and Desk projects each signed-in person and organization into `access.users` and
 `access.organizations` for its records' foreign keys. Migration `013-identity-cutover` dropped the sign-in storage

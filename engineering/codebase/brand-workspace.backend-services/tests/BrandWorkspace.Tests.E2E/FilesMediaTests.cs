@@ -8,10 +8,12 @@ using AwesomeAssertions;
 using BrandWorkspace.Api;
 using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Application.Access.Repositories;
+using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Domain.Commerce.Models;
 using BrandWorkspace.Domain.Preparation.Enums;
 using BrandWorkspace.Domain.Preparation.Models;
+using BrandWorkspace.Infrastructure.Files.BackgroundServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -170,6 +172,15 @@ public sealed class FilesMediaTests(PreparationDatabaseFixture fixture) : IClass
         {
             member.StatusCode.Should().Be(HttpStatusCode.OK, "the design export fetch()es this route into a blob");
             (await member.Content.ReadAsByteArrayAsync()).Should().Equal(bytes);
+        }
+        foreach (var original in new[] { $"{path}/media/{mediaId}", $"{commerce}/media/{sha}" })
+        {
+            using var thumbnail = await client.GetAsync($"{original}/thumbnail");
+            thumbnail.StatusCode.Should().Be(HttpStatusCode.Redirect, original);
+            thumbnail.Headers.Location.Should().Be(TestFiles.Link(image.Id, 480));
+            thumbnail.Headers.CacheControl!.Private.Should().BeTrue();
+            thumbnail.Headers.CacheControl.MaxAge.Should()
+                .BeLessThan(DeskFiles.LinkLifetime, "a cached redirect must not outlive its link");
         }
 
         var snapshot = JsonSerializer.Deserialize<CommerceSnapshot>(
@@ -445,6 +456,10 @@ public sealed class FilesMediaTests(PreparationDatabaseFixture fixture) : IClass
         await using (var migrated = Host(moved))
         {
             using var client = await fixture.LoginAsync(migrated, owner);
+            await migrated.Services.GetServices<IHostedService>()
+                .OfType<DeskFilesBackfillBackgroundService>()
+                .Single()
+                .ExecuteTask!;
             (await RowAsync(
                 "SELECT file_id FROM preparation.media_files WHERE organization_id=$1 AND media_id=$2",
                 owner.OrganizationId,

@@ -19,4 +19,10 @@ public sealed record ReleasePublishCommand : ICommand<AppResult<CommerceRelease>
 
     /// <summary>Gets the reason for publishing.</summary>
     public required string Note { get; init; }
+
+    /// <summary>Gets the prepared editions this publish approves.</summary>
+    public IReadOnlyList<Guid> EditionIds { get; init; } = [];
+
+    /// <summary>Gets whether what the live release serves may leave the public site.</summary>
+    public bool AllowRemovals { get; init; }
 }

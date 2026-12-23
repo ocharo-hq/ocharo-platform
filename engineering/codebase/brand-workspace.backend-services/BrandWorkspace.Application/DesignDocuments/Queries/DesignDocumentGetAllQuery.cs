@@ -1,4 +1,5 @@
 using BrandWorkspace.Application.Access.Models;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -6,7 +7,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace BrandWorkspace.Application.DesignDocuments.Queries;
 
 /// <summary>Represents a query to list the organization's editor documents without their snapshots.</summary>
-public sealed record DesignDocumentGetAllQuery : IQuery<AppResult<IReadOnlyList<DesignDocumentSummary>>>
+public sealed record DesignDocumentGetAllQuery : IQuery<AppResult<ListPage<DesignDocumentSummary>>>
 {
     /// <summary>Gets the caller's resolved organization membership.</summary>
     public required OrganizationAccess Access { get; init; }

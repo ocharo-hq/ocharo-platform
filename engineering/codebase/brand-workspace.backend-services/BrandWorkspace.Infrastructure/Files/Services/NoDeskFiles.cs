@@ -1,5 +1,7 @@
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Files.Services;
+using BrandWorkspace.Application.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace BrandWorkspace.Infrastructure.Files.Services;
 
@@ -22,10 +24,15 @@ public sealed class NoDeskFiles : IDeskFileStore
 
     public Task AttachAsync(string fileId, DeskFileReference reference, CancellationToken token) => throw Disabled();
 
+    public Task DetachAsync(string fileId, DeskFileReference reference, CancellationToken token) => throw Disabled();
+
     public Task<Uri> LinkAsync(string fileId, int? width, bool download, CancellationToken token) => throw Disabled();
 
     public Task<byte[]> ReadAsync(string fileId, string sha256, CancellationToken token) => throw Disabled();
 
-    private static InvalidOperationException Disabled() =>
-        new("WoD Files is not configured (Files:BaseUrl), yet a stored row names a Files file.");
+    /// <summary>Gets the refusal of a row whose bytes only WoD Files holds, in a run without it.</summary>
+    public static AppError Unreachable() =>
+        DeskErrors.Unavailable("This file is stored in WoD Files, which this run does not reach.");
+
+    private static AppException Disabled() => Unreachable().ToException();
 }

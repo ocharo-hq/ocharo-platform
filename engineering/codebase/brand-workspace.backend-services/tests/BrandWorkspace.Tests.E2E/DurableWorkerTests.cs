@@ -40,7 +40,7 @@ public sealed class DurableWorkerTests
             failure.Which.SqlState.Should().Be(PostgresErrorCodes.UndefinedTable);
         }
 
-        // The API applies the schema as it starts, before it can report ready.
+        // A local run of the API applies the schema as it starts; a deployed one waits for the migrate verb.
         await using (var api = ApiContractTests.CreateFactory(connection))
         {
             using var client = api.CreateClient();

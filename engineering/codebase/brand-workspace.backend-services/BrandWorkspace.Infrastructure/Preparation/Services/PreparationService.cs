@@ -94,7 +94,7 @@ public sealed class PreparationService(
         Text(input.Title, "Title", 200);
         Text(input.Caption, "Caption", 10000);
         Text(input.Language, "Language", 35);
-        if (!Regex.IsMatch(input.Language, "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$", RegexOptions.CultureInvariant))
+        if (!Regex.IsMatch(input.Language, @"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*\z", RegexOptions.CultureInvariant))
             throw DeskErrors.Invalid("Use a language tag such as uz, uz-Latn, or en.").ToException();
         Text(input.Destination, "Destination", 200);
         Text(input.SourceNotes, "Source notes", 4000, required: false);

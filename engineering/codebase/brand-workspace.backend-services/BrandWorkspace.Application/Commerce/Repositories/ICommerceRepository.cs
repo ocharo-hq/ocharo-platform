@@ -30,15 +30,23 @@ public interface ICommerceRepository
         Guid brandId,
         CancellationToken token);
 
-    /// <summary>
-    /// Publishes the draft revision; invalid, not found, or a conflict on a stale revision or taken slug.
-    /// </summary>
+    /// <summary>Publishes the draft revision, first approving the editions named.</summary>
+    /// <remarks>Without <paramref name="allowRemovals"/>, taking anything off the public site is a conflict.</remarks>
     Task<Result<CommerceRelease>> PublishAsync(
         Guid organizationId,
         string actor,
         Guid brandId,
         int expectedRevision,
+        IReadOnlyCollection<Guid> editionIds,
         string note,
+        bool allowRemovals,
+        CancellationToken token);
+
+    /// <summary>Makes an earlier release the live one; not found when the brand has no such unwithdrawn one.</summary>
+    Task<Result<CommerceRelease>> ActivateAsync(
+        Guid organizationId,
+        Guid brandId,
+        Guid releaseId,
         CancellationToken token);
 
     /// <summary>Attaches a catalogue edition and its artifacts as the next draft revision.</summary>
@@ -51,29 +59,19 @@ public interface ICommerceRepository
         IReadOnlyList<CommerceBlob> blobs,
         CancellationToken token);
 
-    /// <summary>
-    /// Publishes the draft with its unnamed edition for <paramref name="locale"/>, approving it first.
-    /// </summary>
+    /// <summary>Publishes like <see cref="PublishAsync"/>, also approving the locale's unnamed edition.</summary>
     Task<Result<CommerceRelease>> PublishCatalogueEditionAsync(
         Guid organizationId,
         string actor,
         Guid brandId,
         int expectedRevision,
         string locale,
+        IReadOnlyCollection<Guid> editionIds,
         string note,
+        bool allowRemovals,
         CancellationToken token);
 
-    /// <summary>Publishes the draft with the edition <paramref name="editionId"/>, approving it first.</summary>
-    Task<Result<CommerceRelease>> PublishCatalogueEditionByIdAsync(
-        Guid organizationId,
-        string actor,
-        Guid brandId,
-        int expectedRevision,
-        Guid editionId,
-        string note,
-        CancellationToken token);
-
-    /// <summary>Withdraws an active release; invalid without a reason, not found when none is active.</summary>
+    /// <summary>Withdraws an active release; invalid without a reason, not found, or a conflict when busy.</summary>
     Task<Result> WithdrawAsync(
         Guid organizationId,
         string actor,
@@ -82,9 +80,14 @@ public interface ICommerceRepository
         string reason,
         CancellationToken token);
 
+    /// <summary>Reads a slug's live release, or the named one; none when it is withdrawn or unknown.</summary>
     Task<CommerceRelease?> PublicAsync(string slug, Guid? releaseId, CancellationToken token);
 
-    Task<CommerceBlob?> BlobAsync(Guid brandId, string sha256, CancellationToken token);
+    /// <summary>Reads a brand's media: its file, and its bytes unless the file is preferred and there.</summary>
+    Task<CommerceBlob?> BlobAsync(Guid brandId, string sha256, bool preferFile, CancellationToken token);
+
+    /// <summary>Finds an organization's brand media without its bytes; none when the brand lacks it.</summary>
+    Task<CommerceBlob?> FindMediaAsync(Guid organizationId, Guid brandId, string sha256, CancellationToken token);
 
     /// <summary>
     /// Reads the WoD Files file holding a brand's media; none when the brand lacks it or PostgreSQL alone holds it.

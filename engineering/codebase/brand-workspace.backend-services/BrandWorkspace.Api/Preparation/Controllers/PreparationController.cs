@@ -1,4 +1,5 @@
 using BrandWorkspace.Api.Access.Filters;
+using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Api.Preparation.Models;
 using BrandWorkspace.Api.Preparation.Readers;
@@ -60,7 +61,7 @@ public sealed class PreparationController(ISender sender) : ControllerBase
             new PreparationMediaGetAllQuery { Access = OrganizationAccessFilter.GetAccess(HttpContext) },
             cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<MediaAsset>>.Ok(ok.Data)),
+            ok => this.OkList(ok.Data),
             fail => this.ToProblem(fail.Error));
     }
 
@@ -101,6 +102,20 @@ public sealed class PreparationController(ISender sender) : ControllerBase
         return result.Match<IActionResult>(ok => Bytes(ok.Data), fail => this.ToProblem(fail.Error));
     }
 
+    /// <summary>Opens an image's thumbnail, for an img: a redirect to its Files variant, else a WebP.</summary>
+    [HttpGet("media/{mediaId:guid}/thumbnail")]
+    public async Task<IActionResult> OpenThumbnail(Guid mediaId, CancellationToken cancellationToken)
+    {
+        var result = await sender.SendAsync(
+            new PreparationThumbnailOpenQuery
+            {
+                Access = OrganizationAccessFilter.GetAccess(HttpContext),
+                MediaId = mediaId,
+            },
+            cancellationToken);
+        return result.Match<IActionResult>(ok => this.Thumbnail(ok.Data), fail => this.ToProblem(fail.Error));
+    }
+
     /// <summary>Gets the drafts, optionally of one brand.</summary>
     [HttpGet("drafts")]
     public async Task<IActionResult> GetDrafts([FromQuery] Guid? brandId, CancellationToken cancellationToken)
@@ -109,7 +124,7 @@ public sealed class PreparationController(ISender sender) : ControllerBase
             new DraftGetAllQuery { Access = OrganizationAccessFilter.GetAccess(HttpContext), BrandId = brandId },
             cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<DraftSummary>>.Ok(ok.Data)),
+            ok => this.OkList(ok.Data),
             fail => this.ToProblem(fail.Error));
     }
 

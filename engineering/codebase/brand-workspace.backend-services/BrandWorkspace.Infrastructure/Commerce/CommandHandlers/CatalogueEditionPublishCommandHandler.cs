@@ -20,13 +20,14 @@ public sealed class CatalogueEditionPublishCommandHandler(ICommerceRepository re
     {
         if (!request.Access.CanApprove)
             return AppResult<CommerceRelease>.Fail(DeskErrors.Forbidden("Owner approval is required."));
-        Result<CommerceRelease> release = await repository.PublishCatalogueEditionByIdAsync(
+        Result<CommerceRelease> release = await repository.PublishAsync(
             request.Access.OrganizationId,
             request.Access.UserId,
             request.BrandId,
             request.ExpectedRevision,
-            request.EditionId,
+            [request.EditionId, .. request.EditionIds],
             request.Note,
+            request.AllowRemovals,
             cancellationToken);
         return release.ToAppResult();
     }

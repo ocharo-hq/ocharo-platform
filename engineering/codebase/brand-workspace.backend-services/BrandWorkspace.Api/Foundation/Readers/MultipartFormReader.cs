@@ -37,6 +37,11 @@ public static class MultipartFormReader
         {
             return Result<IFormCollection>.Fail(DeskErrors.Invalid(messages.Malformed));
         }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            // The server cuts a chunked body at the route's limit; its exception is an IOException too.
+            return Result<IFormCollection>.Fail(DeskErrors.TooLarge(messages.TooLarge));
+        }
         catch (IOException) when (!cancellationToken.IsCancellationRequested
             && !request.HttpContext.RequestAborted.IsCancellationRequested)
         {

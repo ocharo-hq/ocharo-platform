@@ -3,9 +3,11 @@ using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Files.Services;
 using BrandWorkspace.Application.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Domain.Sourcing.Models;
+using BrandWorkspace.Infrastructure.Files.Services;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -24,7 +26,7 @@ public sealed class SourcingService(
 {
     public const int NearDuplicateDistance = 6;
 
-    public Task<IReadOnlyList<SupplierSummary>> GetSuppliersAsync(
+    public Task<ListPage<SupplierSummary>> GetSuppliersAsync(
         OrganizationAccess access,
         string? query,
         string? stage,
@@ -134,7 +136,7 @@ public sealed class SourcingService(
         return repository.DeleteRouteAsync(access.OrganizationId, routeId, expectedRevision, token);
     }
 
-    public Task<IReadOnlyList<SourcingMedia>> GetMediaAsync(
+    public Task<ListPage<SourcingMedia>> GetMediaAsync(
         OrganizationAccess access,
         Guid? supplierId,
         bool unassigned,
@@ -163,12 +165,19 @@ public sealed class SourcingService(
         CancellationToken token)
     {
         RequireEditor(access);
+        var validatedCapture = validation.Capture(capture);
+        var name = validation.OriginalName(fileName);
+        var validatedCaption = validation.Caption(caption);
+        // A duplicate answers from its hash, before any decode.
+        var sha256 = SourcingMediaInspector.Hash(bytes);
+        if (await KeepMediaAsync(access, sha256, token) is { } existing)
+            return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(existing, true, []));
         var media = new NewSourcingMedia(
             supplierId,
-            await inspector.InspectAsync(bytes, token),
-            validation.Capture(capture),
-            validation.OriginalName(fileName),
-            validation.Caption(caption),
+            await inspector.InspectAsync(bytes, sha256, token),
+            validatedCapture,
+            name,
+            validatedCaption,
             "Desk upload",
             null,
             null);
@@ -185,11 +194,8 @@ public sealed class SourcingService(
         CancellationToken token)
     {
         RequireEditor(access);
-        SourcingMedia? existing = await repository.FindMediaBySha256Async(
-            access.OrganizationId,
-            media.Content.Sha256,
-            token);
-        if (existing is not null) return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(existing, true, []));
+        if (await KeepMediaAsync(access, media.Content.Sha256, token) is { } existing)
+            return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(existing, true, []));
         // A person's upload goes with their exchanged token, the import CLI with Desk's own.
         string? fileId = files.IsEnabled
             ? (await files.StoreAsync(
@@ -204,6 +210,7 @@ public sealed class SourcingService(
             access.UserId,
             media,
             fileId,
+            Keep(access),
             token);
         if (created.IsFailure(out AppError? error, out var stored)) return Result<SourcingMediaUpload>.Fail(error);
         if (stored.Duplicate || media.Content.PerceptualHash is not { } hash)
@@ -215,6 +222,14 @@ public sealed class SourcingService(
             stored.Media.Id,
             token);
         return Result<SourcingMediaUpload>.Ok(stored with { NearDuplicateIds = near });
+    }
+
+    /// <summary>Finds media the organization already holds and takes its Files reference again.</summary>
+    /// <remarks>A crash inside a delete can leave a row whose reference is gone; Files would sweep it.</remarks>
+    public Task<SourcingMedia?> KeepMediaAsync(OrganizationAccess access, string sha256, CancellationToken token)
+    {
+        RequireEditor(access);
+        return repository.KeepMediaAsync(access.OrganizationId, sha256, Keep(access), token);
     }
 
     public Task<Result<SourcingMedia>> UpdateMediaAsync(
@@ -247,7 +262,15 @@ public sealed class SourcingService(
     {
         RequireEditor(access);
         validation.Revision(expectedRevision);
-        return repository.DeleteMediaAsync(access.OrganizationId, mediaId, expectedRevision, token);
+        return repository.DeleteMediaAsync(
+            access.OrganizationId,
+            mediaId,
+            expectedRevision,
+            (fileId, sha256, cancellation) => files.DetachAsync(
+                fileId,
+                DeskFileReference.SourcingMedia(access.OrganizationId, sha256),
+                cancellation),
+            token);
     }
 
     /// <summary>
@@ -262,6 +285,7 @@ public sealed class SourcingService(
         Result<SourcingMediaContent> read = await repository.GetMediaContentAsync(
             access.OrganizationId,
             mediaId,
+            files.IsEnabled,
             token);
         if (read.IsFailure(out AppError? error, out var content)) return Result<StoredContent>.Fail(error);
         if (files.IsEnabled && content.FileId is { } fileId)
@@ -269,7 +293,7 @@ public sealed class SourcingService(
             var link = await files.LinkAsync(fileId, null, download: false, token);
             return Result<StoredContent>.Ok(new StoredContent(content.ContentType, link, null));
         }
-        if (content.Bytes is not { } bytes) return Result<StoredContent>.Fail(Unavailable());
+        if (content.Bytes is not { } bytes) return Result<StoredContent>.Fail(NoDeskFiles.Unreachable());
         return Result<StoredContent>.Ok(new StoredContent(content.ContentType, null, bytes));
     }
 
@@ -282,22 +306,22 @@ public sealed class SourcingService(
         Result<SourcingThumbnail> read = await repository.GetMediaThumbnailAsync(
             access.OrganizationId,
             mediaId,
+            files.IsEnabled,
             token);
         if (read.IsFailure(out AppError? error, out var thumbnail)) return Result<StoredContent>.Fail(error);
         if (files.IsEnabled && thumbnail.FileId is { } fileId)
         {
-            var link = await files.LinkAsync(fileId, DeskFiles.SourcingThumbnailWidth, download: false, token);
+            var link = await files.LinkAsync(fileId, DeskFiles.ThumbnailWidth, download: false, token);
             return Result<StoredContent>.Ok(new StoredContent("image/webp", link, null));
         }
-        if (thumbnail.Bytes is not { } bytes) return Result<StoredContent>.Fail(Unavailable());
+        if (thumbnail.Bytes is not { } bytes) return Result<StoredContent>.Fail(NoDeskFiles.Unreachable());
         return Result<StoredContent>.Ok(new StoredContent("image/webp", null, bytes));
     }
 
-    /// <summary>Refuses a row whose bytes only WoD Files holds, in a run without it.</summary>
-    private static AppError Unavailable()
-    {
-        return DeskErrors.Unavailable("This file is stored in WoD Files, which this run does not reach.");
-    }
+    /// <summary>Attaches the organization's reference to a media file; without Files there is none.</summary>
+    private SourcingFileAction Keep(OrganizationAccess access) => (fileId, sha256, token) => files.IsEnabled
+        ? files.AttachAsync(fileId, DeskFileReference.SourcingMedia(access.OrganizationId, sha256), token)
+        : Task.CompletedTask;
 
     private static void RequireEditor(OrganizationAccess access)
     {

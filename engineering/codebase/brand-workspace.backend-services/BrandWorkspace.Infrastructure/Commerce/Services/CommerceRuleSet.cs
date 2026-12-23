@@ -1,3 +1,4 @@
+using BrandWorkspace.Application.Commerce.Models;
 using BrandWorkspace.Application.Commerce.Services;
 using BrandWorkspace.Domain.Commerce.Models;
 
@@ -37,9 +38,15 @@ public sealed class CommerceRuleSet : ICommerceRules
     }
 
     /// <inheritdoc />
-    public bool PdfEligible(CatalogueEdition edition, CommerceSnapshot snapshot)
+    public bool EditionPublishable(CatalogueEdition edition, CommerceSnapshot snapshot)
     {
-        return CommerceRules.PdfEligible(edition, snapshot);
+        return CommerceRules.EditionPublishable(edition, snapshot);
+    }
+
+    /// <inheritdoc />
+    public PublicationRemovals Removals(CommerceSnapshot live, CommerceSnapshot next)
+    {
+        return PublicationComparison.Removals(live, next);
     }
 
     /// <inheritdoc />

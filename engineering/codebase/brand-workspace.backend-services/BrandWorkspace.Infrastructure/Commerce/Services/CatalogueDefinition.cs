@@ -30,7 +30,7 @@ public static partial class CatalogueDefinition
         "login",
         "logout",
     };
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+    [GeneratedRegex(@"^[a-z0-9]+(?:-[a-z0-9]+)*\z")]
     private static partial Regex SlugPattern();
     public static bool ValidSlug(string? value)
     {

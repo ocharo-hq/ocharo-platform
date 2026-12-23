@@ -16,7 +16,7 @@ public sealed class WorkerSnapshotTests
     {
         var now = new DateTimeOffset(2026, 9, 26, 0, 0, 0, TimeSpan.Zero);
         DateTimeOffset? seen = ageSeconds is { } age ? now.AddSeconds(-age) : null;
-        var snapshot = WorkerSnapshot.From(seen, now);
+        var snapshot = WorkerSnapshot.From(seen, now, TimeSpan.FromSeconds(30));
         snapshot.State.Should().Be(expected);
         snapshot.LastSeenAtUtc.Should().Be(seen);
     }

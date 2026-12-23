@@ -1,6 +1,6 @@
 # Catalogue authoring and outputs (Desk, retiring)
 
-*Last updated: 2026-11-10*
+*Last updated: 2026-12-23*
 
 > Desk's side of catalogue authoring: Commerce and DesignDocuments. It is not the canonical writer. The Catalogue
 > app is the base of Ocharo's Catalogue service and its one writer (E3, settled with the owner 2026-11-10;
@@ -130,6 +130,19 @@ catalogue activity or archiving a design does not silently replace an earlier pu
 - Prepare: `POST /api/organizations/{organizationId}/brands/{brandId}/commerce/catalogue-editions`.
 - Publish named edition: `POST .../commerce/catalogue-editions/{editionId}/publish`.
 - The older language-based publication route selects the legacy unnamed edition only.
+- Publish the draft as it stands: `POST .../commerce/releases`. All three publish routes take
+  `{ expectedRevision, note, allowRemovals?, editionIds? }` and are the owner's.
+  - `editionIds` approves these prepared editions in the same publish, each checked like a named one. A second
+    catalogue that was prepared again stays online this way.
+  - `allowRemovals` (default `false`) lets a publish take something off the public site. Without it such a publish
+    answers `409` with `reason: "publication_would_remove"`, `removed` (each catalogue, web version, PDF, product or
+    language that would go, by name) and `approvableEditionIds` (what `editionIds` could keep).
+- List releases: `GET .../commerce/releases`, newest first; `isLive` marks the one the public site serves.
+- Go back to an earlier release: `POST .../commerce/releases/{releaseId}/activate`, the owner's. It publishes nothing
+  new, so it does not ask about removals; a withdrawn release answers `404`. Publishing a draft revision that a
+  release already holds answers `409` and names that release: activate it instead.
+- Withdraw: `POST .../commerce/releases/{releaseId}/withdraw` with a reason. Withdrawing the live release leaves the
+  brand without one until the owner publishes or activates another.
 - Public `catalogues[]` contains active, approved named editions in the requested language, with
   independent nullable `web` and `pdf` outputs. Available-language lists describe eligible released
   versions, not every supported authoring language.

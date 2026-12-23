@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using BrandWorkspace.Application.Foundation.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
 namespace BrandWorkspace.Application.Foundation.Errors;
 
@@ -55,6 +57,23 @@ public static class DeskErrors
         [CallerLineNumber] int line = 0)
     {
         return AppError.Of(AppErrorType.Conflict, message, null, member, file, line);
+    }
+
+    /// <summary>A conflict whose problem names its machine-readable reason and the members a client acts on.</summary>
+    public static AppError ReasonedConflict(
+        string message,
+        string reason,
+        IReadOnlyDictionary<string, object?> members,
+        [CallerMemberName] string member = "",
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
+    {
+        var extensions = new Dictionary<string, object?>(members) { [ProblemReasonConstants.Key] = reason };
+        var metadata = new Dictionary<string, object?>
+        {
+            [AppErrorProblemDetailsFactory.ExtensionsMetadataKey] = extensions,
+        };
+        return AppError.Of(AppErrorType.Conflict, message, metadata, member, file, line);
     }
 
     /// <summary>An action the caller's organization role does not permit.</summary>

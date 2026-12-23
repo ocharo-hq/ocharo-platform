@@ -29,7 +29,9 @@ public sealed class CatalogueEditionLocalePublishCommandHandler(ICommerceReposit
             request.BrandId,
             request.ExpectedRevision,
             request.Locale,
+            request.EditionIds,
             request.Note,
+            request.AllowRemovals,
             cancellationToken);
         return release.ToAppResult();
     }

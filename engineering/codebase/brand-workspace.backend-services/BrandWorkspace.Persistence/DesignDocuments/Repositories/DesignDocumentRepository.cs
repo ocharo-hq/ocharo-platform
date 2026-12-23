@@ -3,6 +3,7 @@ using System.Text.Json;
 using BrandWorkspace.Application.DesignDocuments.Models;
 using BrandWorkspace.Application.DesignDocuments.Repositories;
 using BrandWorkspace.Application.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using Dapper;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
@@ -16,24 +17,11 @@ namespace BrandWorkspace.Persistence.DesignDocuments.Repositories;
 public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFactory, TimeProvider time)
     : IDesignDocumentRepository
 {
-    /// <summary>The current revision's locale and catalogue summary, shared by the list and the single read.</summary>
-    private const string SummaryColumns =
-        """
-        r.snapshot->>'locale' AS locale,
-            CASE WHEN r.snapshot->'catalogue' IS NOT NULL THEN json_build_object(
-                'slug', r.snapshot->'catalogue'->>'slug',
-                'description', r.snapshot->'catalogue'->>'description',
-                'isActive', r.snapshot->'catalogue'->'isActive',
-                'outputs', r.snapshot->'catalogue'->'outputs',
-                'web', json_build_object('theme',r.snapshot->'catalogue'->'web'->>'theme','pageCount',
-                    (SELECT count(*) FROM json_array_elements(r.snapshot->'catalogue'->'web'->'pages') p
-                        WHERE COALESCE(p->>'isActive','true')='true')),
-                'pdfPageCount',(SELECT count(*) FROM json_array_elements(r.snapshot->'pages') p
-                    WHERE COALESCE(p->>'isActive','true')='true'))::text
-            END AS catalogue
-        """;
+    /// <summary>Holds the address of a brand's commerce image, its brand and its SHA-256 captured.</summary>
+    private const string CommerceImagePattern =
+        "/brands/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/commerce/media/([0-9a-f]{64})$";
 
-    public async Task<IReadOnlyList<DesignDocumentSummary>> GetDocumentsAsync(
+    public async Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         Guid organizationId,
         string? kind,
         bool includeArchived,
@@ -41,25 +29,78 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
         int offset,
         CancellationToken token)
     {
+        const string current =
+            """
+            FROM design_documents.documents d
+            JOIN design_documents.revisions r
+                ON r.organization_id=d.organization_id
+                AND r.document_id=d.id
+                AND r.revision=d.current_revision
+            WHERE d.organization_id=@organizationId
+                AND (@kind::text IS NULL OR d.kind=@kind)
+                AND (@includeArchived OR NOT r.archived)
+            """;
+        const string countSql = $"SELECT count(*)::int {current}";
+        // The page is cut first, then each of its snapshots is taken apart once (OFFSET 0 keeps the parts together).
         const string sql =
-            $"""
-             SELECT d.id, d.kind, r.title, r.revision, r.archived, d.created_at, r.saved_at,
-                 {SummaryColumns}
-             FROM design_documents.documents d
-             JOIN design_documents.revisions r
-                 ON r.organization_id=d.organization_id
-                 AND r.document_id=d.id
-                 AND r.revision=d.current_revision
-             WHERE d.organization_id=@organizationId
-                 AND (@kind::text IS NULL OR d.kind=@kind)
-                 AND (@includeArchived OR NOT r.archived)
-             ORDER BY d.updated_at DESC, d.id
-             LIMIT @limit OFFSET @offset
-             """;
+            $$"""
+              WITH page AS (
+                  SELECT d.id, d.kind, r.title, r.revision, r.archived, d.created_at, r.saved_at, d.updated_at,
+                      r.snapshot
+                  {{current}}
+                  ORDER BY d.updated_at DESC, d.id
+                  LIMIT @limit OFFSET @offset
+              )
+              SELECT page.id, page.kind, page.title, page.revision, page.archived, page.created_at, page.saved_at,
+                  parts.locale,
+                  CASE WHEN parts.catalogue IS NOT NULL THEN json_build_object(
+                      'slug', parts.catalogue->>'slug',
+                      'description', parts.catalogue->>'description',
+                      'isActive', parts.catalogue->'isActive',
+                      'outputs', parts.catalogue->'outputs',
+                      'web', json_build_object('theme',parts.catalogue->'web'->>'theme','pageCount',
+                          (SELECT count(*) FROM json_array_elements(parts.catalogue->'web'->'pages') p
+                              WHERE COALESCE(p->>'isActive','true')='true')),
+                      'pdfPageCount',(SELECT count(*) FROM json_array_elements(parts.pages) p
+                          WHERE COALESCE(p->>'isActive','true')='true'))::text
+                  END AS catalogue,
+                  (SELECT json_build_object(
+                      'background', opening.page->>'background',
+                      'brandId', image.found[1],
+                      'imageSha256', image.found[2])::text
+                  FROM (
+                      SELECT p.page
+                      FROM json_array_elements(CASE WHEN json_typeof(parts.pages)='array' THEN parts.pages END)
+                          WITH ORDINALITY AS p(page, ordinal)
+                      WHERE json_typeof(p.page)='object' AND COALESCE(p.page->>'isActive','true')='true'
+                      ORDER BY p.ordinal LIMIT 1) opening
+                  LEFT JOIN LATERAL (
+                      SELECT regexp_match(e.element->>'src', @commerceImage) AS found
+                      FROM json_array_elements(
+                          CASE WHEN json_typeof(opening.page->'elements')='array' THEN opening.page->'elements' END)
+                          WITH ORDINALITY AS e(element, ordinal)
+                      WHERE e.element->>'src' ~ @commerceImage
+                      ORDER BY e.ordinal LIMIT 1) image ON true) AS cover
+              FROM page
+              CROSS JOIN LATERAL (
+                  SELECT page.snapshot->>'locale' AS locale, page.snapshot->'catalogue' AS catalogue,
+                      page.snapshot->'pages' AS pages
+                  OFFSET 0) parts
+              ORDER BY page.updated_at DESC, page.id
+              """;
+        var parameters = new
+        {
+            organizationId,
+            kind,
+            includeArchived,
+            limit,
+            offset,
+            commerceImage = CommerceImagePattern,
+        };
         await using var connection = await connectionFactory.CreateOpenAsync(token);
-        IEnumerable<DocumentRow> rows = await connection.QueryAsync<DocumentRow>(
-            Command(sql, new { organizationId, kind, includeArchived, limit, offset }, null, token));
-        return rows.Select(row => row.ToSummary(organizationId)).ToList();
+        int total = await connection.ExecuteScalarAsync<int>(Command(countSql, parameters, null, token));
+        IEnumerable<DocumentRow> rows = await connection.QueryAsync<DocumentRow>(Command(sql, parameters, null, token));
+        return new ListPage<DesignDocumentSummary>(rows.Select(row => row.ToSummary(organizationId)).ToList(), total);
     }
 
     public async Task<Result<DesignDocument>> GetDocumentAsync(
@@ -214,17 +255,16 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
             WHERE organization_id=@organizationId AND id=@documentId FOR UPDATE
             """;
         const string sql =
-            $"""
-             SELECT d.kind, r.title, r.snapshot::text AS snapshot, r.revision, r.archived, d.created_at, r.saved_at,
-                 {SummaryColumns}
-             FROM design_documents.documents d
-             JOIN design_documents.revisions r
-                 ON r.organization_id=d.organization_id
-                 AND r.document_id=d.id
-                 AND r.revision=COALESCE(@revision::integer,d.current_revision)
-             WHERE d.organization_id=@organizationId
-                 AND d.id=@documentId
-             """;
+            """
+            SELECT d.kind, r.title, r.snapshot::text AS snapshot, r.revision, r.archived, d.created_at, r.saved_at
+            FROM design_documents.documents d
+            JOIN design_documents.revisions r
+                ON r.organization_id=d.organization_id
+                AND r.document_id=d.id
+                AND r.revision=COALESCE(@revision::integer,d.current_revision)
+            WHERE d.organization_id=@organizationId
+                AND d.id=@documentId
+            """;
         if (lockHead)
         {
             // Read the snapshot separately so a waiter sees the committed winner's revision after taking the lock.
@@ -335,6 +375,7 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
         public DateTimeOffset SavedAt { get; init; }
         public string? Locale { get; init; }
         public string? Catalogue { get; init; }
+        public string? Cover { get; init; }
 
         public DesignDocumentSummary ToSummary(Guid organizationId)
         {
@@ -343,7 +384,10 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
                 Locale = Locale,
                 Catalogue = Catalogue is null
                     ? null
-                    : JsonSerializer.Deserialize<CatalogueSummary>(Catalogue, StoredJsonConstants.Default)
+                    : JsonSerializer.Deserialize<CatalogueSummary>(Catalogue, StoredJsonConstants.Default),
+                Cover = Cover is null
+                    ? null
+                    : JsonSerializer.Deserialize<DesignCover>(Cover, StoredJsonConstants.Default),
             };
         }
     }

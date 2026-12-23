@@ -100,7 +100,7 @@ public sealed class CommerceMediaFiles(
     /// <summary>Reads a brand's media bytes, for a route the desk fetch()es into a blob.</summary>
     public async Task<StoredContent?> ReadAsync(Guid brandId, string sha256, CancellationToken token)
     {
-        if (await commerce.BlobAsync(brandId, sha256, token) is not { } blob) return null;
+        if (await commerce.BlobAsync(brandId, sha256, preferFile: false, token) is not { } blob) return null;
         var bytes = blob.Bytes.Length > 0 ? blob.Bytes : await files.ReadAsync(blob.FileId!, sha256, token);
         return new StoredContent(blob.ContentType, null, bytes);
     }
@@ -110,7 +110,7 @@ public sealed class CommerceMediaFiles(
     /// </summary>
     public async Task<StoredContent?> OpenAsync(Guid brandId, string sha256, bool download, CancellationToken token)
     {
-        if (await commerce.BlobAsync(brandId, sha256, token) is not { } blob) return null;
+        if (await commerce.BlobAsync(brandId, sha256, files.IsEnabled, token) is not { } blob) return null;
         if (files.IsEnabled && blob.FileId is { } fileId)
             return new StoredContent(blob.ContentType, await files.LinkAsync(fileId, null, download, token), null);
         var bytes = blob.Bytes.Length > 0 ? blob.Bytes : await files.ReadAsync(blob.FileId!, sha256, token);

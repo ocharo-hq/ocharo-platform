@@ -13,40 +13,51 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
+using WoD.Sdk.Beta.Be.Data;
 using WoD.Sdk.Beta.Be.Testing;
 using WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 using Xunit;
 
 namespace BrandWorkspace.Tests.E2E;
 
-/// <summary>
-/// Desk as a deployed target runs it: Production, target settings only, behind the ingress, migrating itself.
-/// </summary>
+/// <summary>Desk as a deployed target runs it: Production, behind the ingress, its schema verified at boot.</summary>
 public sealed class DeploymentHostTests
 {
     private const string Ingress = "172.30.0.2";
 
     [Fact]
-    public async Task Production_ShouldMigrateAnEmptyDatabaseBeforeItReportsReady()
+    public async Task Production_ShouldServeOnlyTheSchemaItsDeployStepApplied()
     {
         await using var database = new PostgresFixture(new PostgreSqlBuilder().WithImage("postgres:18-alpine").Build());
         await database.StartAsync();
         var keys = Directory.CreateTempSubdirectory("brand-workspace-deployed-keys-");
         try
         {
+            await using var dataSource = NpgsqlDataSource.Create(database.ConnectionString);
+            await using (var unmigrated = DeployedFactory(database.ConnectionString, keys.FullName))
+            {
+                var start = () => unmigrated.CreateClient();
+                start.Should().Throw<Exception>().Where(
+                    failure => failure.ToString().Contains("does not match this build"),
+                    "a deployed boot verifies the level and never applies");
+            }
+            await using (var untouched = dataSource.CreateCommand(
+                "SELECT to_regclass('public.migration_history') IS NULL AND to_regnamespace('foundation') IS NULL"))
+                (await untouched.ExecuteScalarAsync()).Should().Be(true, "verifying writes nothing");
+
+            await MigrateAsTheDeployDoesAsync(database.ConnectionString, keys.FullName);
+
             await using var factory = DeployedFactory(database.ConnectionString, keys.FullName);
             using var client = factory.CreateClient();
-
             (await client.GetAsync("/health")).StatusCode.Should().Be(HttpStatusCode.OK);
             (await client.GetAsync("/api/system/status")).StatusCode.Should().Be(HttpStatusCode.OK);
             factory.Services
                 .GetService<IBackgroundJobClient>()
                 .Should()
                 .BeNull("the serving API registers no job client; the jobs worker owns the queue");
-            await using var dataSource = NpgsqlDataSource.Create(database.ConnectionString);
             await using var command =
                 dataSource.CreateCommand("SELECT count(*) FROM public.migration_history WHERE applied_by = 'startup'");
-            ((long)(await command.ExecuteScalarAsync())!).Should().BePositive();
+            ((long)(await command.ExecuteScalarAsync())!).Should().Be(0);
         }
         finally { keys.Delete(true); }
     }
@@ -67,7 +78,8 @@ public sealed class DeploymentHostTests
         await using var drifted = ApiContractTests.CreateFactory(database.ConnectionString);
         var start = () => drifted.CreateClient();
 
-        start.Should().Throw<Exception>().Where(failure => failure.ToString().Contains("Migration failed"),
+        start.Should().Throw<Exception>().Where(
+            failure => failure.ToString().Contains("applied migrations changed since they ran"),
             "a host that cannot migrate never starts, so the rollout stops before readiness");
     }
 
@@ -141,14 +153,38 @@ public sealed class DeploymentHostTests
         return factory;
     }
 
+    /// <summary>Runs the image's <c>migrate</c> verb as the deploy does, over Production settings.</summary>
+    private static async Task MigrateAsTheDeployDoesAsync(string connection, string keys)
+    {
+        await using var app = Production(connection, keys, trustedProxy: Ingress).Build();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exit = await MigrateCommand.RunAsync(app.Services, [MigrateCommand.Name], output, error);
+        exit.Should().Be(0, output.ToString() + error);
+    }
+
     /// <summary>Starts the HTTP pipeline only; these checks reach no database.</summary>
     private static async Task<WebApplication> StartBehindIngressAsync(string? trustedProxy, string keys)
+    {
+        var builder = Production(
+            "Host=127.0.0.1;Port=1;Database=unavailable;Username=unused;Timeout=1",
+            keys,
+            trustedProxy);
+        builder.WebHost.UseTestServer();
+        var app = builder.Build();
+        app.Configure();
+        await app.StartAsync();
+        return app;
+    }
+
+    /// <summary>A configured Production builder holding only what a target supplies.</summary>
+    private static WebApplicationBuilder Production(string connection, string keys, string? trustedProxy)
     {
         string[] args =
         [
             "--DEPLOY_ENVIRONMENT=prod", "--AllowedHosts=desk.example.test;localhost",
-            "--ConnectionStrings:Database=Host=127.0.0.1;Port=1;Database=unavailable;Username=unused;Timeout=1",
-            $"--DataProtection:KeysPath={keys}", "--DataProtection:ApplicationName=brand-workspace:proxy-tests",
+            $"--ConnectionStrings:Database={connection}",
+            $"--DataProtection:KeysPath={keys}", "--DataProtection:ApplicationName=brand-workspace:deployed-tests",
             .. DeskTestHost.IdentityClientSettings.Select(setting => $"--{setting.Key}={setting.Value}"),
             .. trustedProxy is null ? Array.Empty<string>() : [$"--Deployment:TrustedProxies:0={trustedProxy}"]
         ];
@@ -159,11 +195,7 @@ public sealed class DeploymentHostTests
             EnvironmentName = Environments.Production,
             ContentRootPath = AppContext.BaseDirectory
         });
-        builder.WebHost.UseTestServer();
         builder.Configure();
-        var app = builder.Build();
-        app.Configure();
-        await app.StartAsync();
-        return app;
+        return builder;
     }
 }

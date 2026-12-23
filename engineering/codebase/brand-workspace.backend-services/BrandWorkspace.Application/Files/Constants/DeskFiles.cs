@@ -33,8 +33,8 @@ public static class DeskFiles
     /// <summary>How long a Files link stays valid.</summary>
     public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(15);
 
-    /// <summary>The width of a sourcing thumbnail, now a Files variant (research/files-adoption.md #10).</summary>
-    public const int SourcingThumbnailWidth = 480;
+    /// <summary>The longest side of a thumbnail, in pixels; a Files variant (research/files-adoption.md #10).</summary>
+    public const int ThumbnailWidth = 480;
 
     /// <summary>The name a file carries in Files: its hash and the extension Files checks against its bytes.</summary>
     public static string Name(string sha256, string contentType) => $"{sha256[..16]}.{Extension(contentType)}";

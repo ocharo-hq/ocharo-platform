@@ -13,4 +13,7 @@ public sealed record DesignDocumentSummary(
 {
     public string? Locale { get; init; }
     public CatalogueSummary? Catalogue { get; init; }
+
+    /// <summary>Gets the first active page's cover; none for a design without one.</summary>
+    public DesignCover? Cover { get; init; }
 }

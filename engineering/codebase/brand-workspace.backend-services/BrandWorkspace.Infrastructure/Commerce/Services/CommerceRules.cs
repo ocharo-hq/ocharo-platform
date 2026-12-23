@@ -11,9 +11,9 @@ namespace BrandWorkspace.Infrastructure.Commerce.Services;
 /// <summary>Bounds edits and separates private source material from explicitly approved publication.</summary>
 public static partial class CommerceRules
 {
-    [GeneratedRegex("^[a-z0-9]+(?:-[a-z0-9]+)*$")] private static partial Regex SlugPattern();
-    [GeneratedRegex("^[a-f0-9]{64}$")] private static partial Regex HashPattern();
-    [GeneratedRegex("^#[a-fA-F0-9]{6}$")] private static partial Regex ColorPattern();
+    [GeneratedRegex(@"^[a-z0-9]+(?:-[a-z0-9]+)*\z")] private static partial Regex SlugPattern();
+    [GeneratedRegex(@"^[a-f0-9]{64}\z")] private static partial Regex HashPattern();
+    [GeneratedRegex(@"^#[a-fA-F0-9]{6}\z")] private static partial Regex ColorPattern();
     public static bool Hash(string? value) => value is not null && HashPattern().IsMatch(value);
     public static void Validate(CommerceSnapshot snapshot)
     {
@@ -37,7 +37,6 @@ public static partial class CommerceRules
                 && snapshot.Collections.Count <= 200
                 && snapshot.MediaApprovals.Count <= 5000,
             "Draft exceeds supported limits.");
-        Require(JsonSerializer.Serialize(snapshot).Length <= 4_000_000, "Draft is too large.");
         Require(
             snapshot.Identity.Palette is not null
                 && snapshot.Identity.Links is not null
@@ -74,6 +73,7 @@ public static partial class CommerceRules
                 p.Sizes is not null
                     && p.Media is not null
                     && p.Issues is not null
+                    && p.Issues.All(issue => issue is not null)
                     && p.GarmentType is { Length: > 0 and <= 100 }
                     && p.VariantCode is { Length: > 0 and <= 100 },
                 "Product fields are incomplete.");
@@ -122,9 +122,10 @@ public static partial class CommerceRules
                     && group.MediaIds.Distinct().Count() == group.MediaIds.Count
                     && group.MediaIds.All(id => p.Media.Any(m => m.Id == id && m.Role != "reference")),
                     "Media groups must reference distinct non-reference images attached to the same product.");
+            // The bound keeps the computed total of the counts inside an int.
             Require(
-                p.Stock is null || p.Stock.All(s => p.Sizes.Contains(s.Key) && s.Value >= 0),
-                "Stock must use known sizes and nonnegative counts.");
+                p.Stock is null || p.Stock.All(s => p.Sizes.Contains(s.Key) && s.Value is >= 0 and <= 1_000_000),
+                "Stock must use known sizes and counts from 0 to 1,000,000.");
             if (p.Pricing is { } price)
                 Require(
                     price.Status is "draft" or "confirmed"
@@ -132,7 +133,8 @@ public static partial class CommerceRules
                         && price.Currency.All(char.IsAsciiLetterUpper)
                         && price.Tiers is not null
                         && price.Tiers.All(t =>
-                            t.MinimumQuantity > 0
+                            t is not null
+                                && t.MinimumQuantity > 0
                                 && t.UnitPrice >= 0
                                 && (t.MaximumQuantity is null || t.MaximumQuantity >= t.MinimumQuantity))
                         && price.Tiers.Count(t => t.MinimumQuantity == 1) <= 1,
@@ -237,6 +239,8 @@ public static partial class CommerceRules
                 && (!m.Value.ApprovedForPublication || m.Value.Kind != "unknown")
                 && (m.Value.SourceUrl is null || Https(m.Value.SourceUrl))),
             "Approved media requires a known provenance kind and safe source URL.");
+        // Last: serializing runs the documents' computed members, which the checks above make safe.
+        Require(!HoldsNul(snapshot), "Text cannot contain NUL characters.");
     }
     public static void ValidateEditedPrices(CommerceSnapshot next, CommerceSnapshot? previous)
     {
@@ -265,6 +269,10 @@ public static partial class CommerceRules
             && (PdfEligible(edition, snapshot)
                 || edition.Web?.Pages.Any(page => page.IsActive && page.ProductIds.Any(Eligible)) == true);
     }
+    /// <summary>Tells whether every output a prepared edition holds may be published.</summary>
+    public static bool EditionPublishable(CatalogueEdition edition, CommerceSnapshot snapshot) =>
+        EditionEligible(edition, snapshot) && (edition.PdfSha256 is null || PdfEligible(edition, snapshot));
+
     public static bool PdfEligible(CatalogueEdition edition, CommerceSnapshot snapshot)
     {
         return edition.IsActive
@@ -277,10 +285,11 @@ public static partial class CommerceRules
     }
     public static void ValidateCreativeInput(CreativeImportInput request)
     {
+        Require(request.ProductId is null || request.ProductId.Length <= 120, "Select a product in this brand.");
         Require(
             request.Source is { Application: "ocharo-studio", Revision: >= 0 }
-                && !string.IsNullOrWhiteSpace(request.Source.WorkspaceId)
-                && !string.IsNullOrWhiteSpace(request.Source.LookId),
+                && Named(request.Source.WorkspaceId, 200)
+                && Named(request.Source.LookId, 200),
             "Studio source identity is required.");
         Require(
             request.Derivative is not null
@@ -290,19 +299,38 @@ public static partial class CommerceRules
         Require(
             request.AssetReleases is not null
                 && request.AssetReleases.Count <= 100
-                && request.AssetReleases.All(a =>
-                    a is not null && CommerceRules.Hash(a.Sha256) && !string.IsNullOrWhiteSpace(a.Id)),
+                && request.AssetReleases.All(a => a is not null && CommerceRules.Hash(a.Sha256) && Named(a.Id, 200)),
             "Asset release evidence is invalid.");
         Require(
             request.Materials is not null
                 && request.Materials.Count <= 100
                 && request.Materials.All(m =>
                     m is not null
-                        && !string.IsNullOrWhiteSpace(m.Slot)
-                        && !string.IsNullOrWhiteSpace(m.Source)
+                        && Named(m.Slot, 120)
+                        && Named(m.Source, 200)
+                        && (m.MaterialId?.Length ?? 0) <= 200
                         && (m.Sha256 is null || CommerceRules.Hash(m.Sha256))),
             "Material evidence is invalid.");
+        Require(
+            request.SourceApproval is null
+                || Named(request.SourceApproval.Status, 40) && (request.SourceApproval.Note?.Length ?? 0) <= 2000,
+            "Source approval evidence is invalid.");
+        Require(!HoldsNul(request), "Text cannot contain NUL characters.");
     }
+    private static bool Named(string? value, int maximum) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= maximum;
+
+    /// <summary>Tells whether any text of a value holds a NUL, which PostgreSQL cannot store.</summary>
+    private static bool HoldsNul<T>(T value)
+    {
+        var reader = new Utf8JsonReader(JsonSerializer.SerializeToUtf8Bytes(value));
+        while (reader.Read())
+            if (reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName
+                && reader.ValueIsEscaped && reader.GetString()!.Contains('\0'))
+                return true;
+        return false;
+    }
+
     private static bool SamePricing(ProductPricing? left, ProductPricing? right) => ReferenceEquals(left, right)
         || left is not null && right is not null && left.Currency == right.Currency && left.Status == right.Status
         && left.Wording == right.Wording && left.Tiers.SequenceEqual(right.Tiers);
@@ -363,6 +391,10 @@ public static partial class CommerceRules
             && uri.Scheme == "https"
             && string.IsNullOrEmpty(uri.UserInfo);
     }
+    /// <summary>Gets the catalogue editions a release of the draft serves publicly.</summary>
+    public static IEnumerable<CatalogueEdition> ServedEditions(CommerceSnapshot snapshot) =>
+        snapshot.CatalogueEditions.Where(e => e.ApprovedForPublication && EditionEligible(e, snapshot));
+
     public static IEnumerable<string> ApprovedHashes(CommerceSnapshot s)
     {
         return s.Logos.Values

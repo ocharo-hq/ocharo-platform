@@ -1,4 +1,6 @@
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
+using BrandWorkspace.Domain.Sourcing.Enums;
 using BrandWorkspace.Domain.Sourcing.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -7,10 +9,11 @@ namespace BrandWorkspace.Application.Sourcing.Repositories;
 /// <summary>Persists organization-scoped suppliers, their routes and people, and content-addressed media.</summary>
 public interface ISourcingRepository
 {
-    Task<IReadOnlyList<SupplierSummary>> GetSuppliersAsync(
+    /// <summary>Reads a page of suppliers, searched and filtered by stage, and the number that match.</summary>
+    Task<ListPage<SupplierSummary>> GetSuppliersAsync(
         Guid organizationId,
         string? query,
-        string? stage,
+        SupplierStageType? stage,
         int limit,
         int offset,
         CancellationToken token);
@@ -77,7 +80,8 @@ public interface ISourcingRepository
     /// <summary>Removes a contact route at its expected revision; not found, or a conflict when stale.</summary>
     Task<Result> DeleteRouteAsync(Guid organizationId, Guid routeId, int expectedRevision, CancellationToken token);
 
-    Task<IReadOnlyList<SourcingMedia>> GetMediaAsync(
+    /// <summary>Reads a page of media, by supplier or inbox, and the number of items that match.</summary>
+    Task<ListPage<SourcingMedia>> GetMediaAsync(
         Guid organizationId,
         Guid? supplierId,
         bool unassigned,
@@ -89,6 +93,14 @@ public interface ISourcingRepository
 
     Task<SourcingMedia?> FindMediaBySha256Async(Guid organizationId, string sha256, CancellationToken token);
 
+    /// <summary>Finds media by its bytes and keeps its Files file; none when the organization lacks it.</summary>
+    /// <remarks><paramref name="keep"/> runs for a row that names a file, while no delete can take it.</remarks>
+    Task<SourcingMedia?> KeepMediaAsync(
+        Guid organizationId,
+        string sha256,
+        SourcingFileAction keep,
+        CancellationToken token);
+
     Task<IReadOnlyList<Guid>> FindNearDuplicatesAsync(
         Guid organizationId,
         long perceptualHash,
@@ -96,15 +108,14 @@ public interface ISourcingRepository
         Guid excludedMediaId,
         CancellationToken token);
 
-    /// <summary>
-    /// Stores media once per organization; with <paramref name="fileId"/> WoD Files holds the bytes, and the thumbnail
-    /// is that file's variant, so neither stays in PostgreSQL. Invalid for a supplier outside the organization.
-    /// </summary>
+    /// <summary>Stores media once per organization; invalid for a supplier outside the organization.</summary>
+    /// <remarks><paramref name="keep"/> runs for a <paramref name="fileId"/> before the row is committed.</remarks>
     Task<Result<SourcingMediaUpload>> CreateMediaAsync(
         Guid organizationId,
         string actor,
         NewSourcingMedia media,
         string? fileId,
+        SourcingFileAction keep,
         CancellationToken token);
 
     /// <summary>Changes a media item at its expected revision; invalid, not found, or a conflict.</summary>
@@ -123,17 +134,27 @@ public interface ISourcingRepository
         CancellationToken token);
 
     /// <summary>Removes a media item and its bytes at its expected revision; not found, or a conflict.</summary>
-    Task<Result> DeleteMediaAsync(Guid organizationId, Guid mediaId, int expectedRevision, CancellationToken token);
+    /// <remarks><paramref name="release"/> runs for a Files file, uncancelled; its failure keeps the row.</remarks>
+    Task<Result> DeleteMediaAsync(
+        Guid organizationId,
+        Guid mediaId,
+        int expectedRevision,
+        SourcingFileAction release,
+        CancellationToken token);
 
-    /// <summary>Reads an original's bytes or Files file; not found when the organization lacks it.</summary>
+    /// <summary>Reads an original's Files file, or its bytes; not found when the organization lacks it.</summary>
+    /// <remarks>With <paramref name="preferFile"/>, the bytes of a row that names a file are not read.</remarks>
     Task<Result<SourcingMediaContent>> GetMediaContentAsync(
         Guid organizationId,
         Guid mediaId,
+        bool preferFile,
         CancellationToken token);
 
-    /// <summary>Reads a thumbnail's bytes or Files file; not found when the item has none.</summary>
+    /// <summary>Reads a thumbnail's Files file, or its bytes; not found when the item has none.</summary>
+    /// <remarks>With <paramref name="preferFile"/>, the bytes of a row that names a file are not read.</remarks>
     Task<Result<SourcingThumbnail>> GetMediaThumbnailAsync(
         Guid organizationId,
         Guid mediaId,
+        bool preferFile,
         CancellationToken token);
 }

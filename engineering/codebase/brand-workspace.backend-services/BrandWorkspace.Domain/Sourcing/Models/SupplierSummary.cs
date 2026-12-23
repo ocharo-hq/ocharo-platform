@@ -1,3 +1,5 @@
+using BrandWorkspace.Domain.Sourcing.Enums;
+
 namespace BrandWorkspace.Domain.Sourcing.Models;
 
 /// <summary>A supplier row for lists, with counts and its newest previewable image.</summary>
@@ -5,7 +7,7 @@ public sealed record SupplierSummary(
     Guid Id,
     string? Key,
     string Name,
-    string Stage,
+    SupplierStageType Stage,
     string? Country,
     string? City,
     SupplierRouteSummary? PrimaryRoute,

@@ -11,7 +11,13 @@ namespace BrandWorkspace.Persistence.Access.Repositories;
 /// <summary>Accesses Desk's organizations and its projection of the people Identity signed in.</summary>
 public sealed class AccessRepository(IDbConnectionFactory connectionFactory) : IAccessRepository
 {
-    private readonly ConcurrentDictionary<string, string> projected = new(StringComparer.Ordinal);
+    /// <summary>Holds the width of the projected person and organization name columns.</summary>
+    private const int MaximumNameLength = 120;
+
+    /// <summary>Holds the width of the projected email column.</summary>
+    private const int MaximumEmailLength = 256;
+
+    private readonly ConcurrentDictionary<string, (string Name, string? Email)> projected = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, string> projectedOrganizations = new();
 
     public async Task<string?> FindPersonAsync(string idOrEmail, CancellationToken token)
@@ -46,35 +52,40 @@ public sealed class AccessRepository(IDbConnectionFactory connectionFactory) : I
 
     public async Task ProjectUserAsync(string userId, string? displayName, string? email, CancellationToken token)
     {
-        var name = string.IsNullOrWhiteSpace(displayName) ? email ?? string.Empty : displayName.Trim();
-        if (name.Length > 120) name = name[..120];
-        if (projected.TryGetValue(userId, out var known) && known == name) return;
-        // A new person gets the row the authored-record foreign keys need; a known one only follows a changed name.
+        var name = Truncate(
+            string.IsNullOrWhiteSpace(displayName) ? email ?? string.Empty : displayName.Trim(),
+            MaximumNameLength);
+        var carriesEmail = !string.IsNullOrWhiteSpace(email);
+        // An email wider than its column is stored as none, never cut into another address.
+        var address = carriesEmail && email!.Length <= MaximumEmailLength ? email : null;
+        if (projected.TryGetValue(userId, out var known) && known == (name, email)) return;
+        // A new person gets the row authored records reference; a known one follows the name and any email carried.
         const string sql =
             """
             INSERT INTO access.users(
                 id,"DisplayName","Email","IsActive","EmailConfirmed","PhoneNumberConfirmed","TwoFactorEnabled",
                 "LockoutEnabled","AccessFailedCount")
-            VALUES (@userId,@name,@email,true,false,false,false,false,0)
-            ON CONFLICT (id) DO UPDATE SET "DisplayName"=EXCLUDED."DisplayName"
+            VALUES (@userId,@name,@address,true,false,false,false,false,0)
+            ON CONFLICT (id) DO UPDATE SET "DisplayName"=EXCLUDED."DisplayName",
+                "Email"=CASE WHEN @carriesEmail THEN EXCLUDED."Email" ELSE access.users."Email" END
             WHERE access.users."DisplayName" IS DISTINCT FROM EXCLUDED."DisplayName"
+                OR (@carriesEmail AND access.users."Email" IS DISTINCT FROM EXCLUDED."Email")
             """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await connection.ExecuteAsync(
-            new CommandDefinition(sql, new { userId, name, email }, cancellationToken: token));
-        projected[userId] = name;
+            new CommandDefinition(sql, new { userId, name, address, carriesEmail }, cancellationToken: token));
+        projected[userId] = (name, email);
     }
 
     public async Task ProjectOrganizationAsync(Guid organizationId, string? name, string? slug, CancellationToken token)
     {
         var named = !string.IsNullOrWhiteSpace(name);
-        var label = named ? name!.Trim() : "Organization";
-        if (label.Length > 120) label = label[..120];
+        var label = Truncate(named ? name!.Trim() : "Organization", MaximumNameLength);
         if (projectedOrganizations.TryGetValue(organizationId, out var known) && known == label) return;
         // A new organization gets the row its records' foreign keys need; a named one follows Identity's name. A slug
         // the token lacks, or one another organization holds, falls back to one derived from the id.
         var fallbackSlug = "org-" + organizationId.ToString("N")[..12];
-        var candidate = slug is { Length: >= 1 and <= 64 } && Regex.IsMatch(slug, "^[a-z0-9]+(-[a-z0-9]+)*$")
+        var candidate = slug is { Length: >= 1 and <= 64 } && Regex.IsMatch(slug, @"^[a-z0-9]+(-[a-z0-9]+)*\z")
             ? slug
             : fallbackSlug;
         try
@@ -105,6 +116,13 @@ public sealed class AccessRepository(IDbConnectionFactory connectionFactory) : I
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await connection.ExecuteAsync(
             new CommandDefinition(sql, new { organizationId, name, slug, named }, cancellationToken: token));
+    }
+
+    /// <summary>Cuts a value to a column's width, never inside a surrogate pair, which PostgreSQL refuses.</summary>
+    private static string Truncate(string value, int maximum)
+    {
+        if (value.Length <= maximum) return value;
+        return value[..(char.IsHighSurrogate(value[maximum - 1]) ? maximum - 1 : maximum)];
     }
 
     /// <summary>A projected person an actor names, and whether the actor is their Identity user id.</summary>

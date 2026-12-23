@@ -1,13 +1,15 @@
 using System.Text.Json;
 using BrandWorkspace.Application.Foundation.Repositories;
-using BrandWorkspace.Infrastructure.Foundation.BackgroundServices;
 using BrandWorkspace.Infrastructure.Foundation.Jobs;
+using BrandWorkspace.Infrastructure.Foundation.Services;
+using BrandWorkspace.Infrastructure.Foundation.Settings;
 using BrandWorkspace.Persistence.Foundation.Repositories;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Data.Common;
@@ -15,6 +17,8 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Dapper;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
+using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Jobs.Hangfire;
 
 namespace BrandWorkspace.Worker.Configurations;
@@ -57,6 +61,10 @@ public static partial class HostConfiguration
     {
         builder.Services.AddSingleton<IFoundationRepository, FoundationRepository>();
         var connection = builder.Configuration.GetConnectionString("Database")!;
+        builder.AddWorkerSettings();
+        // Hangfire takes its cadence while the host composes.
+        var worker = builder.Configuration.GetSection(WorkerSettings.SectionName).Get<WorkerSettings>()
+            ?? new WorkerSettings();
         // The executing worker owns the queue's schema: Hangfire's own idempotent installer creates or upgrades it as
         // the storage is built. A client-only CLI run never changes the schema.
         void ConfigureStorage(IGlobalConfiguration configuration)
@@ -66,18 +74,18 @@ public static partial class HostConfiguration
                 new PostgreSqlStorageOptions
                 {
                     PrepareSchemaIfNecessary = executeJobs,
-                    QueuePollInterval = TimeSpan.FromSeconds(1),
+                    QueuePollInterval = worker.QueuePollInterval,
                 });
         }
         if (executeJobs)
         {
             builder.Services.AddHangfireJobs(ConfigureStorage, options =>
             {
-                options.WorkerCount = 1;
+                options.WorkerCount = worker.WorkerCount;
                 options.Queues.Add("foundation");
             });
             builder.Services.AddTransient<DiagnosticProbeJob>();
-            builder.Services.AddHostedService<WorkerHeartbeatBackgroundService>();
+            builder.AddWorkerHeartbeat();
         }
         else
         {
@@ -93,18 +101,64 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>
-    /// Configures mandatory foundation readiness (Desk's schema, which the API applies) before worker execution or CLI
-    /// commands; the executing worker then installs the queue's own schema as its storage is built.
-    /// </summary>
+    /// <summary>Registers the <c>Worker</c> settings and the rules a worker's start holds them to.</summary>
+    private static void AddWorkerSettings(this HostApplicationBuilder builder) =>
+        builder.Services.AddValidatedSettings<WorkerSettings>(
+            builder.Configuration,
+            WorkerSettings.SectionName,
+            rules => rules
+                .ValidateSetting(
+                    nameof(WorkerSettings.HeartbeatInterval),
+                    "positive",
+                    settings => settings.HeartbeatInterval > TimeSpan.Zero,
+                    "Worker:HeartbeatInterval must be above zero.")
+                .ValidateSetting(
+                    nameof(WorkerSettings.HeartbeatStaleAfter),
+                    "above-interval",
+                    settings => settings.HeartbeatStaleAfter > settings.HeartbeatInterval,
+                    "Worker:HeartbeatStaleAfter must be above Worker:HeartbeatInterval.")
+                .ValidateSetting(
+                    nameof(WorkerSettings.HeartbeatRetention),
+                    "above-stale",
+                    settings => settings.HeartbeatRetention > settings.HeartbeatStaleAfter,
+                    "Worker:HeartbeatRetention must be above Worker:HeartbeatStaleAfter.")
+                .ValidateSetting(
+                    nameof(WorkerSettings.QueuePollInterval),
+                    "positive",
+                    settings => settings.QueuePollInterval > TimeSpan.Zero,
+                    "Worker:QueuePollInterval must be above zero.")
+                .ValidateSetting(
+                    nameof(WorkerSettings.WorkerCount),
+                    "positive",
+                    settings => settings.WorkerCount > 0,
+                    "Worker:WorkerCount must be above zero."));
+
+    /// <summary>Registers the heartbeat this worker records on its configured interval.</summary>
+    private static void AddWorkerHeartbeat(this HostApplicationBuilder builder)
+    {
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<WorkerHeartbeatService>();
+        builder.Services.AddPeriodicJob<WorkerHeartbeatService>(
+            "worker_heartbeat",
+            (heartbeat, cancellationToken) => heartbeat.RecordAsync(cancellationToken),
+            (options, services) =>
+            {
+                var settings = services.GetRequiredService<WorkerSettings>();
+                options.Interval = settings.HeartbeatInterval;
+                options.PassTimeout = settings.HeartbeatStaleAfter;
+                // A failed beat keeps the cadence: backing off would read as stale after the database returns.
+                options.MaxFailureBackoff = TimeSpan.Zero;
+            });
+    }
+
+    /// <summary>Requires Desk's schema, which <c>migrate</c> applies, before the worker or a command runs.</summary>
     private static async Task<IHost> ConfigureFoundationAsync(this IHost host)
     {
         var repository = host.Services.GetRequiredService<IFoundationRepository>();
         if (!await repository.IsReadyAsync(CancellationToken.None))
         {
             throw new InvalidOperationException(
-                "Database schema is not ready; start the API, which applies it as it boots, "
-                + "or run its migrate verb first.");
+                "Database schema is not ready; run the API's migrate command first.");
         }
         return host;
     }

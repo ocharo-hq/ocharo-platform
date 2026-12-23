@@ -31,6 +31,9 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
     /// <summary>Gets or sets the error every call answers with; none for a reachable Files.</summary>
     public AppError? Outage { get; set; }
 
+    /// <summary>Gets or sets what runs once a reference is gone, before its caller hears so.</summary>
+    public Func<Task>? Released { get; set; }
+
     /// <summary>Puts this tenant behind every Files broker a Desk host resolves.</summary>
     public void Register(IServiceCollection services)
     {
@@ -178,9 +181,20 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
         throw new NotSupportedException();
     }
 
-    public Task<Result> DetachAsync(FileId id, FileReference reference, CancellationToken cancellationToken = default)
+    public async Task<Result> DetachAsync(
+        FileId id,
+        FileReference reference,
+        CancellationToken cancellationToken = default)
     {
-        throw new NotSupportedException();
+        if (Outage is { } outage)
+            return Result.Fail(outage);
+        if (!files.ContainsKey(id))
+            return Result.Fail(AppErrorFactory.FileNotFound("No such file."));
+        if (!references.TryGetValue(id, out var bag) || !bag.Contains(reference))
+            return Result.Fail(AppErrorFactory.NotFound("No such reference."));
+        references[id] = new ConcurrentBag<FileReference>(bag.Where(other => other != reference));
+        if (Released is { } released) await released();
+        return Result.Ok();
     }
 
     public Task<Result<Uri>> GetPublicUrlAsync(

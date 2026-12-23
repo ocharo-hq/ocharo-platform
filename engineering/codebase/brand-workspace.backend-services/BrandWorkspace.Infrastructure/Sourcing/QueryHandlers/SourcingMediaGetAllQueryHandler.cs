@@ -1,3 +1,5 @@
+using BrandWorkspace.Application.Foundation.Models;
+using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Queries;
 using BrandWorkspace.Domain.Sourcing.Models;
 using BrandWorkspace.Infrastructure.Sourcing.Services;
@@ -8,10 +10,10 @@ namespace BrandWorkspace.Infrastructure.Sourcing.QueryHandlers;
 
 /// <summary>Handles <see cref="SourcingMediaGetAllQuery"/>.</summary>
 public sealed class SourcingMediaGetAllQueryHandler(SourcingService service)
-    : IQueryHandler<SourcingMediaGetAllQuery, AppResult<IReadOnlyList<SourcingMedia>>>
+    : IQueryHandler<SourcingMediaGetAllQuery, AppResult<ListPage<SourcingMedia>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<SourcingMedia>>> HandleAsync(
+    public async ValueTask<AppResult<ListPage<SourcingMedia>>> HandleAsync(
         SourcingMediaGetAllQuery request,
         CancellationToken cancellationToken)
     {
@@ -22,6 +24,6 @@ public sealed class SourcingMediaGetAllQueryHandler(SourcingService service)
             request.Limit,
             request.Offset,
             cancellationToken);
-        return AppResult<IReadOnlyList<SourcingMedia>>.Ok(media);
+        return AppResult<ListPage<SourcingMedia>>.Ok(media);
     }
 }

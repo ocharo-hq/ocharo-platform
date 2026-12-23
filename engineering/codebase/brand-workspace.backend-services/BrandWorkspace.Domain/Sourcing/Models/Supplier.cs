@@ -1,3 +1,5 @@
+using BrandWorkspace.Domain.Sourcing.Enums;
+
 namespace BrandWorkspace.Domain.Sourcing.Models;
 
 /// <summary>A material supplier with the people and contact routes that reach it.</summary>
@@ -5,7 +7,7 @@ public sealed record Supplier(
     Guid Id,
     string? Key,
     string Name,
-    string Stage,
+    SupplierStageType Stage,
     string? Country,
     string? City,
     string? Website,

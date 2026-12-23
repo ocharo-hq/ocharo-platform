@@ -1,3 +1,5 @@
+using BrandWorkspace.Domain.Sourcing.Enums;
+
 namespace BrandWorkspace.Domain.Sourcing.Models;
 
 /// <summary>Immutable content-addressed media a supplier shared; a null supplier means the inbox.</summary>
@@ -10,7 +12,7 @@ public sealed record SourcingMedia(
     int? Width,
     int? Height,
     bool HasThumbnail,
-    string Capture,
+    MediaCaptureType Capture,
     string OriginalName,
     string Caption,
     string? SourceLabel,

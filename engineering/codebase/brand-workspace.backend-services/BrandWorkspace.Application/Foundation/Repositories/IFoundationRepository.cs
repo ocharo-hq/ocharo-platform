@@ -5,8 +5,8 @@ public interface IFoundationRepository
 {
     /// <summary>Reads the last heartbeat across worker instances.</summary>
     Task<DateTimeOffset?> GetLastHeartbeatAsync(CancellationToken cancellationToken);
-    /// <summary>Records a worker heartbeat using database time.</summary>
-    Task RecordHeartbeatAsync(string workerId, CancellationToken cancellationToken);
+    /// <summary>Records a worker heartbeat in database time and drops other rows older than the retention.</summary>
+    Task RecordHeartbeatAsync(string workerId, TimeSpan retention, CancellationToken cancellationToken);
     /// <summary>Records an idempotent diagnostic receipt using database time.</summary>
     Task RecordProbeAsync(Guid probeId, CancellationToken cancellationToken);
     /// <summary>Reads the receipt timestamp for a harmless probe.</summary>

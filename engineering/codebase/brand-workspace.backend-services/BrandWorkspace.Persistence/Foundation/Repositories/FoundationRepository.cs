@@ -19,17 +19,23 @@ public sealed class FoundationRepository(IDbConnectionFactory connectionFactory)
     }
 
     /// <inheritdoc />
-    public async Task RecordHeartbeatAsync(string workerId, CancellationToken cancellationToken)
+    public async Task RecordHeartbeatAsync(string workerId, TimeSpan retention, CancellationToken cancellationToken)
     {
+        // Every start is a new worker id, so each beat also drops the rows no worker has touched within the retention.
         const string sql =
             """
+            WITH pruned AS (
+                DELETE FROM foundation.worker_heartbeats
+                WHERE worker_id <> @workerId
+                    AND last_seen_at_utc < clock_timestamp() - make_interval(secs => @retentionSeconds))
             INSERT INTO foundation.worker_heartbeats (worker_id, last_seen_at_utc)
             VALUES (@workerId, clock_timestamp()) ON CONFLICT (worker_id)
             DO UPDATE SET last_seen_at_utc = EXCLUDED.last_seen_at_utc
             """;
+        var heartbeat = new { workerId, retentionSeconds = retention.TotalSeconds };
         await using var connection = await connectionFactory.CreateOpenAsync(cancellationToken);
         await connection.ExecuteAsync(
-            new CommandDefinition(sql, new { workerId }, cancellationToken: cancellationToken));
+            new CommandDefinition(sql, heartbeat, cancellationToken: cancellationToken));
     }
 
     /// <inheritdoc />
@@ -56,10 +62,7 @@ public sealed class FoundationRepository(IDbConnectionFactory connectionFactory)
     }
 
     /// <inheritdoc />
-    /// <remarks>
-    /// Checks only tables the code reads: Desk's projection of Identity's people and organizations stays, while its own
-    /// sign-in tables left with migration <c>013-identity-cutover</c>.
-    /// </remarks>
+    /// <remarks>Checks the tables the code reads; those <c>013</c> and <c>014</c> dropped are not among them.</remarks>
     public async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
     {
         const string sql =
@@ -75,8 +78,20 @@ public sealed class FoundationRepository(IDbConnectionFactory connectionFactory)
                 AND to_regclass('preparation.draft_media') IS NOT NULL
                 AND to_regclass('preparation.approvals') IS NOT NULL
                 AND to_regclass('preparation.exports') IS NOT NULL
+                AND to_regclass('preparation.media_files') IS NOT NULL
+                AND to_regclass('preparation.export_files') IS NOT NULL
                 AND to_regclass('design_documents.documents') IS NOT NULL
                 AND to_regclass('design_documents.revisions') IS NOT NULL
+                AND to_regclass('commerce.profiles') IS NOT NULL
+                AND to_regclass('commerce.revisions') IS NOT NULL
+                AND to_regclass('commerce.releases') IS NOT NULL
+                AND to_regclass('commerce.media') IS NOT NULL
+                AND to_regclass('commerce.creative_imports') IS NOT NULL
+                AND to_regclass('sourcing.suppliers') IS NOT NULL
+                AND to_regclass('sourcing.people') IS NOT NULL
+                AND to_regclass('sourcing.contact_routes') IS NOT NULL
+                AND to_regclass('sourcing.media_contents') IS NOT NULL
+                AND to_regclass('sourcing.media') IS NOT NULL
             FROM foundation.schema_version WHERE id = 1
             """;
         await using var connection = await connectionFactory.CreateOpenAsync(cancellationToken);

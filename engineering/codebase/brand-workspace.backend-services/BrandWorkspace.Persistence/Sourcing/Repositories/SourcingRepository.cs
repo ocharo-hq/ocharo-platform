@@ -1,12 +1,15 @@
 using System.Data.Common;
 using BrandWorkspace.Application.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
+using BrandWorkspace.Domain.Sourcing.Enums;
 using BrandWorkspace.Domain.Sourcing.Models;
 using Dapper;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Persistence.Sourcing.Repositories;
@@ -30,16 +33,41 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
 
     private const string DuplicateRoute = "This contact route already exists for the supplier.";
 
-    public async Task<IReadOnlyList<SupplierSummary>> GetSuppliersAsync(
+    /// <summary>Holds the supplier list's filter, shared by its page and its total.</summary>
+    private const string SupplierFilter =
+        """
+        s.organization_id=@organizationId
+            AND (@query::text IS NULL
+                OR s.name ILIKE @query ESCAPE '\' OR s.city ILIKE @query ESCAPE '\'
+                OR s.import_key ILIKE @query ESCAPE '\'
+                OR EXISTS (SELECT 1 FROM sourcing.contact_routes r
+                    WHERE r.organization_id=s.organization_id AND r.supplier_id=s.id
+                        AND r.destination ILIKE @query ESCAPE '\')
+                OR EXISTS (SELECT 1 FROM sourcing.people p
+                    WHERE p.organization_id=s.organization_id AND p.supplier_id=s.id
+                        AND p.name ILIKE @query ESCAPE '\'))
+            AND (@stage::text IS NULL OR s.stage=@stage)
+        """;
+
+    /// <summary>Holds the media list's filter, shared by its page and its total.</summary>
+    private const string MediaFilter =
+        """
+        organization_id=@organizationId
+            AND (@supplierId::uuid IS NULL OR supplier_id=@supplierId::uuid)
+            AND (NOT @unassigned OR supplier_id IS NULL)
+        """;
+
+    public async Task<ListPage<SupplierSummary>> GetSuppliersAsync(
         Guid organizationId,
         string? query,
-        string? stage,
+        SupplierStageType? stage,
         int limit,
         int offset,
         CancellationToken token)
     {
+        const string countSql = $"SELECT count(*)::int FROM sourcing.suppliers s WHERE {SupplierFilter}";
         const string sql =
-            """
+            $"""
             SELECT s.id, s.import_key, s.name, s.stage, s.country, s.city, s.revision, s.updated_at,
                 pr.channel AS primary_channel, pr.destination AS primary_destination,
                 (SELECT count(*) FROM sourcing.contact_routes r
@@ -54,17 +82,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             FROM sourcing.suppliers s
             LEFT JOIN sourcing.contact_routes pr
                 ON pr.organization_id=s.organization_id AND pr.supplier_id=s.id AND pr.is_primary
-            WHERE s.organization_id=@organizationId
-                AND (@query::text IS NULL
-                    OR s.name ILIKE @query ESCAPE '\' OR s.city ILIKE @query ESCAPE '\'
-                    OR s.import_key ILIKE @query ESCAPE '\'
-                    OR EXISTS (SELECT 1 FROM sourcing.contact_routes r
-                        WHERE r.organization_id=s.organization_id AND r.supplier_id=s.id
-                            AND r.destination ILIKE @query ESCAPE '\')
-                    OR EXISTS (SELECT 1 FROM sourcing.people p
-                        WHERE p.organization_id=s.organization_id AND p.supplier_id=s.id
-                            AND p.name ILIKE @query ESCAPE '\'))
-                AND (@stage::text IS NULL OR s.stage=@stage)
+            WHERE {SupplierFilter}
             ORDER BY lower(s.name), s.id
             LIMIT @limit OFFSET @offset
             """;
@@ -72,14 +90,15 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         {
             organizationId,
             query = query is null ? null : "%" + EscapeLike(query) + "%",
-            stage,
+            stage = stage is { } value ? Label(value) : null,
             limit,
             offset,
         };
         await using var connection = await connectionFactory.CreateOpenAsync(token);
+        int total = await connection.ExecuteScalarAsync<int>(Command(countSql, parameters, null, token));
         IEnumerable<SupplierSummaryRow> rows = await connection.QueryAsync<SupplierSummaryRow>(
             Command(sql, parameters, null, token));
-        return rows.Select(row => row.ToSummary()).ToList();
+        return new ListPage<SupplierSummary>(rows.Select(row => row.ToSummary()).ToList(), total);
     }
 
     public async Task<Result<Supplier>> GetSupplierAsync(Guid organizationId, Guid supplierId, CancellationToken token)
@@ -120,7 +139,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             id,
             key,
             name = input.Name,
-            stage = input.Stage,
+            stage = Label(input.Stage),
             country = input.Country,
             city = input.City,
             website = input.Website,
@@ -160,7 +179,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             supplierId,
             expectedRevision,
             name = input.Name,
-            stage = input.Stage,
+            stage = Label(input.Stage),
             country = input.Country,
             city = input.City,
             website = input.Website,
@@ -313,7 +332,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             id = Guid.NewGuid(),
             supplierId,
             personId = input.PersonId,
-            channel = input.Channel,
+            channel = Label(input.Channel),
             destination = input.Destination,
             label = input.Label,
             sourceUrl = input.SourceUrl,
@@ -381,7 +400,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             organizationId,
             routeId,
             personId = input.PersonId,
-            channel = input.Channel,
+            channel = Label(input.Channel),
             destination = input.Destination,
             label = input.Label,
             sourceUrl = input.SourceUrl,
@@ -429,7 +448,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         return Result.Fail(error);
     }
 
-    public async Task<IReadOnlyList<SourcingMedia>> GetMediaAsync(
+    public async Task<ListPage<SourcingMedia>> GetMediaAsync(
         Guid organizationId,
         Guid? supplierId,
         bool unassigned,
@@ -437,20 +456,20 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         int offset,
         CancellationToken token)
     {
+        const string countSql = $"SELECT count(*)::int FROM sourcing.media WHERE {MediaFilter}";
         const string sql =
             $"""
              SELECT {MediaColumns}
              FROM sourcing.media
-             WHERE organization_id=@organizationId
-                 AND (@supplierId::uuid IS NULL OR supplier_id=@supplierId::uuid)
-                 AND (NOT @unassigned OR supplier_id IS NULL)
+             WHERE {MediaFilter}
              ORDER BY received_at DESC NULLS LAST, created_at DESC, id
              LIMIT @limit OFFSET @offset
              """;
+        var parameters = new { organizationId, supplierId, unassigned, limit, offset };
         await using var connection = await connectionFactory.CreateOpenAsync(token);
-        IEnumerable<MediaRow> rows = await connection.QueryAsync<MediaRow>(
-            Command(sql, new { organizationId, supplierId, unassigned, limit, offset }, null, token));
-        return rows.Select(row => row.ToMedia()).ToList();
+        int total = await connection.ExecuteScalarAsync<int>(Command(countSql, parameters, null, token));
+        IEnumerable<MediaRow> rows = await connection.QueryAsync<MediaRow>(Command(sql, parameters, null, token));
+        return new ListPage<SourcingMedia>(rows.Select(row => row.ToMedia()).ToList(), total);
     }
 
     public async Task<SourcingMediaTotals> GetMediaTotalsAsync(Guid organizationId, CancellationToken token)
@@ -476,6 +495,28 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         MediaRow? row = await connection.QueryFirstOrDefaultAsync<MediaRow>(
             Command(sql, new { organizationId, sha256 }, null, token));
         return row?.ToMedia();
+    }
+
+    public async Task<SourcingMedia?> KeepMediaAsync(
+        Guid organizationId,
+        string sha256,
+        SourcingFileAction keep,
+        CancellationToken token)
+    {
+        const string sql =
+            $"SELECT {MediaColumns} FROM sourcing.media WHERE organization_id=@organizationId AND sha256=@sha256";
+        const string fileSql =
+            "SELECT file_id FROM sourcing.media_contents WHERE organization_id=@organizationId AND sha256=@sha256";
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
+        await LockContentAsync(connection, transaction, organizationId, sha256, token);
+        MediaRow? row = await connection.QueryFirstOrDefaultAsync<MediaRow>(
+            Command(sql, new { organizationId, sha256 }, transaction, token));
+        if (row is null) return null;
+        string? fileId = await connection.ExecuteScalarAsync<string?>(
+            Command(fileSql, new { organizationId, sha256 }, transaction, token));
+        if (fileId is not null) await keep(fileId, sha256, token);
+        return row.ToMedia();
     }
 
     public async Task<IReadOnlyList<Guid>> FindNearDuplicatesAsync(
@@ -510,6 +551,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         string actor,
         NewSourcingMedia media,
         string? fileId,
+        SourcingFileAction keep,
         CancellationToken token)
     {
         const string bytesSql =
@@ -543,6 +585,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         InspectedMedia content = media.Content;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
+        await LockContentAsync(connection, transaction, organizationId, content.Sha256, token);
         if (await SupplierOutsideAsync(connection, transaction, organizationId, media.SupplierId, token) is { } outside)
             return Result<SourcingMediaUpload>.Fail(outside);
         // With WoD Files the row keeps only the file id: the thumbnail is the original's 480 px variant
@@ -574,7 +617,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             width = content.Width,
             height = content.Height,
             hasThumbnail = content.Thumbnail is not null,
-            capture = media.Capture,
+            capture = Label(media.Capture),
             originalName = media.OriginalName,
             caption = media.Caption,
             sourceLabel = media.SourceLabel,
@@ -588,15 +631,12 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         };
         MediaRow? created = await connection.QueryFirstOrDefaultAsync<MediaRow>(
             Command(insertSql, parameters, transaction, token));
-        if (created is not null)
-        {
-            await transaction.CommitAsync(token);
-            return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(created.ToMedia(), false, []));
-        }
-        MediaRow duplicate = await connection.QueryFirstAsync<MediaRow>(
+        MediaRow row = created ?? await connection.QueryFirstAsync<MediaRow>(
             Command(existingSql, new { organizationId, sha256 = content.Sha256 }, transaction, token));
+        // A delete of the same bytes may have released the file since it was uploaded; the lock makes this final.
+        if (fileId is not null) await keep(fileId, content.Sha256, token);
         await transaction.CommitAsync(token);
-        return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(duplicate.ToMedia(), true, []));
+        return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(row.ToMedia(), created is null, []));
     }
 
     public async Task<Result<SourcingMedia>> UpdateMediaAsync(
@@ -622,7 +662,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             mediaId,
             expectedRevision,
             supplierId = input.SupplierId,
-            capture = input.Capture,
+            capture = Label(input.Capture),
             caption = input.Caption,
             now = time.GetUtcNow(),
         };
@@ -662,21 +702,31 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         Guid organizationId,
         Guid mediaId,
         int expectedRevision,
+        SourcingFileAction release,
         CancellationToken token)
     {
+        const string hashSql =
+            "SELECT sha256 FROM sourcing.media WHERE organization_id=@organizationId AND id=@mediaId";
         const string deleteSql =
             """
             DELETE FROM sourcing.media
             WHERE organization_id=@organizationId AND id=@mediaId AND revision=@expectedRevision
-            RETURNING sha256
             """;
-        const string bytesSql =
-            "DELETE FROM sourcing.media_contents WHERE organization_id=@organizationId AND sha256=@sha256";
+        const string contentSql =
+            """
+            DELETE FROM sourcing.media_contents WHERE organization_id=@organizationId AND sha256=@sha256
+            RETURNING file_id
+            """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
         string? sha256 = await connection.ExecuteScalarAsync<string?>(
+            Command(hashSql, new { organizationId, mediaId }, transaction, token));
+        if (sha256 is null) return Result.Fail(NotFound("media item"));
+        // The hash lock comes before the row lock, in the order a store takes them.
+        await LockContentAsync(connection, transaction, organizationId, sha256, token);
+        int deleted = await connection.ExecuteAsync(
             Command(deleteSql, new { organizationId, mediaId, expectedRevision }, transaction, token));
-        if (sha256 is null)
+        if (deleted == 0)
         {
             AppError error = await MissingOrConflictAsync(
                 connection,
@@ -689,26 +739,36 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             return Result.Fail(error);
         }
         // SHA-256 is unique per organization, so the bytes are unreferenced once their media row is gone.
-        await connection.ExecuteAsync(Command(bytesSql, new { organizationId, sha256 }, transaction, token));
-        await transaction.CommitAsync(token);
+        string? fileId = await connection.ExecuteScalarAsync<string?>(
+            Command(contentSql, new { organizationId, sha256 }, transaction, token));
+        if (fileId is null)
+        {
+            await transaction.CommitAsync(token);
+            return Result.Ok();
+        }
+        // From here the caller may leave: a released file whose row stayed would be swept under it.
+        await release(fileId, sha256, CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
         return Result.Ok();
     }
 
     public async Task<Result<SourcingMediaContent>> GetMediaContentAsync(
         Guid organizationId,
         Guid mediaId,
+        bool preferFile,
         CancellationToken token)
     {
         const string sql =
             """
-            SELECT c.bytes, m.content_type, m.original_name, c.file_id
+            SELECT CASE WHEN c.file_id IS NULL OR NOT @preferFile THEN c.bytes END AS bytes,
+                m.content_type, m.original_name, c.file_id
             FROM sourcing.media m
             JOIN sourcing.media_contents c ON c.organization_id=m.organization_id AND c.sha256=m.sha256
             WHERE m.organization_id=@organizationId AND m.id=@mediaId
             """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         ContentRow? row = await connection.QueryFirstOrDefaultAsync<ContentRow>(
-            Command(sql, new { organizationId, mediaId }, null, token));
+            Command(sql, new { organizationId, mediaId, preferFile }, null, token));
         if (row is null) return Result<SourcingMediaContent>.Fail(NotFound("media item"));
         var content = new SourcingMediaContent(row.Bytes, row.ContentType, row.OriginalName, row.FileId);
         return Result<SourcingMediaContent>.Ok(content);
@@ -717,18 +777,20 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
     public async Task<Result<SourcingThumbnail>> GetMediaThumbnailAsync(
         Guid organizationId,
         Guid mediaId,
+        bool preferFile,
         CancellationToken token)
     {
         const string sql =
             """
-            SELECT c.thumbnail, CASE WHEN m.has_thumbnail THEN c.file_id END AS file_id
+            SELECT CASE WHEN c.file_id IS NULL OR NOT @preferFile THEN c.thumbnail END AS thumbnail,
+                CASE WHEN m.has_thumbnail THEN c.file_id END AS file_id
             FROM sourcing.media m
             JOIN sourcing.media_contents c ON c.organization_id=m.organization_id AND c.sha256=m.sha256
             WHERE m.organization_id=@organizationId AND m.id=@mediaId
             """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         ThumbnailRow? row = await connection.QueryFirstOrDefaultAsync<ThumbnailRow>(
-            Command(sql, new { organizationId, mediaId }, null, token));
+            Command(sql, new { organizationId, mediaId, preferFile }, null, token));
         if (row is null || (row.Thumbnail is null && row.FileId is null))
             return Result<SourcingThumbnail>.Fail(NotFound("thumbnail"));
         return Result<SourcingThumbnail>.Ok(new SourcingThumbnail(row.Thumbnail, row.FileId));
@@ -770,7 +832,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             supplier.Id,
             supplier.ImportKey,
             supplier.Name,
-            supplier.Stage,
+            Member<SupplierStageType>(supplier.Stage),
             supplier.Country,
             supplier.City,
             supplier.Website,
@@ -797,7 +859,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         return id is null ? NotFound("supplier") : null;
     }
 
-    /// <summary>Refuses a person who does not belong to the supplier.</summary>
+    /// <summary>Refuses a person who does not belong to the supplier, and keeps them from being deleted.</summary>
     private static async Task<AppError?> PersonOutsideAsync(
         DbConnection connection,
         DbTransaction transaction,
@@ -810,6 +872,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
             """
             SELECT 1 FROM sourcing.people
             WHERE organization_id=@organizationId AND supplier_id=@supplierId AND id=@personId
+            FOR KEY SHARE
             """;
         if (personId is null) return null;
         int? found = await connection.ExecuteScalarAsync<int?>(
@@ -867,6 +930,27 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         return found is null ? NotFound(noun) : Conflict(noun);
     }
 
+    /// <summary>Serializes the store and the delete of one organization's bytes until the transaction ends.</summary>
+    private static Task LockContentAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid organizationId,
+        string sha256,
+        CancellationToken token)
+    {
+        const string sql = "SELECT pg_advisory_xact_lock(hashtextextended(@lockKey, 0))";
+        var lockKey = $"sourcing-media:{organizationId:D}/{sha256}";
+        return connection.ExecuteAsync(Command(sql, new { lockKey }, transaction, token));
+    }
+
+    /// <summary>Gets a member's stored label.</summary>
+    private static string Label<TEnum>(TEnum value)
+        where TEnum : struct, Enum => EnumNameMapper<TEnum>.ToLabel(value, CaseStyle.Snake);
+
+    /// <summary>Gets the member a stored label names.</summary>
+    private static TEnum Member<TEnum>(string label)
+        where TEnum : struct, Enum => EnumNameMapper<TEnum>.Parse(label, CaseStyle.Snake);
+
     private static string EscapeLike(string value)
     {
         return value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
@@ -915,10 +999,12 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
                 Id,
                 ImportKey,
                 Name,
-                Stage,
+                Member<SupplierStageType>(Stage),
                 Country,
                 City,
-                PrimaryChannel is null ? null : new SupplierRouteSummary(PrimaryChannel, PrimaryDestination!),
+                PrimaryChannel is null
+                    ? null
+                    : new SupplierRouteSummary(Member<ContactChannelType>(PrimaryChannel), PrimaryDestination!),
                 RouteCount,
                 PersonCount,
                 MediaCount,
@@ -985,7 +1071,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
                 Id,
                 SupplierId,
                 PersonId,
-                Channel,
+                Member<ContactChannelType>(Channel),
                 Destination,
                 Label,
                 SourceUrl,
@@ -1032,7 +1118,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
                 Width,
                 Height,
                 HasThumbnail,
-                Capture,
+                Member<MediaCaptureType>(Capture),
                 OriginalName,
                 Caption,
                 SourceLabel,

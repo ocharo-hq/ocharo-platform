@@ -30,6 +30,7 @@ public static partial class HostConfiguration
             .AddMediaProcessing()
             .AddRuntimeConfig()
             .AddMediator()
+            .AddPublicRateLimit()
             .AddHttpSurface();
     }
 
@@ -37,10 +38,8 @@ public static partial class HostConfiguration
     /// <param name="app">The built web application to configure.</param>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
-        // Apply the schema before the API listens, deployed included (Desk's deploy has no migrate step yet), so
-        // /health never reports ready ahead of it; then fill the Files ids of rows the migration moved.
-        await app.MigrateOnStartupAsync();
-        await app.BackfillFileIdsAsync();
+        // The schema is settled before the API listens: a local run applies it, a deployed one only verifies it.
+        await app.PrepareSchemaAsync();
         return app.Configure();
     }
 

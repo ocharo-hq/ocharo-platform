@@ -16,13 +16,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace BrandWorkspace.Infrastructure.Files.Services;
 
-/// <summary>
-/// Fills the file id of each row stored before Files from the files the migration moved (Files t9 #5 step 6): every
-/// <c>desk</c> file in Files whose SHA-256 matches a waiting row and that carries that row's own reference, so a file
-/// never crosses an organization, brand or record. Runs at boot as Desk itself; a row the migration has not moved yet
-/// keeps reading its PostgreSQL bytes.
-/// </summary>
-public sealed class DeskFilesBackfill(
+/// <summary>Fills the file id of rows stored before Files from <c>desk</c> files that carry their reference.</summary>
+public sealed partial class DeskFilesBackfill(
     IDeskFileIdRepository rows,
     IFileStoreBroker files,
     IFileReferencesBroker references,
@@ -44,10 +39,7 @@ public sealed class DeskFilesBackfill(
                 token);
             if (page is Result<FilePage>.Failure failure)
             {
-                logger.LogWarning(
-                    "Desk's file ids stay unfilled: WoD Files answered {Type}: {Message}",
-                    failure.Error.Type,
-                    failure.Error.Message);
+                LogListingFailed(failure.Error.Type);
                 return;
             }
             var (items, next) = page is Result<FilePage>.Success success
@@ -73,9 +65,14 @@ public sealed class DeskFilesBackfill(
         }
         while (cursor is not null && waiting.Count > 0);
 
-        logger.LogInformation(
-            "Desk filled {Filled} file ids from WoD Files; {Waiting} rows still read their PostgreSQL bytes.",
-            filled,
-            waiting.Values.Sum(candidates => candidates.Count));
+        LogFileIdsFilled(filled, waiting.Values.Sum(candidates => candidates.Count));
     }
+
+    [LoggerMessage(EventId = 8320, Level = LogLevel.Warning,
+        Message = "File ids stay unfilled, WoD Files answered {ErrorType}; the next start tries again")]
+    private partial void LogListingFailed(AppErrorType errorType);
+
+    [LoggerMessage(EventId = 8321, Level = LogLevel.Information,
+        Message = "Filled {UpdatedCount} file ids from WoD Files; {WaitingCount} rows still read PostgreSQL")]
+    private partial void LogFileIdsFilled(int updatedCount, int waitingCount);
 }
