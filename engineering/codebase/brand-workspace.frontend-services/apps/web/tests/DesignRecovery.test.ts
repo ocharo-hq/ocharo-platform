@@ -60,15 +60,17 @@ function setup(value = input(), options: { authenticated?: boolean; userId?: str
     return { state, controls, current, restore, access, factory };
   })!;
 }
+const titles = () =>
+  (createDesignRecoveryStorage(scope, broker).read() as DesignRecoveryRecord[]).map(({ title }) => title);
 describe('tab design recovery boundary', () => {
   it('persists no snapshot until explicitly enabled and verifies synchronous durability', () => {
     const { controls } = setup(),
       storage = createDesignRecoveryStorage(scope, broker);
     controls.capture();
-    expect(storage.read()).toBeNull();
+    expect(storage.read()).toEqual([]);
     controls.enable();
     expect(storage.enabled()).toBe(true);
-    expect(storage.read()).toMatchObject(input());
+    expect(storage.read()).toMatchObject([input()]);
     expect(controls.status.value).toContain('kept in this tab');
   });
   it('keeps independent tab brokers isolated even when their scopes and tokens match', () => {
@@ -77,13 +79,13 @@ describe('tab design recovery boundary', () => {
     const original = record();
     firstTab.setEnabled(true);
     secondTab.setEnabled(true);
-    firstTab.write(original, null);
-    secondTab.write(original, null);
-    const newer = record('Second tab change');
-    secondTab.write(newer, original.token);
-    firstTab.remove(original);
-    expect(firstTab.read()).toBeNull();
-    expect(secondTab.read()).toEqual(newer);
+    firstTab.write(original);
+    secondTab.write(original);
+    const newer = { ...original, title: 'Second tab change' };
+    secondTab.write(newer);
+    firstTab.remove(original.token);
+    expect(firstTab.read()).toEqual([]);
+    expect(secondTab.read()).toEqual([newer]);
   });
   it('never touches storage before authenticated identity is available', () => {
     const { controls, factory } = setup(input(), { authenticated: false });
@@ -95,9 +97,9 @@ describe('tab design recovery boundary', () => {
   it('separates users and organizations and rejects a foreign record', () => {
     setup().controls.enable();
     expect(setup(input(), { userId: 'dddddddd-dddd-dddd-dddd-dddddddddddd' }).controls.enabled.value).toBe(false);
-    expect(
-      setup(input(), { organizationId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' }).controls.available.value,
-    ).toBeNull();
+    expect(setup(input(), { organizationId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee' }).controls.offered.value).toEqual(
+      [],
+    );
     expect(() =>
       validateRecovery({ ...record(), scope: { ...scope, userId: 'dddddddd-dddd-dddd-dddd-dddddddddddd' } }, scope),
     ).toThrow();
@@ -131,13 +133,19 @@ describe('tab design recovery boundary', () => {
     }));
     expect(() => validateRecovery(value, scope)).toThrow('local recovery limit');
   });
-  it('keeps a pending previous design until restore or discard is explicit', () => {
+  it('keeps a waiting design beside the new one until restore or discard is explicit', () => {
     setup().controls.enable();
-    const previous = createDesignRecoveryStorage(scope, broker).read();
+    const [previous] = createDesignRecoveryStorage(scope, broker).read();
     const { controls } = setup({ ...input(), title: 'Unrelated new design' });
-    expect(controls.available.value?.title).toBe('Original card');
+    expect(controls.offered.value.map(({ title }) => title)).toEqual(['Original card']);
     controls.capture();
-    expect(createDesignRecoveryStorage(scope, broker).read()).toEqual(previous);
+    expect(createDesignRecoveryStorage(scope, broker).read()).toEqual([
+      expect.objectContaining({ title: 'Unrelated new design' }),
+      previous,
+    ]);
+    controls.discard(controls.offered.value[0]!.token);
+    expect(titles()).toEqual(['Unrelated new design']);
+    expect(controls.offered.value).toEqual([]);
   });
   it('stops keeping new changes without deleting the existing recovery', () => {
     const { controls, current } = setup();
@@ -145,9 +153,9 @@ describe('tab design recovery boundary', () => {
     controls.disable();
     current.value = { ...input(), title: 'New edit' };
     controls.capture();
-    expect(createDesignRecoveryStorage(scope, broker).read()).toMatchObject({ title: 'Original card' });
+    expect(titles()).toEqual(['Original card']);
     expect(controls.enabled.value).toBe(false);
-    expect(controls.available.value?.title).toBe('Original card');
+    expect(controls.offered.value.map(({ title }) => title)).toEqual(['Original card']);
   });
   it('surfaces write quota failures and retains the previous durable snapshot', () => {
     const { controls, current } = setup();
@@ -162,28 +170,30 @@ describe('tab design recovery boundary', () => {
   it('surfaces unavailable storage while removing a recovery instead of claiming removal', () => {
     const { controls } = setup();
     controls.enable();
-    vi.spyOn(broker, 'write').mockImplementation(() => false);
+    vi.spyOn(broker, 'remove').mockImplementation(() => false);
     controls.discard();
     expect(controls.error.value).toContain('unavailable');
-    expect(controls.hasStored.value).toBe(true);
+    expect(controls.hasOwn.value).toBe(true);
   });
-  it('cannot clear a newer controller checkpoint after its own server save completes', () => {
+  it('clears its own version alone once the server saved it, never what another editor kept', () => {
     const { controls } = setup();
     controls.enable();
-    const token = controls.checkpoint();
-    const storage = createDesignRecoveryStorage(scope, broker),
-      newer = record('Newer controller edit');
-    expect(storage.write(newer, token)).toEqual({ ok: true, value: true });
-    controls.saved(token);
-    expect(storage.read()).toEqual(newer);
-    expect(controls.available.value?.title).toBe('Newer controller edit');
+    const other = record('Another editor');
+    createDesignRecoveryStorage(scope, broker).write(other);
+    controls.saved();
+    expect(titles()).toEqual(['Another editor']);
+    expect(controls.hasOwn.value).toBe(false);
+    expect(controls.offered.value).toEqual([other]);
   });
-  it('clears only its successfully saved checkpoint and never queues a late resurrection', () => {
+  it('never queues a late resurrection of a saved design', () => {
+    vi.useFakeTimers();
     const { controls } = setup();
     controls.enable();
-    controls.saved(controls.checkpoint());
-    expect(createDesignRecoveryStorage(scope, broker).read()).toBeNull();
-    expect(controls.hasStored.value).toBe(false);
+    controls.captureSoon();
+    controls.saved();
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(titles()).toEqual([]);
   });
   it('retains recovery on disposal and blocks writes after session invalidation', () => {
     const { controls, state, current, access } = setup();
@@ -199,15 +209,18 @@ describe('tab design recovery boundary', () => {
   it('reports invalid stored records and discards only that record', () => {
     const storage = createDesignRecoveryStorage(scope, broker);
     storage.setEnabled(true);
-    broker.write(`ocharo.design-recovery.v1:${scope.userId}:${scope.organizationId}:${scope.kind}`, {
-      malformed: true,
-    });
+    const readable = record();
+    broker.write(`ocharo.design-recovery.v2:${scope.userId}:${scope.organizationId}:${scope.kind}`, [
+      { malformed: true },
+      readable,
+    ]);
     const { controls, current } = setup();
     const open = current.value;
     expect(controls.error.value).toContain('invalid');
-    expect(controls.available.value).toBeNull();
+    expect(controls.offered.value).toEqual([readable]);
     controls.discard();
-    expect(storage.read()).toBeNull();
+    expect(controls.error.value).toBe('');
+    expect(storage.read()).toEqual([readable]);
     expect(current.value).toEqual(open);
     expect(storage.enabled()).toBe(true);
   });

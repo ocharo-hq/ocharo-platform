@@ -97,9 +97,10 @@ function open(problem: CommerceProblem): void {
       {{ t(commerce.message.value) }}
     </p>
     <TypedCopyOffer
-      v-if="kept && !dirty && workspace.canEdit.value && (snapshot || commerce.isEmpty.value)"
-      :copy-revision="kept.revision"
+      v-if="kept.length && workspace.canEdit.value && (snapshot || commerce.isEmpty.value)"
+      :copies="kept"
       :saved-revision="commerce.saved.value?.revision ?? null"
+      :typing="dirty"
       :disabled="blocked"
       @restore="commerce.restoreKept"
       @discard="commerce.discardKept"
@@ -144,7 +145,7 @@ function open(problem: CommerceProblem): void {
       <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted p-4">
         <div>
           <b>{{ snapshot.products.length }}</b> {{ t('products ·') }} <b>{{ snapshot.collections.length }}</b>
-          {{ t('collections · Draft') }} {{ commerce.saved.value?.revision ?? t('unsaved') }}
+          {{ t('collections · Draft') }} {{ commerce.revision.value ?? t('unsaved') }}
           <span v-if="dirty">{{ t('· Unsaved changes') }}</span>
         </div>
         <div v-if="workspace.canEdit.value" class="flex flex-wrap gap-3">

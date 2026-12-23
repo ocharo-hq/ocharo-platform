@@ -32,11 +32,18 @@ export function useCatalogueSource(
   });
   useErrorToast(picked.error, failureMessage);
   const draft = computed(() => products.draftOf(brandId()) ?? null);
+  /** The picked release was withdrawn, as either read tells; no page is built from it any more. */
+  const isWithdrawn = computed(() => {
+    const id = releaseId();
+    return id !== null && [picked.data.value, ...releases.value].some((item) => item?.id === id && !!item.withdrawnAt);
+  });
   return {
     draft,
-    /** The products to build from, as they were saved or as the picked release published them. */
+    isWithdrawn,
+    /** The products to build from, as saved or as the picked release published them; `null` once it is withdrawn. */
     source: computed<CommerceDraft | null>(() => {
       if (releaseId() === null) return draft.value;
+      if (isWithdrawn.value) return null;
       const release = picked.data.value;
       return release?.id === releaseId()
         ? {
@@ -49,9 +56,11 @@ export function useCatalogueSource(
     }),
     /** The releases read so far that a page may still be built from, and the picked one however old it is. */
     releases: computed(() => {
-      const listed = releases.value.filter((release) => !release.withdrawnAt);
+      const isOffered = ({ id, withdrawnAt }: { id: string; withdrawnAt: string | null }) =>
+        !withdrawnAt && !(isWithdrawn.value && id === releaseId());
+      const listed = releases.value.filter(isOffered);
       const open = picked.data.value;
-      return !open || open.withdrawnAt || listed.some(({ id }) => id === open.id) ? listed : [...listed, open];
+      return !open || !isOffered(open) || listed.some(({ id }) => id === open.id) ? listed : [...listed, open];
     }),
     hasOlderReleases: hasMore,
     showOlderReleases: loader.showMore,

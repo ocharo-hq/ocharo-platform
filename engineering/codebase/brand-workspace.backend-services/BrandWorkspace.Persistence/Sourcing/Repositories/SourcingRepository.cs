@@ -648,6 +648,26 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(row.ToMedia(), created is null, []));
     }
 
+    public async Task ReleaseUnheldAsync(
+        Guid organizationId,
+        string sha256,
+        string fileId,
+        SourcingFileAction release,
+        CancellationToken token)
+    {
+        const string sql =
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM sourcing.media_contents WHERE organization_id=@organizationId AND sha256=@sha256)
+            """;
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
+        await LockContentAsync(connection, transaction, organizationId, sha256, token);
+        bool isHeld = await connection.ExecuteScalarAsync<bool>(
+            Command(sql, new { organizationId, sha256 }, transaction, token));
+        if (!isHeld) await release(fileId, sha256, token);
+    }
+
     public async Task<Result<SourcingMedia>> UpdateMediaAsync(
         Guid organizationId,
         Guid mediaId,

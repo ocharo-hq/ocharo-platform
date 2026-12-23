@@ -13,9 +13,12 @@ serves once the `migrate` verb ran, refuses drifted schema history, and applies 
 configured ingress. `SchemaMigrationTests` take a `014` database with rows through `015`, stop it on a broken row, and
 apply, roll back and apply every migration again. `SchemaMigrationLockTests` run `015` beside an open save or publish
 and a stream of public reads, finish a stopped run and name each kind of broken row.
+`SearchAndActivationMigrationTests` run `016` beside the serving release, and `DesignSlugFillTests` stop its fill at a
+held design, go on from the committed batches and outlast the client's command limit.
 `CommercePublicationTests` cover what a release serves and drops and which one is live, `PublicationRemovalTests` what a
 publish refuses to take offline and approving several editions at once, `ReleaseWithdrawalTests` a withdrawal that meets
-a deadlock, `SourcingFileStoreTests` and `SourcingDefectTests` supplier files and refused input,
+a deadlock, `SourcingFileStoreTests` and `SourcingDefectTests` supplier files and refused input, `LeftUploadTests` the
+row or the released reference behind a file whose caller left or whose row was refused,
 `AnchoredPatternRequestTests` a trailing line break, and `PublicRateLimitSettingsTests` what a target may change about
 the public limit. `WorkspaceListTests` cover list totals and design covers, `MediaThumbnailTests` thumbnails made from
 stored bytes, and `ExportFileLookupTests` an export link answered without reading the ZIP.

@@ -202,26 +202,19 @@ public sealed partial class SourcingService(
         RequireEditor(access);
         if (await KeepMediaAsync(access, media.Content.Sha256, token) is { } existing)
             return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(existing, true, []));
-        // Before Files takes the bytes: a row refused after it would leave them held by no record.
+        // Before Files takes the bytes: a row refused after it has to give them back.
         if (media.SupplierId is { } supplierId
             && await repository.CheckSupplierAsync(access.OrganizationId, supplierId, token) is Result.Failure outside)
             return Result<SourcingMediaUpload>.Fail(outside.Error);
-        // A person's upload goes with their exchanged token, the import CLI with Desk's own.
-        string? fileId = files.IsEnabled
-            ? (await files.StoreAsync(
-                media.Content.Bytes,
-                DeskFiles.Name(media.Content.Sha256, media.Content.ContentType),
-                media.Content.ContentType,
-                DeskFileReference.SourcingMedia(access.OrganizationId, media.Content.Sha256),
-                token)).Id
-            : null;
-        Result<SourcingMediaUpload> created = await repository.CreateMediaAsync(
-            access.OrganizationId,
-            access.UserId,
-            media,
-            fileId,
-            Keep(access),
-            token);
+        Result<SourcingMediaUpload> created = files.IsEnabled
+            ? await CreateWithFileAsync(access, media, token)
+            : await repository.CreateMediaAsync(
+                access.OrganizationId,
+                access.UserId,
+                media,
+                null,
+                Keep(access),
+                token);
         if (created.IsFailure(out AppError? error, out var stored)) return Result<SourcingMediaUpload>.Fail(error);
         if (stored.Duplicate || media.Content.PerceptualHash is not { } hash)
             return Result<SourcingMediaUpload>.Ok(stored);
@@ -276,10 +269,7 @@ public sealed partial class SourcingService(
             access.OrganizationId,
             mediaId,
             expectedRevision,
-            (fileId, sha256, cancellation) => files.DetachAsync(
-                fileId,
-                DeskFileReference.SourcingMedia(access.OrganizationId, sha256),
-                cancellation),
+            Release(access),
             token);
     }
 
@@ -328,10 +318,67 @@ public sealed partial class SourcingService(
         return Result<StoredContent>.Ok(new StoredContent("image/webp", null, bytes));
     }
 
+    /// <summary>Stores an original in WoD Files, then its row; once Files has it, the caller may leave.</summary>
+    /// <remarks>Without its row nothing would ever release the file, so its reference is given back.</remarks>
+    private async Task<Result<SourcingMediaUpload>> CreateWithFileAsync(
+        OrganizationAccess access,
+        NewSourcingMedia media,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var content = media.Content;
+        // A person's upload goes with their exchanged token, the import CLI with Desk's own.
+        var file = await files.StoreAsync(
+            content.Bytes,
+            DeskFiles.Name(content.Sha256, content.ContentType),
+            content.ContentType,
+            DeskFileReference.SourcingMedia(access.OrganizationId, content.Sha256),
+            CancellationToken.None);
+        var isStored = false;
+        try
+        {
+            Result<SourcingMediaUpload> created = await repository.CreateMediaAsync(
+                access.OrganizationId,
+                access.UserId,
+                media,
+                file.Id,
+                Keep(access),
+                CancellationToken.None);
+            isStored = !created.IsFailure(out _, out _);
+            return created;
+        }
+        finally
+        {
+            if (!isStored) await GiveBackAsync(access, file.Id, content.Sha256);
+        }
+    }
+
+    /// <summary>Releases a file no media holds; its failure is logged, for the upload answers its own.</summary>
+    private async Task GiveBackAsync(OrganizationAccess access, string fileId, string sha256)
+    {
+        try
+        {
+            await repository.ReleaseUnheldAsync(
+                access.OrganizationId,
+                sha256,
+                fileId,
+                Release(access),
+                CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            LogReferenceLeft(exception, sha256);
+        }
+    }
+
     /// <summary>Attaches the organization's reference to a media file; without Files there is none.</summary>
     private SourcingFileAction Keep(OrganizationAccess access) => (fileId, sha256, token) => files.IsEnabled
         ? files.AttachAsync(fileId, DeskFileReference.SourcingMedia(access.OrganizationId, sha256), token)
         : Task.CompletedTask;
+
+    /// <summary>Gives the organization's reference to a media file back.</summary>
+    private SourcingFileAction Release(OrganizationAccess access) => (fileId, sha256, token) =>
+        files.DetachAsync(fileId, DeskFileReference.SourcingMedia(access.OrganizationId, sha256), token);
 
     /// <summary>Attaches the reference as <see cref="Keep"/> does; a Files that is down holds no answer back.</summary>
     /// <remarks>Only a file that is gone still refuses: the stored row has no bytes to answer for.</remarks>
@@ -356,6 +403,10 @@ public sealed partial class SourcingService(
     [LoggerMessage(EventId = 8360, Level = LogLevel.Warning,
         Message = "WoD Files took no reference to stored media {Sha256} ({Reason}); its next upload tries again")]
     private partial void LogReferenceNotTaken(string sha256, string reason);
+
+    [LoggerMessage(EventId = 8361, Level = LogLevel.Warning,
+        Message = "WoD Files may still hold {Sha256} for media that was not stored; its next upload takes it over")]
+    private partial void LogReferenceLeft(Exception exception, string sha256);
 
     private static void RequireEditor(OrganizationAccess access)
     {

@@ -75,10 +75,13 @@ function editCopy(field: keyof Copy, value: string | null): void {
 const checkedIn = (event: Event) => (event.target as HTMLInputElement).checked;
 /** Reads a comma-separated field once the operator leaves it; each label counts once. */
 function setLabels(field: 'sizes' | 'fabricCodes', event: Event): void {
-  const labels = (event.target as HTMLInputElement).value.split(',').map((value) => value.trim());
+  const typed = (event.target as HTMLInputElement).value.split(',').map((value) => value.trim());
+  const labels = [...new Set(typed.filter(Boolean))];
+  // A field left as it was is no edit.
+  if (JSON.stringify(labels) === JSON.stringify(props.product.document[field])) return;
   edit((product) => {
     const { document } = product;
-    document[field] = [...new Set(labels.filter(Boolean))];
+    document[field] = labels;
     // The server refuses the stock count of a size the product no longer has.
     if (field === 'sizes' && document.stock)
       document.stock = Object.fromEntries(

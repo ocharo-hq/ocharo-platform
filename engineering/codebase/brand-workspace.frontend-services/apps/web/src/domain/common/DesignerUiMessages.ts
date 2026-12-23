@@ -1372,10 +1372,6 @@ export const designerUiMessages: Record<string, { uz: string; ru: string }> = {
     uz: 'Bu varaqda o‘chirilgan',
     ru: 'Выключено в этой вкладке',
   },
-  'A recovery is waiting in this tab. Restore or discard it before keeping new edits.': {
-    uz: 'Bu varaqda tiklash nusxasi bor. Yangi tahrirlarni saqlashdan oldin uni tiklang yoki o‘chiring.',
-    ru: 'В этой вкладке есть копия восстановления. Восстановите или удалите её перед сохранением новых правок.',
-  },
   'Ready to keep unsaved changes in this tab': {
     uz: 'Bu varaqdagi saqlanmagan tahrirlarni saqlashga tayyor',
     ru: 'Готово к хранению несохранённых изменений в этой вкладке',

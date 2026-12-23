@@ -114,8 +114,10 @@ public sealed class PreparationRepository(
             image.Sha256,
             provenance,
             time.GetUtcNow());
-        // With Files the original lands there first, under the row's own reference; a refused insert leaves it
-        // referenced.
+        token.ThrowIfCancellationRequested();
+        // With Files the original lands there first, under the row's own reference, and the caller may leave from then
+        // on; only a refused insert leaves it referenced.
+        if (files.IsEnabled) token = CancellationToken.None;
         var file = files.IsEnabled
             ? await files.StoreAsync(
                 image.Bytes,
@@ -477,9 +479,11 @@ public sealed class PreparationRepository(
         }
         var export = Export(organizationId, Guid.NewGuid(), draftId, expectedRevision, time.GetUtcNow());
         var bytes = packages.Build(new PackageSnapshot(organizationId, export, draft, media));
+        token.ThrowIfCancellationRequested();
         // A private file under the export's own reference. It uploads while the key and the draft head stay locked, so
-        // the idempotency key and request hash keep deciding exactly as before; a rolled-back insert leaves it
-        // referenced.
+        // the idempotency key and request hash keep deciding exactly as before. The caller may leave from then on; only
+        // a rolled-back insert leaves it referenced.
+        if (files.IsEnabled) token = CancellationToken.None;
         var file = files.IsEnabled
             ? await files.StoreAsync(
                 bytes,

@@ -37,13 +37,24 @@ const brandId = ref(props.initialBrandId ?? ''),
   layout = ref<CataloguePageLayout>('product');
 const images = ref<Record<string, string[]>>({}),
   validation = ref('');
-const { draft, source, releases, hasOlderReleases, showOlderReleases, isLoaded, loading, failure, refresh, imageOf } =
-  useCatalogueSource(
-    props.access,
-    organizationId,
-    () => brandId.value,
-    () => (releaseId.value === 'draft' ? null : releaseId.value),
-  );
+const {
+  draft,
+  source,
+  isWithdrawn,
+  releases,
+  hasOlderReleases,
+  showOlderReleases,
+  isLoaded,
+  loading,
+  failure,
+  refresh,
+  imageOf,
+} = useCatalogueSource(
+  props.access,
+  organizationId,
+  () => brandId.value,
+  () => (releaseId.value === 'draft' ? null : releaseId.value),
+);
 const products = computed(
   () => source.value?.snapshot.products.filter((item) => item.document.status !== 'archived') ?? [],
 );
@@ -205,6 +216,9 @@ function add(): void {
     }}</Button>
     <ContentSkeleton v-if="loading && !isLoaded" variant="rows" :cards="2" :label="t('Loading saved products…')" />
     <p v-else-if="failure && !isLoaded" class="query-label" role="status">{{ t('Saved products unavailable') }}</p>
+    <p v-else-if="isWithdrawn" class="query-label" role="status">
+      {{ t('This release was withdrawn, so no page can be built from it. Choose another product source.') }}
+    </p>
     <p v-else-if="!source" class="query-label">
       {{ t('Create and save products in Products & releases to start your catalogue.') }}
     </p>

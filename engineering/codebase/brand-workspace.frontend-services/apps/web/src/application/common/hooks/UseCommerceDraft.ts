@@ -79,6 +79,8 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   const saved = shallowRef<CommerceDraft | null>(null);
   /** The working copy; only `edit` changes it. */
   const snapshot = ref<CommerceSnapshot | null>(null);
+  /** The revision the working copy was typed over, which a save names; restored edits keep their own. */
+  const revision = ref<number | null>(null);
   const dirty = ref(false);
   const message = ref('');
   /** Problems show from the first refused save on, not while a new field is still empty. */
@@ -88,11 +90,13 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   function adopt(draft: CommerceDraft | null): void {
     saved.value = draft;
     snapshot.value = draft ? copyOf(draft.snapshot) : null;
+    revision.value = draft?.revision ?? null;
     checked.value = false;
     dirty.value = false;
   }
   /** Takes the draft a write answered with, for this page and every other reader of the cache. */
   function accept(draft: CommerceDraft): void {
+    kept.settle();
     adopt(draft);
     cache.set(draftKey(), draft);
   }
@@ -143,27 +147,27 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     )
       return;
     message.value = '';
+    kept.settle();
     adopt(saved.value);
     await draftQuery.refetch();
   }
   const kept = useTypedCopy<CommerceSnapshot>(access, organizationId, {
     place: () => (brandId.value ? keptPlace(brandId.value) : null),
-    typed: () =>
-      dirty.value && snapshot.value ? { value: snapshot.value, revision: saved.value?.revision ?? null } : null,
+    typed: () => (dirty.value && snapshot.value ? { value: snapshot.value, revision: revision.value } : null),
+    show(copy) {
+      const isSaved = JSON.stringify(copy.value) === JSON.stringify(saved.value?.snapshot);
+      snapshot.value = copyOf(copy.value);
+      revision.value = isSaved ? saved.value!.revision : copy.revision;
+      checked.value = false;
+      dirty.value = !isSaved;
+    },
     isValue: isCommerceSnapshot,
   });
-  /** Puts the edits this tab kept back over the saved draft, unsaved as they were. */
-  function restoreKept(): void {
-    const copy = kept.take();
-    if (!copy) return;
-    snapshot.value = copyOf(copy.value);
-    checked.value = false;
-    dirty.value = true;
-  }
   function start(slug: string): void {
     const brand = workspace.brands.value?.find((item) => item.id === brandId.value);
     if (!brand) return;
     snapshot.value = initialCommerce(brand.name, slug);
+    revision.value = null;
     dirty.value = true;
   }
   async function adoptPreserved(slug: string): Promise<boolean> {
@@ -184,7 +188,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     checked.value = true;
     if (problems.value.length) return false;
     const result = await access.write(
-      (signal) => api.save(organizationId, brandId.value, saved.value?.revision ?? 0, next, signal),
+      (signal) => api.save(organizationId, brandId.value, revision.value ?? 0, next, signal),
       controller.signal,
     );
     if (!result.ok) return refuse(result.failure);
@@ -195,7 +199,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   /** Takes a library image into the brand, places it with `place` and saves both with the edits already here. */
   async function attach(media: MediaAsset, place: (draft: CommerceSnapshot) => void): Promise<boolean> {
     if (!snapshot.value || (!saved.value && !(await save()))) return false;
-    const base = saved.value!;
+    const base = { ...saved.value!, revision: revision.value ?? 0 };
     // The API stores the provenance it is sent, so an image already reviewed goes with its own.
     const provenance = base.snapshot.mediaApprovals[media.sha256] ?? unreviewedProvenance();
     const result = await access.write(
@@ -205,6 +209,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     if (!result.ok) return refuse(result.failure);
     // The stored draft moved on by the image alone, so the edits here stay on top of it.
     saved.value = result.value;
+    revision.value = result.value.revision;
     cache.set(draftKey(), result.value);
     edit((draft) => {
       draft.mediaApprovals = { ...result.value.snapshot.mediaApprovals, ...draft.mediaApprovals };
@@ -267,6 +272,8 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   return {
     brandId,
     saved: computed(() => saved.value),
+    /** The revision the working copy was typed over; `null` before the first save. */
+    revision: readonly(revision),
     snapshot: computed(() => snapshot.value),
     releases: releases.releases,
     /** Brings older releases, and those published elsewhere meanwhile. */
@@ -288,9 +295,9 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     edit,
     refresh,
     discard,
-    /** Edits this tab kept when its page was replaced; offered until they are restored or discarded. */
+    /** Every version of unsaved edits this tab kept; each is offered until it is restored or discarded. */
     kept: kept.offered,
-    restoreKept,
+    restoreKept: kept.restore,
     discardKept: kept.discard,
     start,
     adoptPreserved,

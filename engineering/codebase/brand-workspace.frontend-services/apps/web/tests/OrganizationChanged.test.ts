@@ -102,6 +102,8 @@ describe('text typed when the organization changes in another window', () => {
     expect(fieldValue(desk.wrapper, 'Caption')).toBe(Typed);
     expect(desk.access.dirty.value).toBe(true);
     expect(button('Restore the text')).toBeUndefined();
+    await desk.wrapper.get('form').trigger('submit');
+    await flushPromises();
     expect(Object.values({ ...sessionStorage }).join()).not.toContain(Typed);
   });
 
@@ -223,14 +225,14 @@ describe('the reloaded page', () => {
     expect(stored()).toContain('Never saved');
   });
 
-  it('says that a design is lost while an earlier copy of the tab still waits', async () => {
+  it('says that a design is kept beside an earlier copy that still waits', async () => {
     await openCard();
     await leaveRenamed('The earlier copy');
     await openCard();
     await leaveRenamed('Never saved');
-    expect(await said()).toEqual(['Unsaved changes lost']);
+    expect(await said()).toEqual(['Unsaved text kept']);
     expect(stored()).toContain('The earlier copy');
-    expect(stored()).not.toContain('Never saved');
+    expect(stored()).toContain('Never saved');
   });
 });
 

@@ -6,7 +6,7 @@ using static BrandWorkspace.Tests.E2E.SchemaMigrationTests;
 
 namespace BrandWorkspace.Tests.E2E;
 
-/// <summary><c>016</c> fills the addresses of saved designs beside the serving release and records activations.</summary>
+/// <summary><c>016</c> fills saved designs' addresses beside the serving release and records activations.</summary>
 public sealed class SearchAndActivationMigrationTests
 {
     private const string Name = "016-design-slugs-and-release-activations";

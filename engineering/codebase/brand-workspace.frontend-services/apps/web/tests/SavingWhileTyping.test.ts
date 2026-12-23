@@ -138,7 +138,7 @@ describe('what is typed while a save runs', () => {
     await finishSave();
     const kept = Object.values({ ...sessionStorage }).find((value) => value.includes('Portrait'));
     expect(kept).toBeDefined();
-    expect(JSON.parse(kept!)).toMatchObject({ source: { documentId: designId(1), revision: 2 } });
+    expect(JSON.parse(kept!)).toMatchObject([{ source: { documentId: designId(1), revision: 2 } }]);
   });
 
   it('stays in the web designer too', async () => {

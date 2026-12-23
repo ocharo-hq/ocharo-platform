@@ -176,6 +176,39 @@ describe('catalogue selection workflow', () => {
     expect(values()).toEqual(['draft', 'release-3', 'release-1']);
     expect(older()).toBeDefined();
   });
+  it.each([
+    ['its own read', { listed: false, picked: true }],
+    ['the list', { listed: true, picked: false }],
+  ])('builds nothing from a picked release that %s finds withdrawn after Refresh', async (_read, tells) => {
+    const withdrawnAt = '2026-10-02T00:00:00Z';
+    api.releases.mockResolvedValue(releasePage([listedRelease(1)]));
+    api.release.mockResolvedValue(ResultExtensions.ok(releaseOf(1, { snapshot: fixture().snapshot })));
+    mountBuilder();
+    await flushPromises();
+    await chooseDeskValue(wrapper, 'Product source', 'release-1');
+    await wrapper.get('.product-choice input').setValue(true);
+    const button = (label: string) => wrapper.findAll('button').find((item) => item.text() === label);
+    expect(button('Create catalogue')!.attributes('disabled')).toBeUndefined();
+
+    api.releases.mockResolvedValue(releasePage([listedRelease(1, { withdrawnAt: tells.listed ? withdrawnAt : null })]));
+    api.release.mockResolvedValue(
+      ResultExtensions.ok(
+        releaseOf(1, { snapshot: fixture().snapshot, withdrawnAt: tells.picked ? withdrawnAt : null }),
+      ),
+    );
+    await button('Refresh')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('This release was withdrawn, so no page can be built from it.');
+    expect(wrapper.find('.product-choice').exists()).toBe(false);
+    const options = deskSelect(wrapper, 'Product source').props('options') as { value: string }[];
+    expect(options.map(({ value }) => value)).toEqual(['draft']);
+    await button('Create catalogue')?.trigger('click');
+    expect(wrapper.emitted('pages')).toBeUndefined();
+
+    await chooseDeskValue(wrapper, 'Product source', 'draft');
+    expect(wrapper.text()).not.toContain('This release was withdrawn');
+    expect(wrapper.find('.product-choice').exists()).toBe(true);
+  });
   it('retains the selection while explaining missing image choices', async () => {
     mountBuilder();
     await flushPromises();

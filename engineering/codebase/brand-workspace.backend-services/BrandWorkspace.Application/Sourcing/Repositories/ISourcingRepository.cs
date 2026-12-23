@@ -121,6 +121,15 @@ public interface ISourcingRepository
         SourcingFileAction keep,
         CancellationToken token);
 
+    /// <summary>Gives a Files file back when no stored content of the organization has these bytes.</summary>
+    /// <remarks><paramref name="release"/> runs while no upload of the same bytes can take the file.</remarks>
+    Task ReleaseUnheldAsync(
+        Guid organizationId,
+        string sha256,
+        string fileId,
+        SourcingFileAction release,
+        CancellationToken token);
+
     /// <summary>Changes a media item at its expected revision; invalid, not found, or a conflict.</summary>
     Task<Result<SourcingMedia>> UpdateMediaAsync(
         Guid organizationId,

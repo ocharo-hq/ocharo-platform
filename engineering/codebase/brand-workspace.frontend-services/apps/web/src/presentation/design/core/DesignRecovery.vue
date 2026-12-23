@@ -22,18 +22,31 @@ defineProps<{ recovery: DesignRecoveryControls; disabled: boolean }>();
       </p>
     </div>
     <p role="status">{{ t(recovery.status.value) }}</p>
-    <div v-if="recovery.available.value" class="recovery-candidate">
-      <b>{{ recovery.available.value.title || t('Untitled design') }}</b>
-      <span
-        >{{ formatDeskDate(recovery.available.value.savedAt, uiLocale) }} ·
-        {{ recovery.available.value.snapshot.pages.length }} {{ t('pages')
-        }}<span v-if="recovery.available.value.source">
-          {{ t('· source revision') }} {{ recovery.available.value.source.revision }}</span
-        ></span
+    <div v-for="version in recovery.offered.value" :key="version.token" class="recovery-candidate">
+      <b>{{ version.title || t('Untitled design') }}</b>
+      <span :id="`recovery-${version.token}`"
+        >{{ formatDeskDate(version.savedAt, uiLocale) }} · {{ version.snapshot.pages.length }} {{ t('pages')
+        }}<span v-if="version.source"> {{ t('· source revision') }} {{ version.source.revision }}</span></span
       >
-      <button type="button" class="quiet-button" :disabled="disabled" @click="recovery.restore">
-        {{ t('Restore as new copy') }}
-      </button>
+      <div class="recovery-actions">
+        <button
+          type="button"
+          class="quiet-button"
+          :disabled="disabled"
+          :aria-describedby="`recovery-${version.token}`"
+          @click="recovery.restore(version.token)"
+        >
+          {{ t('Restore as new copy') }}</button
+        ><button
+          type="button"
+          class="quiet-button"
+          :disabled="disabled"
+          :aria-describedby="`recovery-${version.token}`"
+          @click="recovery.discard(version.token)"
+        >
+          {{ t('Discard this copy') }}
+        </button>
+      </div>
     </div>
     <div class="recovery-actions">
       <button
@@ -47,11 +60,11 @@ defineProps<{ recovery: DesignRecoveryControls; disabled: boolean }>();
       ><button v-else type="button" class="quiet-button" :disabled="disabled" @click="recovery.disable">
         {{ t('Stop keeping new changes') }}</button
       ><button
-        v-if="recovery.hasStored.value"
+        v-if="recovery.hasOwn.value"
         type="button"
         class="quiet-button"
         :disabled="disabled"
-        @click="recovery.discard"
+        @click="recovery.discard()"
       >
         {{ t('Discard tab recovery') }}
       </button>
@@ -89,9 +102,6 @@ defineProps<{ recovery: DesignRecoveryControls; disabled: boolean }>();
   gap: 4px;
   border-top: 1px solid #dcd6c8;
   padding-top: 10px;
-}
-.recovery-candidate button {
-  justify-self: start;
 }
 .recovery-candidate span {
   color: #6b655b;

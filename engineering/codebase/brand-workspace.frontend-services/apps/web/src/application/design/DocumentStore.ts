@@ -61,9 +61,9 @@ export function useDesignDocument(
             source: record.value ? { documentId: record.value.id, revision: record.value.revision } : recoveryOrigin,
           }
         : null,
-    async (candidate) => {
-      if (!(await create(candidate.snapshot, `${candidate.title || 'Untitled design'} · recovered copy`.slice(0, 160))))
-        return false;
+    async (candidate, isKept) => {
+      const name = `${candidate.title || 'Untitled design'} · recovered copy`.slice(0, 160);
+      if (!(await create(candidate.snapshot, name, isKept))) return false;
       recoveryOrigin = candidate.source;
       return true;
     },
@@ -75,7 +75,7 @@ export function useDesignDocument(
     },
     { flush: 'sync' },
   );
-  watch(dirty, (value) => access.setDirty(value));
+  watch(dirty, (value) => access.setDirty(value), { flush: 'sync' });
   // A toast follows each set, so every action clears `error` first and the same failure is said again.
   useErrorToast(error);
   onScopeDispose(() => {
@@ -111,9 +111,10 @@ export function useDesignDocument(
     } else open(checked);
     status.value = '';
   }
-  async function create(next: DesignSnapshot, name: string): Promise<boolean> {
+  /** Opens a new design, asking before unsaved changes are lost; `isKept` tells that this tab holds them. */
+  async function create(next: DesignSnapshot, name: string, isKept = false): Promise<boolean> {
     if (busy.value || loading.value || access.busy.value) return false;
-    if (dirty.value && !(await requestConfirmation(t('Discard unsaved changes and create a new design?'))))
+    if (dirty.value && !isKept && !(await requestConfirmation(t('Discard unsaved changes and create a new design?'))))
       return false;
     const checked = validateSnapshot(next);
     error.value = '';
@@ -164,7 +165,7 @@ export function useDesignDocument(
       error.value = 'Give your design a name.';
       return;
     }
-    recovery.checkpoint();
+    recovery.flush();
     busy.value = true;
     status.value = '';
     const sent = snapshot.value;
@@ -206,7 +207,7 @@ export function useDesignDocument(
         status.value = t('Saved revision {revision}', { revision: current.value.revision });
         changing = false;
         if (dirty.value) recovery.capture();
-        else recovery.saved(recovery.checkpoint());
+        else recovery.saved();
       } else
         error.value =
           result.failure.status === 409

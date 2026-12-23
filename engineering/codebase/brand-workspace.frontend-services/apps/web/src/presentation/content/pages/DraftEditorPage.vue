@@ -19,6 +19,7 @@ import { failureMessage, type AccessControls } from '@/application/common/hooks/
 import { useTypedCopy } from '@/application/common/hooks/UseTypedCopy';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { isDraftInput, type Draft, type DraftInput, type ManualExport } from '@/domain/common/models/Workspace';
+import { isRecord } from '@/domain/common/WireGuards';
 
 const { t, uiLocale } = useUiLocale();
 
@@ -68,8 +69,10 @@ const form = useAppForm<DraftInput>(() => ({
   onSubmit: async (values, { signal }) => {
     actionError.value = '';
     conflicted.value = false;
-    const result = await props.workspace.saveDraft(values, saved.value, signal);
+    const base = saved.value && { id: saved.value.id, revision: revision.value ?? 0 };
+    const result = await props.workspace.saveDraft(values, base, signal);
     if (result.ok) {
+      settle();
       saved.value = result.value;
       form.reset(inputOf(result.value));
       prepared.value = null;
@@ -85,23 +88,45 @@ const form = useAppForm<DraftInput>(() => ({
     return result;
   },
 }));
-const { offered, take, discard } = useTypedCopy<DraftInput>(props.access, orgId, {
-  place: () => `draft:${saved.value?.id ?? 'new'}`,
-  typed: () => (form.state.isDirty ? { value: { ...form.values }, revision: saved.value?.revision ?? null } : null),
-  isValue: isDraftInput,
-});
-/** Puts the text this tab kept back into the form, unsaved as it was. */
-function restoreTyped(): void {
-  const input = take()?.value;
-  if (!input) return;
-  form.setValue('brandId', input.brandId);
-  form.setValue('title', input.title);
-  form.setValue('caption', input.caption);
-  form.setValue('language', input.language);
-  form.setValue('destination', input.destination);
-  form.setValue('sourceNotes', input.sourceNotes);
-  form.setValue('mediaIds', input.mediaIds);
+/** Something typed here is in no saved revision yet. */
+const unsaved = computed(() => form.state.isDirty || revokeReason.value.length > 0);
+/** The revision a restored text was typed over; `undefined` while the text was typed over the saved one. */
+const restoredRevision = ref<number | null>();
+/** The revision a save names, so somebody else's changes since the text was typed are never written over. */
+const revision = computed(() =>
+  restoredRevision.value === undefined ? (saved.value?.revision ?? null) : restoredRevision.value,
+);
+watch(
+  () => form.state.isDirty,
+  (isDirty) => {
+    if (!isDirty) restoredRevision.value = undefined;
+  },
+  { flush: 'sync' },
+);
+/** @internal Everything typed on this page: the form once it differs from the saved draft, and a reason to revoke. */
+interface TypedDraft {
+  readonly input: DraftInput | null;
+  readonly revokeReason: string;
 }
+const { offered, restore, discard, settle } = useTypedCopy<TypedDraft>(props.access, orgId, {
+  place: () => `draft:${saved.value?.id ?? 'new'}`,
+  typed: () =>
+    unsaved.value
+      ? {
+          value: { input: form.state.isDirty ? { ...form.values } : null, revokeReason: revokeReason.value },
+          revision: revision.value,
+        }
+      : null,
+  show({ value, revision: typedOver }) {
+    const input = value.input ?? inputOf(saved.value);
+    for (const field of Object.keys(input) as (keyof DraftInput)[]) form.setValue(field, input[field]);
+    restoredRevision.value = form.state.isDirty ? typedOver : undefined;
+    revokeReason.value = value.revokeReason;
+    revoking.value = value.revokeReason !== '';
+  },
+  isValue: (value): value is TypedDraft =>
+    isRecord(value) && (value.input === null || isDraftInput(value.input)) && typeof value.revokeReason === 'string',
+});
 const selectedBytes = computed(() =>
   (props.workspace.media.value ?? [])
     .filter((m) => form.values.mediaIds.includes(m.id))
@@ -110,8 +135,6 @@ const selectedBytes = computed(() =>
 const actionDisabled = computed(
   () => props.access.busy.value || reloading.value || form.state.isDirty || !saved.value || conflicted.value,
 );
-/** Something typed here is in no saved revision yet. */
-const unsaved = computed(() => form.state.isDirty || revokeReason.value.length > 0);
 const downloadUrl = computed(() => {
   if (!prepared.value) return null;
   const expected = `/api/organizations/${orgId}/exports/${prepared.value.id}/download`;
@@ -135,9 +158,7 @@ watch(prepared, (value) => {
   if (value && !downloadUrl.value)
     notifyError('The service returned an unexpected download location.', 'draft-export-location');
 });
-watch(unsaved, (dirty) => {
-  props.access.setDirty(dirty);
-});
+watch(unsaved, (dirty) => props.access.setDirty(dirty), { flush: 'sync' });
 // A newer read of the open draft, such as the top bar's Refresh, replaces the form while nothing in it is unsaved.
 watch(
   () => props.workspace.draft.value,
@@ -178,8 +199,10 @@ async function reloadLatest(): Promise<void> {
   reloading.value = true;
   const result = await props.workspace.reloadDraft(current.id, controller.signal);
   reloading.value = false;
-  if (result.ok) adopt(result.value);
-  else notifyError(failureMessage(result.failure), 'draft-reload');
+  if (result.ok) {
+    settle();
+    adopt(result.value);
+  } else notifyError(failureMessage(result.failure), 'draft-reload');
 }
 function toggleMedia(id: string): void {
   if (locked.value) return;
@@ -193,6 +216,7 @@ async function transition(action: 'request-review' | 'approve' | 'revoke-approva
   const result = await props.workspace.transition(action, saved.value, revokeReason.value, controller.signal);
   actionName.value = '';
   if (result.ok) {
+    settle();
     saved.value = result.value;
     revoking.value = false;
     revokeReason.value = '';
@@ -232,11 +256,12 @@ async function prepareExport(): Promise<void> {
     >
   </div>
   <TypedCopyOffer
-    v-if="offered && !form.state.isDirty && workspace.canEdit.value"
-    :copy-revision="offered.revision"
+    v-if="offered.length && workspace.canEdit.value"
+    :copies="offered"
     :saved-revision="saved?.revision ?? null"
+    :typing="unsaved"
     :disabled="locked"
-    @restore="restoreTyped"
+    @restore="restore"
     @discard="discard"
   />
   <div class="grid items-start gap-7 xl:grid-cols-[1.65fr_1fr]">

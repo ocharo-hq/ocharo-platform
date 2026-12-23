@@ -1,19 +1,17 @@
-import { defineComponent, h } from 'vue';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createSyncChannel } from '@wod-sdk-beta/fe/foundation/channels';
 
-import { useAccess, type AccessControls } from '@/application/common/hooks/UseAccess';
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { createCardTemplate } from '@/domain/design/Templates';
-import LoginPage from '@/presentation/access/LoginPage.vue';
 
 import { savedDraft } from './helpers/Commerce';
 import { designId, editorAddress, openDesignDesk, savedDesign } from './helpers/DesignDesk';
 import { openDesk, Operator, Org, type DeskAnswer } from './helpers/DeskShell';
 import { chooseDeskValue } from './helpers/DeskSelect';
 import { fieldControl, fieldValue } from './helpers/Fields';
+import { openReloadedPage } from './helpers/ReloadedPage';
 
 const DraftId = '33333333-3333-4333-8333-333333333333';
 const Typed = 'Typed before the session ended';
@@ -99,25 +97,10 @@ const endings: Record<string, () => Promise<void>> = {
 };
 
 /** The reloaded page while nobody is signed in, or as `current` says. */
-let access: AccessControls;
-let page: VueWrapper | undefined;
-const assign = vi.fn();
+let page: Awaited<ReturnType<typeof openReloadedPage>> | undefined;
 async function reload(): Promise<string> {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve(Response.json({ data: current }))),
-  );
-  page = mount(
-    defineComponent({
-      setup() {
-        access = useAccess({ assign, reload: vi.fn() });
-        return () => h(LoginPage, { access });
-      },
-    }),
-  );
-  await access.strategy.resolveUser({ signal: new AbortController().signal } as never);
-  await flushPromises();
-  return page.find('[role="status"]').exists() ? page.get('[role="status"]').text() : '';
+  page = await openReloadedPage(current);
+  return page.line;
 }
 
 beforeEach(() => {
@@ -127,7 +110,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   desk?.close();
-  page?.unmount();
+  page?.close();
   page = undefined;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -143,12 +126,16 @@ describe('text typed when the session ends', () => {
     current = signedOut;
     refusal = null;
     expect(await reload()).toContain('Sign in again to get it back');
-    page!.unmount();
+    page!.close();
 
     await openPage(`drafts/${DraftId}`);
     expect(fieldValue(desk.wrapper, 'Caption')).toBe('The saved caption');
     await button('Restore the text')!.trigger('click');
     expect(fieldValue(desk.wrapper, 'Caption')).toBe(Typed);
+    // It waits in the tab until the server has it: a session may end before the save too.
+    expect(stored()).toContain(Typed);
+    await desk.wrapper.get('form').trigger('submit');
+    await flushPromises();
     expect(stored()).not.toContain(Typed);
   });
 
@@ -160,10 +147,9 @@ describe('text typed when the session ends', () => {
     closeForReload();
 
     const notify = vi.spyOn(feedbackBus, 'notify');
-    await reload();
+    expect(await reload()).toBe('');
     expect(notify).not.toHaveBeenCalled();
-    expect(page!.find('[role="status"]').exists()).toBe(false);
-    page!.unmount();
+    page!.close();
 
     await openPage(`drafts/${DraftId}`, 'somebody-else');
     expect(desk.wrapper.html()).not.toContain(Typed);
@@ -191,11 +177,11 @@ describe('text typed when the session ends', () => {
     await flushPromises();
     closeForReload();
     await reload();
-    access.signIn();
-    expect(assign).toHaveBeenCalledWith(expect.stringContaining('/api/identity/sign-in'));
-    page!.unmount();
+    page!.access.signIn();
+    expect(page!.assign).toHaveBeenCalledWith(expect.stringContaining('/api/identity/sign-in'));
+    page!.close();
     expect(await reload()).toBe('');
-    page!.unmount();
+    page!.close();
     page = undefined;
 
     current = signedIn('session');

@@ -69,11 +69,12 @@ describe('design recovery lifecycle', () => {
     first.access.invalidated.value = true;
     first.scope.stop();
     const persisted = createDesignRecoveryStorage(identity).read();
-    expect(persisted).toMatchObject({ title: 'Unsaved latest title', source: { documentId: document, revision: 3 } });
+    expect(persisted).toMatchObject([{ title: 'Unsaved latest title', source: { documentId: document, revision: 3 } }]);
     expect(JSON.stringify(persisted)).not.toContain('must-not-persist');
     const second = setup();
-    expect(second.store.recovery.available.value?.title).toBe('Unsaved latest title');
-    await second.store.recovery.restore();
+    const [version] = second.store.recovery.offered.value;
+    expect(version?.title).toBe('Unsaved latest title');
+    await second.store.recovery.restore(version!.token);
     expect(second.store.record.value).toBeNull();
     expect(second.store.dirty.value).toBe(true);
     expect(second.store.snapshot.value).toEqual(changed);
@@ -88,7 +89,7 @@ describe('design recovery lifecycle', () => {
     await second.store.save();
     expect(save.mock.calls[0]?.[1]).toBeNull();
     expect(save.mock.calls[0]?.[2].expectedRevision).toBeNull();
-    expect(createDesignRecoveryStorage(identity).read()).toBeNull();
+    expect(createDesignRecoveryStorage(identity).read()).toEqual([]);
   });
   it('clears an active backup when undo restores the already-saved version', async () => {
     const { store, access } = setup();
@@ -99,23 +100,28 @@ describe('design recovery lifecycle', () => {
     changed.pages[0]!.background = '#abcdef';
     store.replace(changed);
     window.dispatchEvent(new Event('pagehide'));
-    expect(createDesignRecoveryStorage(identity).read()).not.toBeNull();
+    expect(createDesignRecoveryStorage(identity).read()).toHaveLength(1);
     store.undo();
     window.dispatchEvent(new Event('pagehide'));
     expect(store.dirty.value).toBe(false);
-    expect(createDesignRecoveryStorage(identity).read()).toBeNull();
+    expect(createDesignRecoveryStorage(identity).read()).toEqual([]);
     expect(store.recovery.status.value).toContain('No unsaved edits remain');
   });
-  it('preserves old recovery when another saved design is opened, then blocks automatic replacement', async () => {
+  it('preserves old recovery when another saved design is opened, and keeps the edits of both', async () => {
     const { store, access } = setup();
     await store.create(createCardTemplate(), 'Unsaved first');
     store.recovery.enable();
     vi.spyOn(access.api, 'getDesign').mockResolvedValue(ResultExtensions.ok(saved()));
     await store.load(document);
     store.rename('Second design edit');
-    expect(store.recovery.available.value?.title).toBe('Unsaved first');
-    expect(createDesignRecoveryStorage(identity).read()).toMatchObject({ title: 'Unsaved first' });
-    store.recovery.discard();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(store.recovery.offered.value.map(({ title }) => title)).toEqual(['Unsaved first']);
+    expect(createDesignRecoveryStorage(identity).read()).toMatchObject([
+      { title: 'Second design edit' },
+      { title: 'Unsaved first' },
+    ]);
+    store.recovery.discard(store.recovery.offered.value[0]!.token);
+    expect(createDesignRecoveryStorage(identity).read()).toMatchObject([{ title: 'Second design edit' }]);
     expect(store.title.value).toBe('Second design edit');
     expect(store.dirty.value).toBe(true);
   });

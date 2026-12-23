@@ -187,3 +187,11 @@ export function validateRecovery(value: unknown, scope: DesignRecoveryScope): De
     throw new Error('This design exceeds the local recovery limit. Download its editable file to keep a backup.');
   return result;
 }
+/** Whether a value is a recovery of this scope. */
+export function isRecovery(value: unknown, scope: DesignRecoveryScope): value is DesignRecoveryRecord {
+  try {
+    return validateRecovery(value, scope) !== null;
+  } catch {
+    return false;
+  }
+}

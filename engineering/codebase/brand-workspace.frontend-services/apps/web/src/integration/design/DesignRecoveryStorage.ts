@@ -2,11 +2,14 @@ import { ResultExtensions, type AppError, type Result } from '@wod-sdk-beta/fe/f
 import type { StorageBroker } from '@wod-sdk-beta/fe/foundation/storage';
 
 import {
+  isRecovery,
   isRecoveryScope,
   validateRecovery,
   type DesignRecoveryRecord,
   type DesignRecoveryScope,
 } from '@/domain/design/DesignRecovery';
+
+import { createKeptVersions } from '../common/KeptVersions';
 
 /** Why tab recovery could not store, read back or remove; `message` is the display-safe English source. */
 export type DesignRecoveryFailure = AppError;
@@ -44,10 +47,11 @@ function recoveryFailure(message: string): Result<never, DesignRecoveryFailure> 
   return ResultExtensions.fail({ type: 'unavailable', message });
 }
 
-/** Writes synchronously and verified; blocked storage, or a scope without account and organization, fails. */
+/** Keeps the versions of one kind's unsaved designs, written at once and read back; a refused write fails. */
 export function createDesignRecoveryStorage(scope: DesignRecoveryScope, broker: StorageBroker = tabRecoveryBroker) {
   const supported = isRecoveryScope(scope);
-  const key = `ocharo.design-recovery.v1:${scope.userId}:${scope.organizationId}:${scope.kind}`;
+  const key = `ocharo.design-recovery.v2:${scope.userId}:${scope.organizationId}:${scope.kind}`;
+  const versions = createKeptVersions(key, broker);
   const preference = `${key}:enabled`;
   const unsupported = () => recoveryFailure('Local recovery requires an authenticated account and organization.');
   const unavailable = () =>
@@ -63,8 +67,9 @@ export function createDesignRecoveryStorage(scope: DesignRecoveryScope, broker: 
     broker.remove(probeKey);
     return broker.read(probeKey) === null ? ResultExtensions.ok(undefined) : unavailable();
   }
-  function read(): unknown {
-    return supported ? broker.read(key) : null;
+  /** Everything kept, the last written first; the caller checks each. */
+  function read(): readonly unknown[] {
+    return supported ? versions.read() : [];
   }
   function enabled(): boolean {
     if (!supported) return false;
@@ -93,28 +98,21 @@ export function createDesignRecoveryStorage(scope: DesignRecoveryScope, broker: 
     }
     return enabled() === value ? ResultExtensions.ok(undefined) : unavailable();
   }
-  /** Stores `record` unless another controller replaced the expected one; `false` reports that conflict. */
-  function write(record: DesignRecoveryRecord, expectedToken: string | null): Result<boolean, DesignRecoveryFailure> {
+  /** Writes `record` in the place of the version with its token, or beside the others. */
+  function write(record: DesignRecoveryRecord): Result<void, DesignRecoveryFailure> {
     if (!supported) return unsupported();
-    const checked = validateRecovery(record, scope),
-      current = read() as Partial<DesignRecoveryRecord> | null;
-    if (current !== null && current.token !== expectedToken) return ResultExtensions.ok(false);
-    broker.write(key, checked);
-    const persisted = read() as Partial<DesignRecoveryRecord> | null;
-    if (persisted?.token !== checked.token || JSON.stringify(persisted) !== JSON.stringify(checked))
-      return unavailable();
-    return ResultExtensions.ok(true);
+    return versions.put(validateRecovery(record, scope)) ? ResultExtensions.ok(undefined) : unavailable();
   }
-  /** Removes the recovery only while it is still `expected`; `false` reports that it changed. */
-  function remove(expected: unknown): Result<boolean, DesignRecoveryFailure> {
-    const probed = probe();
-    if (!probed.ok) return probed;
-    if (JSON.stringify(read()) !== JSON.stringify(expected)) return ResultExtensions.ok(false);
-    broker.remove(key);
-    return read() === null
-      ? ResultExtensions.ok(true)
+  const removed = (isDone: boolean): Result<void, DesignRecoveryFailure> =>
+    isDone
+      ? ResultExtensions.ok(undefined)
       : recoveryFailure('The tab recovery could not be removed. Browser storage is unavailable.');
+  /** Removes one version; the others stay. */
+  const remove = (token: string) => (supported ? removed(versions.remove(token)) : unsupported());
+  /** Removes the versions that cannot be read as a design of this scope. */
+  function removeInvalid(): Result<void, DesignRecoveryFailure> {
+    return supported ? removed(versions.removeWhere((version) => !isRecovery(version, scope))) : unsupported();
   }
-  return { read, enabled, setEnabled, write, remove, probe };
+  return { read, enabled, setEnabled, write, remove, removeInvalid, probe };
 }
 export type DesignRecoveryStorage = ReturnType<typeof createDesignRecoveryStorage>;

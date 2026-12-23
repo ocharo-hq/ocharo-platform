@@ -64,6 +64,8 @@ break a bound stop it before it changes anything, naming each rule; a stopped ru
 step takes both tables at once or tries again, 20 seconds in each of the runner's three attempts, so it never deadlocks
 with a publish or a withdrawal. Migration `016` also runs beside the serving release: it records who made a release live
 again and when, and keeps each design's public address beside it, which a trigger follows whichever release saves.
+It fills the addresses of the designs already stored 100 at a time, each batch committed: a stopped run goes on from its
+last batch. A design a save holds is waited for, 20 seconds in each of the runner's three attempts, while no other is.
 The worker never applies Desk's schema and refuses to start before it exists; the executing worker
 installs the job queue's own schema (Hangfire's idempotent installer) as it builds its storage.
 The API serves HTTPS `8264` only (Ocharo's HTTPS-only override; `8265` stays reserved);
@@ -245,6 +247,8 @@ migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives 
 - the commerce attach references the preparation image's file instead of copying its bytes.
 - a supplier upload checks its supplier before Files takes the bytes. The same bytes again answer the stored row, even
   while Files is down: its reference is taken again when Files answers within ten seconds, else at the next upload.
+- once Files takes an upload or an export ZIP, the work ends without its caller: the row is written though they left. A
+  supplier upload whose row is refused gives the reference back, unless another upload of the same bytes was stored.
 - after the start, a background run fills file ids for rows stored before Files: a `desk` file in Files with the row's
   SHA-256 and its own reference. It stops after `Files:BackfillTimeout`; until filled, a row reads its PostgreSQL bytes,
   and an unreachable Files never holds the start back.
@@ -288,3 +292,4 @@ Source-generated, each with an id of its own; a new event takes the next free id
 | 8322 | Files backfill | Warning | the run stopped on a failure or its time bound |
 | 8340 | Sourcing import (8340-8359) | Error | the import stopped at an item |
 | 8360 | Sourcing media (8360-8379) | Warning | a stored file was answered without its reference in WoD Files |
+| 8361 | Sourcing media | Warning | WoD Files kept the reference of an upload whose row was refused |

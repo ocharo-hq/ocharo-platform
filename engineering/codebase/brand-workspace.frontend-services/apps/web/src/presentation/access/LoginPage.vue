@@ -4,12 +4,20 @@ import BuildIdentity from '../common/BuildIdentity.vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
+import type { KeptOutcome } from '@/application/common/hooks/UseTypedCopy';
 
 const { t } = useUiLocale();
 
 /** Sends operators to sign in at Ocharo's Identity; a failed return and work that was not saved name themselves. */
 defineOptions({ name: 'LoginPage' });
 defineProps<{ access: AccessControls }>();
+/** @internal What this tab holds of the work that was not saved, once the session ended. */
+const unsavedWorkTexts: Record<KeptOutcome, string> = {
+  kept: 'Your session ended. What you had not saved is kept in this tab. Sign in again to get it back.',
+  partly:
+    'Your session ended, and this tab had no room for your last edits. Sign in again to get back what it kept before them.',
+  lost: 'Your session ended, and this page could not keep what you had not saved.',
+};
 const signInFailed = new URLSearchParams(window.location.search).has('signInError');
 </script>
 
@@ -37,11 +45,7 @@ const signInFailed = new URLSearchParams(window.location.search).has('signInErro
         {{ t('Sign in with your phone; the code arrives in Telegram.') }}
       </p>
       <p v-if="access.unsavedWork.value" role="status" class="mt-4 rounded-lg bg-muted p-3 text-sm">
-        {{
-          access.unsavedWork.value === 'kept'
-            ? t('Your session ended. What you had not saved is kept in this tab. Sign in again to get it back.')
-            : t('Your session ended, and this page could not keep what you had not saved.')
-        }}
+        {{ t(unsavedWorkTexts[access.unsavedWork.value]) }}
       </p>
       <p v-if="signInFailed" role="alert" class="mt-4 text-sm text-destructive">
         {{ t('Sign-in was not completed. Try again.') }}

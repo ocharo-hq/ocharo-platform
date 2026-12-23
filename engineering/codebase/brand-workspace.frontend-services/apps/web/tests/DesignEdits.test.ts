@@ -110,7 +110,7 @@ describe('an edit of a large catalogue', () => {
 
 describe('the copy of unsaved edits in the tab', () => {
   const identity = { userId: user, organizationId: organization, kind: 'catalogue' as const };
-  const kept = () => createDesignRecoveryStorage(identity).read() as DesignDocument | null;
+  const kept = () => createDesignRecoveryStorage(identity).read()[0] as DesignDocument | undefined;
 
   it('is written once the edits pause, not for each of them', async () => {
     const store = await open();
@@ -128,7 +128,7 @@ describe('the copy of unsaved edits in the tab', () => {
     const store = await open();
     store.recovery.enable();
     store.replace(painted(store.snapshot.value!, 8));
-    expect(kept()).toBeNull();
+    expect(kept()).toBeUndefined();
     window.dispatchEvent(new Event('pagehide'));
     expect(kept()!.snapshot.pages[8]!.background).toBe('#abcdef');
   });
@@ -145,7 +145,7 @@ describe('what the design composables hand out', () => {
     for (const [name, value] of Object.entries({
       ...{ title, record, receipt, error, status, loading, busy },
       ...{ snapshot: store.snapshot, dirty: store.dirty, canUndo: store.canUndo, canRedo: store.canRedo },
-      ...{ enabled: recovery.enabled, available: recovery.available, hasStored: recovery.hasStored },
+      ...{ enabled: recovery.enabled, offered: recovery.offered, hasOwn: recovery.hasOwn },
       ...{ recoveryStatus: recovery.status, recoveryError: recovery.error, supported: recovery.supported },
       ...{ checking: preflight.busy, review: preflight.review },
     }))

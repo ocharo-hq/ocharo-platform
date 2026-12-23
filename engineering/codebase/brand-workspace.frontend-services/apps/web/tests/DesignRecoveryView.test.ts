@@ -9,8 +9,8 @@ function controls() {
   return {
     supported: computed(() => true),
     enabled: ref(false),
-    available: ref<DesignRecoveryRecord | null>(null),
-    hasStored: ref(false),
+    offered: ref<DesignRecoveryRecord[]>([]),
+    hasOwn: ref(false),
     status: ref('Off in this tab'),
     error: ref(''),
     enable: vi.fn(),
@@ -33,26 +33,30 @@ describe('tab recovery controls', () => {
   });
   it('shows a pending recovery as a new-copy action and leaves discarding separate', async () => {
     const recovery = controls();
-    recovery.hasStored.value = true;
-    recovery.available.value = {
+    recovery.offered.value = ['newer', 'token'].map((token) => ({
       schemaVersion: 1,
-      token: 'token',
+      token,
       scope: { userId: 'user', organizationId: 'org', kind: 'business-card' },
       source: { documentId: 'source', revision: 4 },
       title: 'Previous card',
       savedAt: '2026-09-30T00:00:00Z',
       snapshot: createCardTemplate(),
-    };
+    }));
     const wrapper = mount(DesignRecovery, {
       props: { recovery: recovery as unknown as DesignRecoveryControls, disabled: false },
     });
     expect(wrapper.text()).toContain('source revision 4');
     await wrapper
       .findAll('button')
-      .find((button) => button.text() === 'Restore as new copy')!
+      .filter((button) => button.text() === 'Restore as new copy')[1]!
       .trigger('click');
-    expect(recovery.restore).toHaveBeenCalledOnce();
+    expect(recovery.restore).toHaveBeenCalledExactlyOnceWith('token');
     expect(recovery.discard).not.toHaveBeenCalled();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Discard this copy')!
+      .trigger('click');
+    expect(recovery.discard).toHaveBeenCalledExactlyOnceWith('newer');
     wrapper.unmount();
   });
   it('displays quota failures and disables mutations during other editor actions', () => {

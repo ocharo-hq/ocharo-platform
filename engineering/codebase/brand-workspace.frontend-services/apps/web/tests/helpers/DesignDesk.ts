@@ -35,6 +35,7 @@ export interface DesignDeskOptions {
   drafts?: Record<string, CommerceDraft>;
   /** Answers before the design store does. */
   answer?: DeskAnswer;
+  person?: string;
 }
 
 /** The whole Desk over a design store that keeps what is saved and answers with it. */
@@ -55,45 +56,49 @@ export async function openDesignDesk(path: string, options: DesignDeskOptions = 
       { headers: { 'X-Total-Count': String(items.length) } },
     );
   };
-  const desk = await openDesk(path, (request) => {
-    const answered = options.answer?.(request);
-    if (answered !== undefined) return answered;
-    const template = templateAsked(request.path);
-    if (template) return Response.json(createCatalogueTemplate(template));
-    const [, resource, id, child] =
-      /\/api\/organizations\/[^/]+\/(design-documents|brands)(?:\/([^/]+))?(?:\/(.+))?$/.exec(request.path) ?? [];
-    if (resource === 'brands')
-      return Response.json(
-        child === 'commerce'
-          ? { data: options.drafts?.[id!] }
-          : child
-            ? { data: [] }
-            : {
-                data: (options.brands ?? []).map((brand) => ({
-                  ...brand,
-                  organizationId: Org,
-                  timeZone: 'Asia/Tashkent',
-                })),
-              },
-      );
-    if (resource !== 'design-documents' || child) return undefined;
-    if (request.method === 'GET') {
-      if (!id) return listed(request.search);
-      const found = store.get(id);
-      return found ? Response.json({ data: found }) : Response.json({ status: 404 }, { status: 404 });
-    }
-    const input = request.body as { kind?: DesignDocument['kind']; title: string; snapshot: DesignSnapshot };
-    const known = id ? store.get(id)! : savedDesign(9, input.snapshot);
-    const saved = {
-      ...known,
-      ...input,
-      id: known.id,
-      revision: id ? known.revision + 1 : 1,
-      updatedAtUtc: new Date().toISOString(),
-    } as DesignDocument;
-    store.set(saved.id, saved);
-    return Response.json({ data: saved });
-  });
+  const desk = await openDesk(
+    path,
+    (request) => {
+      const answered = options.answer?.(request);
+      if (answered !== undefined) return answered;
+      const template = templateAsked(request.path);
+      if (template) return Response.json(createCatalogueTemplate(template));
+      const [, resource, id, child] =
+        /\/api\/organizations\/[^/]+\/(design-documents|brands)(?:\/([^/]+))?(?:\/(.+))?$/.exec(request.path) ?? [];
+      if (resource === 'brands')
+        return Response.json(
+          child === 'commerce'
+            ? { data: options.drafts?.[id!] }
+            : child
+              ? { data: [] }
+              : {
+                  data: (options.brands ?? []).map((brand) => ({
+                    ...brand,
+                    organizationId: Org,
+                    timeZone: 'Asia/Tashkent',
+                  })),
+                },
+        );
+      if (resource !== 'design-documents' || child) return undefined;
+      if (request.method === 'GET') {
+        if (!id) return listed(request.search);
+        const found = store.get(id);
+        return found ? Response.json({ data: found }) : Response.json({ status: 404 }, { status: 404 });
+      }
+      const input = request.body as { kind?: DesignDocument['kind']; title: string; snapshot: DesignSnapshot };
+      const known = id ? store.get(id)! : savedDesign(9, input.snapshot);
+      const saved = {
+        ...known,
+        ...input,
+        id: known.id,
+        revision: id ? known.revision + 1 : 1,
+        updatedAtUtc: new Date().toISOString(),
+      } as DesignDocument;
+      store.set(saved.id, saved);
+      return Response.json({ data: saved });
+    },
+    options.person,
+  );
   const { wrapper } = desk;
   // The page is a chunk of its own.
   await vi.waitFor(() => {

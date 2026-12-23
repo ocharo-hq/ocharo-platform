@@ -33,7 +33,7 @@ public interface ICommerceRepository
         int offset,
         CancellationToken token);
 
-    /// <summary>Reads one release with its snapshot, withdrawn or not; not found when the brand has none such.</summary>
+    /// <summary>Reads one release with its snapshot, withdrawn or not; not found when the brand lacks it.</summary>
     Task<Result<CommerceRelease>> ReleaseAsync(
         Guid organizationId,
         Guid brandId,

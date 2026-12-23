@@ -18,7 +18,8 @@ import { readWorkspaceLocation, type Session } from '@/domain/common/models/Work
 import { safeWorkspaceDestination } from '@/domain/common/EditorNavigation';
 import { createWorkspaceApi, signInPath, type SessionTransport } from '@/integration/common/WorkspaceApi';
 
-import { keepTypedCopies } from './UseTypedCopy';
+import { keepTypedCopies, settleTypedCopies, type KeptOutcome } from './UseTypedCopy';
+import { handOverTyping, useTypingHandover } from './UseTypingHandover';
 
 /** @internal How long a background recheck may hold a write before the last good session is used. */
 const RecheckTimeoutMs = 10_000;
@@ -32,10 +33,40 @@ const UnsavedWorkKey = 'ocharo.desk.unsaved-work';
 /** @internal The note itself; it speaks only to the person it is about. */
 interface UnsavedWork {
   readonly person: string;
-  readonly kept: boolean;
+  readonly outcome: KeptOutcome;
   /** What replaced the page. */
-  readonly cause: 'session' | 'organization';
+  readonly cause: UnsavedWorkCause;
 }
+/** @internal The session ended, the organization changed in another window, or the browser brought an old page back. */
+type UnsavedWorkCause = 'session' | 'organization' | 'return';
+
+/** @internal What a toast says of unsaved work, by what replaced its page and what the tab holds of it. */
+const UnsavedWorkTexts: Record<UnsavedWorkCause, Record<KeptOutcome, string>> = {
+  session: {
+    kept: 'Your session ended; what you had not saved is kept in this tab and offered again where you typed it.',
+    partly:
+      'Your session ended, and this tab had no room for your last edits. What it kept before them is offered again where you typed it.',
+    lost: 'Your session ended, and this page could not keep what you had not saved.',
+  },
+  organization: {
+    kept: 'Your organization changed in another window; what you had not saved is kept in this tab and offered again when its organization is open.',
+    partly:
+      'Your organization changed in another window, and this tab had no room for your last edits. What it kept before them is offered again when its organization is open.',
+    lost: 'Your organization changed in another window, and this page could not keep what you had not saved.',
+  },
+  return: {
+    kept: 'This page was loaded again; what you had not saved is kept in this tab and offered again where you typed it.',
+    partly:
+      'This page was loaded again, and this tab had no room for your last edits. What it kept before them is offered again where you typed it.',
+    lost: 'This page was loaded again, and it could not keep what you had not saved.',
+  },
+};
+/** @internal The title over each of them. */
+const UnsavedWorkTitles: Record<KeptOutcome, string> = {
+  kept: 'Unsaved text kept',
+  partly: 'Last unsaved edits lost',
+  lost: 'Unsaved changes lost',
+};
 
 /** @internal Writes the note into the page's own history entry, which a reload keeps even when storage is refused. */
 const writeUnsavedWork = (note: UnsavedWork | null): void =>
@@ -108,11 +139,12 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   const invalidated = ref(false);
   const pendingWrites = ref(0);
   const dirty = ref(false);
-  /** What the sign-in page says about the work this tab had not saved: it was kept, or lost; `null` says nothing. */
-  const unsavedWork = ref<'kept' | 'lost' | null>(null);
+  /** What the sign-in page says this tab holds of the work that was not saved; `null` says nothing. */
+  const unsavedWork = ref<KeptOutcome | null>(null);
   const channel = createSyncChannel<string>('brand-workspace.auth');
   const controller = new AbortController();
   let disposed = false;
+  useTypingHandover();
   // The first current 401 of a signed-in session expires it once; the reloaded address is where sign-in returns.
   const bridge = createAuthBridge<Session>({ getIdentity: (user) => user.sessionId ?? user.user?.id });
   const unsubscribeExpired = bridge.subscribeExpired(() => endSession());
@@ -143,10 +175,11 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     controller.abort();
     navigation.reload();
   }
-  /** Lets the open pages keep what the signed-in person had not saved, and notes for the reload whether they did. */
-  function keepUnsavedWork(cause: UnsavedWork['cause']): void {
+  /** Lets the open pages keep what the signed-in person had not saved, and notes for the reload what the tab holds. */
+  function keepUnsavedWork(cause: UnsavedWorkCause): void {
+    handOverTyping();
     const person = session.value?.user?.id;
-    if (person && dirty.value) writeUnsavedWork({ person, kept: keepTypedCopies(), cause });
+    if (person && dirty.value) writeUnsavedWork({ person, outcome: keepTypedCopies(), cause });
   }
   /** Replaces the page of a session that ended; what it had not saved waits in this tab for the same person. */
   function endSession(): void {
@@ -171,33 +204,27 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     if (pendingWrites.value > 0 && !invalidated.value && !disposed) notifyHeldNavigation();
     return busy.value || disposed;
   }
+  /** Whether the page may be left: nothing runs, and nothing typed is lost without the person's word. */
+  async function mayLeave(question: string): Promise<boolean> {
+    if (mustStay()) return false;
+    handOverTyping();
+    if (!dirty.value) return true;
+    if (!(await requestConfirmation(question, { confirmLabel: t('Discard changes') })) || mustStay()) return false;
+    settleTypedCopies();
+    dirty.value = false;
+    return true;
+  }
   /** Prevents accidental loss of edits; moves inside the organization in place and replaces the document otherwise. */
   async function navigate(path: string): Promise<void> {
-    if (!path.startsWith('/') || path.startsWith('//') || mustStay()) return;
-    if (
-      dirty.value &&
-      !(await requestConfirmation(t('Discard unsaved changes and leave this page?'), {
-        confirmLabel: t('Discard changes'),
-      }))
-    )
-      return;
-    if (mustStay()) return;
-    dirty.value = false;
+    if (!path.startsWith('/') || path.startsWith('//')) return;
+    if (!(await mayLeave(t('Discard unsaved changes and leave this page?')))) return;
     if (navigation.router && staysInDocument(path)) await navigation.router.push(path);
     else navigation.assign(path);
   }
   /** Decides a router navigation as `navigate` does; the first one and a fragment-only one always pass. */
   async function admit(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<boolean> {
     if (!from.matched.length || isFragmentMove(to, from)) return true;
-    if (mustStay()) return false;
-    if (
-      dirty.value &&
-      !(await requestConfirmation(t('Discard unsaved changes and leave this page?'), {
-        confirmLabel: t('Discard changes'),
-      }))
-    )
-      return false;
-    dirty.value = false;
+    if (!(await mayLeave(t('Discard unsaved changes and leave this page?')))) return false;
     if (staysInDocument(to.fullPath)) return true;
     navigation.assign(to.fullPath);
     return false;
@@ -228,6 +255,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   }
   /** Ends the session here, then sends the browser to end it at the Identity instance. */
   async function logout(): Promise<void> {
+    handOverTyping();
     if (
       mustStay() ||
       (dirty.value &&
@@ -239,6 +267,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     if (mustStay()) return;
     const result = await write((signal) => api.logout(signal));
     if (result.ok) {
+      settleTypedCopies();
       dirty.value = false;
       channel.post('changed');
       navigation.assign(result.value.endSessionUrl);
@@ -276,24 +305,15 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   /** Says after the reload what became of the unsaved work; the sign-in page shows it until somebody signs in. */
   function sayUnsavedWork(current: Session): void {
     const note = (window.history.state as Record<string, UnsavedWork | null> | null)?.[UnsavedWorkKey];
-    unsavedWork.value = note && !current.authenticated ? (note.kept ? 'kept' : 'lost') : null;
+    unsavedWork.value = note && !current.authenticated ? note.outcome : null;
     if (!note || !current.authenticated) return;
     writeUnsavedWork(null);
     // Another person is told nothing.
     if (note.person !== current.user?.id) return;
-    const isSession = note.cause === 'session';
     feedbackBus.notify({
-      tone: note.kept ? 'info' : 'warning',
-      title: t(note.kept ? 'Unsaved text kept' : 'Unsaved changes lost'),
-      description: note.kept
-        ? isSession
-          ? t('Your session ended; what you had not saved is kept in this tab and offered again where you typed it.')
-          : t(
-              'Your organization changed in another window; what you had not saved is kept in this tab and offered again when its organization is open.',
-            )
-        : isSession
-          ? t('Your session ended, and this page could not keep what you had not saved.')
-          : t('Your organization changed in another window, and this page could not keep what you had not saved.'),
+      tone: note.outcome === 'kept' ? 'info' : 'warning',
+      title: t(UnsavedWorkTitles[note.outcome]),
+      description: t(UnsavedWorkTexts[note.cause][note.outcome]),
       id: UnsavedWorkKey,
       durationMs: 30000,
     });
@@ -313,13 +333,16 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   function beforeUnload(event: BeforeUnloadEvent): void {
     // A replaced document has nothing left to lose; staying would hold the tab on its session check for good.
     if (invalidated.value) return;
+    handOverTyping();
     if (dirty.value || pendingWrites.value) {
       event.preventDefault();
       event.returnValue = '';
     }
   }
   function pageshow(event: PageTransitionEvent): void {
-    if (event.persisted) invalidate();
+    if (!event.persisted) return;
+    keepUnsavedWork('return');
+    invalidate();
   }
   function visibility(): void {
     if (document.visibilityState === 'visible') void recheck();

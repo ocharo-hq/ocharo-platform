@@ -31,6 +31,9 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
     /// <summary>Gets or sets the error every call answers with; none for a reachable Files.</summary>
     public AppError? Outage { get; set; }
 
+    /// <summary>Gets or sets what runs before a reference is given back.</summary>
+    public Action? Releasing { get; set; }
+
     /// <summary>Gets or sets what runs once a reference is gone, before its caller hears so.</summary>
     public Func<Task>? Released { get; set; }
 
@@ -193,6 +196,7 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
         FileReference reference,
         CancellationToken cancellationToken = default)
     {
+        Releasing?.Invoke();
         if (Outage is { } outage)
             return Result.Fail(outage);
         if (!files.ContainsKey(id))
