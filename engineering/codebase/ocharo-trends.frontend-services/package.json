@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "description": "Frontend workspace for Ocharo Trends.",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=24.11.0 <25"
@@ -10,6 +11,12 @@
   "scripts": {
     "dev": "pnpm --filter @ocharotrends/web dev",
     "typecheck": "pnpm --filter @ocharotrends/web typecheck",
-    "build": "pnpm --filter @ocharotrends/web build"
+    "build": "pnpm --filter @ocharotrends/web build",
+    "preview": "pnpm --filter @ocharotrends/web preview",
+    "test": "pnpm --filter @ocharotrends/web test",
+    "format": "pnpm --filter @ocharotrends/web format",
+    "format:check": "pnpm --filter @ocharotrends/web format:check",
+    "lint": "pnpm --filter @ocharotrends/web lint",
+    "deploy": "pnpm build && node scripts/deploy.mjs"
   }
 }

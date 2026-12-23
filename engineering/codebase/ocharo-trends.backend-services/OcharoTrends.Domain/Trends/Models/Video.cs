@@ -9,7 +9,15 @@ public sealed record Video(
     string? PublishedAt = null,
     string Status = Review.Unreviewed,
     string Note = "",
-    string[]? Tags = null)
+    string[]? Tags = null,
+    DateTimeOffset? UpdatedAt = null,
+    Reviewer? Reviewer = null)
 {
-    public Video Apply(Review review) => this with { Status = review.Status, Note = review.Note };
+    public Video Apply(StoredReview stored) => this with
+    {
+        Status = stored.Review.Status,
+        Note = stored.Review.Note,
+        UpdatedAt = stored.UpdatedAt,
+        Reviewer = stored.Reviewer,
+    };
 }

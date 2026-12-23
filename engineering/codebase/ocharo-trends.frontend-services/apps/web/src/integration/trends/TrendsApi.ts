@@ -1,13 +1,17 @@
 import { BffSessionExtensions, createAuthBridge, createBffStrategy } from '@wod-sdk-beta/fe/auth';
-import { ApiFailureFactory, createApiClient, type ApiDecoder } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, createApiClient, type ApiDecoder, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+
 import {
+  GuideKind,
   ReviewStatus,
+  VideoFormat,
   type Guide,
   type GuideExample,
   type GuideFrame,
+  type Reviewer,
   type TrendVideo,
-  type VideoReview,
+  type VideoReviewSave,
 } from '../../domain/trends/Trends';
 
 export const identityStrategy = createBffStrategy();
@@ -34,6 +38,12 @@ function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
+function isReviewer(value: unknown): value is Reviewer {
+  return (
+    isRecord(value) && typeof value.subject === 'string' && (value.name === null || typeof value.name === 'string')
+  );
+}
+
 function isVideo(value: unknown): value is TrendVideo {
   return (
     isRecord(value) &&
@@ -42,10 +52,13 @@ function isVideo(value: unknown): value is TrendVideo {
     typeof value.creator === 'string' &&
     isHttpsUrl(value.url) &&
     typeof value.note === 'string' &&
-    (value.format === 'short' || value.format === 'video') &&
+    VideoFormat.some((format) => format === value.format) &&
     ReviewStatus.some((status) => status === value.status) &&
     (value.publishedAt == null || typeof value.publishedAt === 'string') &&
-    (value.tags == null || isStringList(value.tags))
+    (value.tags == null || isStringList(value.tags)) &&
+    // Both are always sent: a video read without its version could not be saved.
+    (value.updatedAt === null || typeof value.updatedAt === 'string') &&
+    (value.reviewer === null || isReviewer(value.reviewer))
   );
 }
 
@@ -67,18 +80,13 @@ function isFrame(value: unknown): value is GuideFrame {
   );
 }
 
-/** URL of a storyboard frame served by the public API. */
-export function storyboardImageUrl(frame: GuideFrame) {
-  return `/api/trends/public/storyboards/${frame.image}`;
-}
-
 function isGuide(value: unknown): value is Guide {
   return (
     isRecord(value) &&
     typeof value.slug === 'string' &&
     typeof value.title === 'string' &&
     typeof value.summary === 'string' &&
-    (value.kind === 'trend' || value.kind === 'transition') &&
+    GuideKind.some((kind) => kind === value.kind) &&
     isStringList(value.steps) &&
     Array.isArray(value.examples) &&
     value.examples.every(isExample) &&
@@ -96,15 +104,28 @@ function list<T>(check: (value: unknown) => value is T): ApiDecoder<T[]> {
   return decode((value): value is T[] => Array.isArray(value) && value.every(check));
 }
 
+/** URL of a storyboard frame served by the public API. */
+export function storyboardImageUrl(frame: GuideFrame) {
+  return `/api/trends/public/storyboards/${frame.image}`;
+}
+
+/** The stored video a save over an older version is refused with. */
+export function staleVideo(failure: ApiFailure): TrendVideo | undefined {
+  const current = failure.status === 409 ? failure.problem?.current : undefined;
+  return isVideo(current) ? current : undefined;
+}
+
 export const trendsApi = {
-  listGuides: (signal: AbortSignal) =>
+  /** `GET /api/trends/public/guides`. */
+  listGuides: (signal?: AbortSignal) =>
     api.get('/api/trends/public/guides', { signal, unwrap: false, decode: list(isGuide) }),
-  listVideos: (signal: AbortSignal) =>
+  /** `GET /api/trends/review/videos`. */
+  listVideos: (signal?: AbortSignal) =>
     review.get('/api/trends/review/videos', { signal, unwrap: false, decode: list(isVideo) }),
-  saveReview: (id: string, body: VideoReview, signal: AbortSignal) =>
+  /** `PUT /api/trends/review/videos/{id}`. */
+  saveReview: (id: string, body: VideoReviewSave) =>
     review.put(`/api/trends/review/videos/${encodeURIComponent(id)}`, {
       body,
-      signal,
       unwrap: false,
       decode: decode(isVideo),
     }),

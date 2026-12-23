@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
+import { Button } from '@wod-sdk-beta/fe/presentation/actions';
+import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { AppFrame, type AppFrameAccount } from '@wod-sdk-beta/fe/presentation/layout';
-import { useReviewSession } from '../application/trends/UseTrends';
+import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
+import { useReviewSession } from '../application/trends';
+
+/** The frame around every Trends place: the bar, the account and the page column with its error boundary. */
+defineOptions({ name: 'AppLayout' });
 const route = useRoute();
-const frame = ref<InstanceType<typeof AppFrame>>();
 const { person, signedIn, signOut } = useReviewSession();
 const version = __APP_VERSION__;
 /** The place itself, named by its route metadata (`label`): the top bar says where you are, the page body does not. */
@@ -16,19 +21,10 @@ const account = computed<AppFrameAccount>(() => ({
   versions: [{ label: 'Trends', version }],
   onSignOut: signedIn.value ? signOut : undefined,
 }));
-
-watch(
-  () => route.path,
-  async () => {
-    await nextTick();
-    frame.value?.scrollToTop();
-  },
-);
 </script>
 
 <template>
   <AppFrame
-    ref="frame"
     :version="version"
     :account="account"
     :crumbs="crumbs"
@@ -43,10 +39,23 @@ watch(
     </template>
     <template #bar-end>
       <nav aria-label="Trends navigation" class="trends-nav">
-        <RouterLink to="/" :class="{ current: route.name !== 'review' }">Browse</RouterLink>
+        <RouterLink to="/" :class="{ current: route.name === 'guides' || route.name === 'guide' }">Browse</RouterLink>
         <RouterLink to="/review" :class="{ current: route.name === 'review' }">Review</RouterLink>
       </nav>
     </template>
-    <RouterView />
+    <AppErrorBoundary>
+      <RouterView />
+      <template #fallback="{ reset }">
+        <Card
+          v-bind="{ role: 'region', 'aria-labelledby': 'page-error-heading' }"
+          radius="2xl"
+          padding="2xl"
+          class="text-center"
+        >
+          <h1 id="page-error-heading" class="font-editorial text-2xl">Could not open this page</h1>
+          <Button tone="primary" class="mt-5" @click="reset">Retry</Button>
+        </Card>
+      </template>
+    </AppErrorBoundary>
   </AppFrame>
 </template>

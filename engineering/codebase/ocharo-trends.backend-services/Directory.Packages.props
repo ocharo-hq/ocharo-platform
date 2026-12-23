@@ -3,6 +3,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="AwesomeAssertions" Version="9.0.0" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="WoD.Sdk.Beta.Be" Version="11.0.23-beta" />
     <PackageVersion Include="WoD.Sdk.Beta.Be.Identity.Client" Version="11.0.12-beta" />

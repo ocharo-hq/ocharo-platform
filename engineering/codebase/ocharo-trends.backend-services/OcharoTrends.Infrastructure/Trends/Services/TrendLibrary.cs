@@ -31,29 +31,36 @@ public sealed partial class TrendLibrary
                     || video.Format is not ("short" or "video") || !IsHttpsUrl(video.Url)
                     || !new Review(video.Status, video.Note).IsValid())
                     throw new InvalidDataException($"Each video in {seedPath.Path} needs an ID, title, creator, format and HTTPS source URL.");
-                if (!videosById.TryAdd(video.Id, video))
+                // Only a stored review has a version and a reviewer, never an intake file.
+                var intakeVideo = video with { UpdatedAt = null, Reviewer = null };
+                if (!videosById.TryAdd(video.Id, intakeVideo))
                     throw new InvalidDataException($"Duplicate intake video ID '{video.Id}' in {seedPath.Path}.");
 
-                videos.Add(video);
+                videos.Add(intakeVideo);
             }
         }
         Videos = videos;
 
         // Published guides are loaded from a separate snapshot with an array at the root.
-        var guides = Read<Guide[]>(configuration.GetSection("Trends:PublishedGuidePath"), environment) ?? [];
+        var guideSource = configuration.GetSection("Trends:PublishedGuidePath");
+        var guides = Read<Guide?[]>(guideSource, environment) ?? [];
         var storyboardPath = configuration["Trends:StoryboardPath"];
         storyboardFolder = string.IsNullOrWhiteSpace(storyboardPath)
             ? null
             : Path.GetFullPath(storyboardPath, environment.ContentRootPath);
-        PublishedGuides = guides.Select(guide => guide with { Storyboard = guide.Storyboard ?? [] }).ToArray();
+        PublishedGuides = guides.Select(guide => guide is null
+            ? throw new InvalidDataException($"{guideSource.Path} holds a null guide.")
+            : guide with { Storyboard = guide.Storyboard ?? [] }).ToArray();
         var slugs = new HashSet<string>(StringComparer.Ordinal);
         foreach (var guide in PublishedGuides)
         {
             if (!HasText(guide.Slug) || !slugs.Add(guide.Slug) || !HasText(guide.Title) || !HasText(guide.Summary)
                 || guide.Kind is not ("trend" or "transition") || guide.Steps is not { Length: > 0 }
                 || guide.Steps.Any(step => !HasText(step)) || guide.Examples is null
-                || guide.Examples.Any(example => !HasText(example.Title) || !IsHttpsUrl(example.Url) || example.StartSeconds < 0))
-                throw new InvalidDataException("Each published guide needs a unique slug, title, kind, summary, steps and valid examples.");
+                || guide.Examples.Any(example => example is null || !HasText(example.Title) || !IsHttpsUrl(example.Url)
+                    || example.StartSeconds < 0))
+                throw new InvalidDataException(
+                    $"Each guide in {guideSource.Path} needs a unique slug, title, kind, summary, steps and valid examples.");
             foreach (var frame in guide.Storyboard!)
             {
                 if (frame is null || !HasText(frame.Caption) || !HasText(frame.Image)

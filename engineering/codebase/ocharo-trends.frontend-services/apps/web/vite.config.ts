@@ -13,7 +13,8 @@ export default defineConfig(({ command }) => {
   return {
     base: '/',
     plugins: [vue(), tailwindcss(), ...(command === 'serve' ? [mkcert()] : [])],
-    define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? 'dev') },
+    define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev') },
+    build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
     server: {
       host: 'localhost',
       port: 8442,

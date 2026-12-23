@@ -8,5 +8,6 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/OcharoTrends.Tests.E2E/OcharoTrends.Tests.E2E.csproj" />
+    <Project Path="tests/OcharoTrends.Tests.Unit/OcharoTrends.Tests.Unit.csproj" />
   </Folder>
 </Solution>

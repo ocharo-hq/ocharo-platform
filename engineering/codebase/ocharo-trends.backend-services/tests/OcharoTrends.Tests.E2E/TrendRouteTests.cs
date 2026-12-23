@@ -17,7 +17,7 @@ using Xunit;
 
 namespace OcharoTrends.Tests.E2E;
 
-public sealed class TrendRouteTests
+public sealed partial class TrendRouteTests
 {
     private static readonly Guid Organization = Guid.Parse("df2dedc9-984f-4a2f-87d2-b63d231dae67");
     private const string ReviewUrl = "/api/trends/review/videos";
@@ -127,7 +127,7 @@ public sealed class TrendRouteTests
             using var editor = Client(host, "editor");
             Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync(VideoUrl, Useful())).StatusCode);
             await AddCsrfAsync(editor);
-            Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync(VideoUrl, new { status = "bogus", note = "" })).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync(VideoUrl, new { status = "bogus", note = "", updatedAt = (string?)null })).StatusCode);
             var response = await editor.PutAsJsonAsync(VideoUrl, Useful());
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Equal("useful", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
@@ -139,7 +139,7 @@ public sealed class TrendRouteTests
         Assert.Equal("Useful at 0:02", video.GetProperty("note").GetString());
     }
 
-    private static object Useful() => new { status = "useful", note = "Useful at 0:02" };
+    private static object Useful() => new { status = "useful", note = "Useful at 0:02", updatedAt = (string?)null };
 
     private static WebApplicationFactory<Program> CreateHost(Dictionary<string, string?> settings, bool testIdentity = false) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
@@ -222,7 +222,7 @@ public sealed class TrendRouteTests
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             var role = Request.Headers["X-Trends-Test-Role"].ToString();
-            if (role is not ("viewer" or "editor" or "outsider"))
+            if (role is not ("viewer" or "editor" or "second-editor" or "outsider"))
                 return Task.FromResult(AuthenticateResult.NoResult());
 
             var organization = role == "outsider" ? Guid.Empty.ToString("D") : Organization.ToString("D");
@@ -233,7 +233,7 @@ public sealed class TrendRouteTests
                 new(OrganizationClaimTypeConstants.Id, organization),
                 new(OrganizationClaimTypeConstants.Role, $"{organization}:{role}"),
             };
-            if (role == "editor")
+            if (role is "editor" or "second-editor")
                 claims.Add(new Claim(OrganizationClaimTypeConstants.Permission, $"{organization}:trends:edit"));
 
             var properties = new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddHours(1) };

@@ -3,4 +3,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../OcharoTrends.Application/OcharoTrends.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OcharoTrends.Tests.Unit" />
+  </ItemGroup>
 </Project>

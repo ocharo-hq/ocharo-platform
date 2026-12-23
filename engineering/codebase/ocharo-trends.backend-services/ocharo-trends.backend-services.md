@@ -17,8 +17,24 @@ Internal review requires `ConnectionStrings__Database`, `Trends__OrganizationId`
 
 The local HTTPS profile applies the `trends` and `distributed_cache` migration sets when internal review is configured. Use a separate database for local development. Hosted environments apply migrations before starting the app. Development without review configuration exposes the public guide endpoint and reports that review is unavailable.
 
+## Saving a review
+
+Each listed video carries `updatedAt` and `reviewer` (`{ subject, name }`), both `null` until its first save.
+
+`PUT /api/trends/review/videos/{id}` takes `{ status, note, updatedAt }`. `updatedAt` must be present: the listed value,
+or `null` for a video never reviewed. A save over another version writes nothing and answers `409` with problem details
+whose `current` is the stored video. A version is a whole millisecond and rises with every save.
+
+## Status and caching
+
+`GET /api/system/status` answers `{ service, status, version }` anonymously and uncached. `APP_VERSION` and `VCS_REF`
+stamp the build; a local build reports `dev`. Published guides are cacheable for five minutes, storyboard images for a day.
+
+## Tests
+
 ```sh
 dotnet test OcharoTrends.BackendServices.slnx
 ```
 
-The review integration test requires Docker and uses `postgres:18-alpine`. Its synthetic Identity handler runs only in the test host.
+`OcharoTrends.Tests.Unit` needs no service. `OcharoTrends.Tests.E2E` requires Docker and uses `postgres:18-alpine`; its
+synthetic Identity handler runs only in the test host.

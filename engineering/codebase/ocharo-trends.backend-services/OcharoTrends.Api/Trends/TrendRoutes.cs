@@ -8,19 +8,30 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoTrends.Api.Trends;
 
 internal static class TrendRoutes
 {
+    private const string GuidesCacheControl = "public, max-age=300";
+    private const string StoryboardCacheControl = "public, max-age=86400";
+
     internal static void MapTrends(this WebApplication app, ReviewAccess access)
     {
-        app.MapGet("/api/trends/public/guides", async (ISender sender, CancellationToken ct) =>
-            Answer(await sender.SendAsync(new ListPublishedGuidesQuery(), ct))).AllowAnonymous();
+        app.MapGet("/api/trends/public/guides", async (HttpContext context, ISender sender, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = GuidesCacheControl;
+            return Answer(await sender.SendAsync(new ListPublishedGuidesQuery(), ct));
+        }).AllowAnonymous();
         app.MapGet("/api/trends/public/storyboards/{guide}/{file}", async (
-            string guide, string file, ISender sender, CancellationToken ct) =>
+            string guide, string file, HttpContext context, ISender sender, CancellationToken ct) =>
             (await sender.SendAsync(new GetStoryboardImageQuery(guide, file), ct)).Match<IResult>(
-                success => Results.File(success.Data.Path, success.Data.ContentType),
+                success =>
+                {
+                    context.Response.Headers.CacheControl = StoryboardCacheControl;
+                    return Results.File(success.Data.Path, success.Data.ContentType);
+                },
                 failure => failure.Error is { Type: AppErrorType.NotFound }
                     ? Results.NotFound()
                     : throw failure.Error.ToException())).AllowAnonymous();
@@ -52,8 +63,9 @@ internal static class TrendRoutes
             var command = new PutVideoReviewCommand(
                 access.OrganizationId,
                 id,
-                ReviewAccess.Subject(context.User)!,
-                new Review(request.Status, request.Note));
+                ReviewAccess.ReviewerOf(context.User),
+                new Review(request.Status, request.Note),
+                request.UpdatedAt);
             return Answer(await sender.SendAsync(command, cancellationToken));
         }).RequireAuthorization(ReviewAccess.EditorPolicy);
     }
@@ -68,6 +80,7 @@ internal static class TrendRoutes
                     .GroupBy(field => field.Property)
                     .ToDictionary(fields => fields.Key, fields => fields.Select(field => field.Message).ToArray())),
                 { Type: AppErrorType.NotFound } => Results.NotFound(),
+                { Type: AppErrorType.Conflict } => failure.Error.ToProblemResult(),
                 _ => throw failure.Error.ToException(),
             });
     }

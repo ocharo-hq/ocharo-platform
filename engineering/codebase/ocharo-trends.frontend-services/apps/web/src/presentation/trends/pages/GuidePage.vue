@@ -1,76 +1,80 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { ArrowLeft, ArrowUpRight } from 'lucide-vue-next';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
-import type { GuideExample } from '../../../domain/trends/Trends';
-import { useGuides } from '../../../application/trends/UseTrends';
-import { storyboardImageUrl } from '../../../integration/trends/TrendsApi';
+import { Card, EmptyState, InertPill } from '@wod-sdk-beta/fe/presentation/display';
+
+import { useGuides } from '../../../application/trends';
+import { GuideExtensions } from '../../../domain/trends/extensions/GuideExtensions';
+
+/** Renders one guide: its storyboard, its movement and its examples. */
+defineOptions({ name: 'GuidePage' });
 
 const props = defineProps<{ slug: string }>();
-const { guides, loading, error, load } = useGuides();
+const route = useRoute();
+const { guides, loading, unavailable, refreshing, refresh, storyboardImageUrl } = useGuides();
 const guide = computed(() => guides.value.find(({ slug }) => slug === props.slug));
-
-function exampleLink(example: GuideExample) {
-  const link = new URL(example.url);
-  if (example.startSeconds != null && (link.hostname === 'www.youtube.com' || link.hostname === 'youtu.be')) {
-    const short = link.pathname.match(/^\/shorts\/([a-zA-Z0-9_-]{11})$/);
-    if (short?.[1]) {
-      link.pathname = '/watch';
-      link.searchParams.set('v', short[1]);
-    }
-    link.searchParams.set('t', `${example.startSeconds}s`);
-  }
-  return link.href;
-}
-
-function timeLabel(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-}
 </script>
 
 <template>
-  <article class="board-page guide-detail">
-    <RouterLink to="/" class="board-link"><ArrowLeft aria-hidden="true" :size="16" /> All guides</RouterLink>
-    <p v-if="loading" role="status" class="board-state">Loading guide…</p>
-    <div v-else-if="error" role="alert" class="board-state">
-      <p>Could not load this guide.</p>
-      <Button tone="primary" @click="load">Retry</Button>
+  <article class="flex max-w-3xl flex-col gap-3 sm:gap-6 xl:gap-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <Button as-child variant="link" tone="neutral">
+        <RouterLink :to="{ name: 'guides', query: route.query }">
+          <ArrowLeft aria-hidden="true" :size="16" /> All guides
+        </RouterLink>
+      </Button>
+      <Button variant="outline" tone="neutral" :is-loading="refreshing" @click="refresh">Refresh</Button>
     </div>
-    <h1 v-else-if="!guide" class="board-state">Guide unavailable</h1>
+    <p v-if="loading" role="status" class="py-10 text-center text-sm text-muted-foreground">Loading guide…</p>
+    <EmptyState v-else-if="unavailable" title="This guide is not available." />
+    <EmptyState v-else-if="!guide" title="Guide unavailable" />
     <template v-else>
-      <header class="board-heading">
-        <span class="board-type">{{ guide.kind }}</span>
-        <h1>{{ guide.title }}</h1>
-        <p>{{ guide.summary }}</p>
+      <header class="flex flex-col items-start gap-2">
+        <InertPill variant="brand" size="sm" class="capitalize">{{ guide.kind }}</InertPill>
+        <h1 class="font-editorial text-4xl font-normal tracking-tight sm:text-5xl">{{ guide.title }}</h1>
+        <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">{{ guide.summary }}</p>
       </header>
-      <section v-if="guide.storyboard.length" class="board-card">
-        <h2>Storyboard</h2>
-        <ol class="storyboard-grid">
-          <li v-for="(frame, index) in guide.storyboard" :key="frame.image">
-            <img :src="storyboardImageUrl(frame)" :alt="frame.caption" loading="lazy" width="270" height="480" />
-            <span>{{ index + 1 }} · {{ frame.caption }}</span>
+      <Card v-if="guide.storyboard.length" radius="2xl" padding="xl">
+        <h2 class="text-lg font-semibold">Storyboard</h2>
+        <ol class="mt-3 grid list-none grid-cols-2 gap-3 sm:grid-cols-4">
+          <li v-for="(frame, index) in guide.storyboard" :key="frame.image" class="flex flex-col gap-1.5">
+            <img
+              :src="storyboardImageUrl(frame)"
+              :alt="frame.caption"
+              loading="lazy"
+              width="270"
+              height="480"
+              class="block aspect-[9/16] h-auto w-full rounded-lg border border-border bg-artwork-paper object-contain"
+            />
+            <span class="text-xs leading-snug text-muted-foreground">{{ index + 1 }} · {{ frame.caption }}</span>
           </li>
         </ol>
-      </section>
-      <section v-if="guide.steps.length" class="board-card">
-        <h2>How it moves</h2>
-        <ol class="guide-steps">
+      </Card>
+      <Card v-if="guide.steps.length" radius="2xl" padding="xl">
+        <h2 class="text-lg font-semibold">How it moves</h2>
+        <ol class="mt-3 list-decimal space-y-3 pl-6 leading-relaxed">
           <li v-for="(step, index) in guide.steps" :key="index">{{ step }}</li>
         </ol>
-      </section>
-      <section v-if="guide.examples.length" class="board-card">
-        <h2>Examples</h2>
-        <ul class="example-list">
+      </Card>
+      <Card v-if="guide.examples.length" radius="2xl" padding="xl">
+        <h2 class="text-lg font-semibold">Examples</h2>
+        <ul class="mt-3 list-none space-y-3">
           <li v-for="(example, index) in guide.examples" :key="index">
-            <a :href="exampleLink(example)" class="board-link" target="_blank" rel="noopener noreferrer">
+            <a
+              :href="GuideExtensions.exampleLink(example)"
+              class="inline-flex items-baseline gap-1.5 font-medium underline-offset-4 hover:text-primary hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {{ example.title }}
-              <span v-if="example.startSeconds != null">at {{ timeLabel(example.startSeconds) }}</span>
-              <ArrowUpRight aria-hidden="true" :size="16" />
+              <span v-if="example.startSeconds != null">at {{ GuideExtensions.timeLabel(example.startSeconds) }}</span>
+              <ArrowUpRight aria-hidden="true" :size="16" class="shrink-0" />
             </a>
           </li>
         </ul>
-      </section>
+      </Card>
     </template>
   </article>
 </template>
