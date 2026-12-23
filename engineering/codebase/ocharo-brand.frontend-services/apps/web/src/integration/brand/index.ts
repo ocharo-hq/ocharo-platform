@@ -1,1 +1,1 @@
-export { brandApi, brandUrls, createBrandApi, describeFailure } from './BrandApi';
+export { brandApi, brandUrls, createBrandApi, describeFailure, describeRefusal } from './BrandApi';

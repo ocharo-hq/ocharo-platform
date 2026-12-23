@@ -40,6 +40,12 @@ export interface BrandIdentity {
   voiceNotes?: string;
 }
 
+/** Represents the person behind a change; the API omits it on a row from before people were kept. */
+export interface BrandActor {
+  subject: string;
+  name?: string;
+}
+
 export interface LogoVersion {
   id: string;
   slot: string;
@@ -54,12 +60,15 @@ export interface LogoVersion {
   note?: string;
   sourcePath?: string;
   uploadedAt: string;
+  approvedAt?: string;
+  approvedBy?: BrandActor;
 }
 
 export interface DraftView {
   draft: { identity: BrandIdentity; currentLogos: Record<string, string> };
   revision: number;
   updatedAt: string;
+  updatedBy?: BrandActor;
   logos: LogoVersion[];
   /** Absent before the first release. */
   latestRelease?: number;
@@ -69,12 +78,23 @@ export interface DraftView {
 export interface ReleaseSummary {
   version: number;
   publishedAt: string;
+  publishedBy?: BrandActor;
   note: string;
   changes: string[];
 }
 
+/** Represents one saved revision of the draft. */
+export interface RevisionSummary {
+  revision: number;
+  savedAt: string;
+  savedBy?: BrandActor;
+  summary: string;
+}
+
 export interface BrandAppearance {
   id: string;
+  /** The number a save or a cancel of this event must name. */
+  revision: number;
   name: string;
   startsAt: string;
   endsAt: string;
@@ -84,6 +104,24 @@ export interface BrandAppearance {
   note?: string;
   linkLabel?: string;
   linkUrl?: string;
+  scheduledBy?: BrandActor;
+  updatedAt?: string;
+  updatedBy?: BrandActor;
+}
+
+/** Represents the body that schedules a new event look or edits a scheduled one. */
+export interface AppearanceInput {
+  id: string | null;
+  /** The revision the edit started from; absent for a new event. */
+  expectedRevision?: number;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  overrides: Record<string, string>;
+  accentHex: string | null;
+  note: string | null;
+  linkLabel: string | null;
+  linkUrl: string | null;
 }
 
 export interface ConsumerView {
@@ -136,3 +174,20 @@ export const slotLabels: Record<string, { label: string; hint: string }> = {
 };
 
 export const slots = ['master', 'on-light', 'on-dark', 'avatar', 'favicon', 'social'];
+
+/** The rows one page of releases or saved revisions carries. */
+export const BrandPageSize = 50;
+
+/** The app names the public brand records as its readers; it ignores any other. */
+export const ConsumerApps = [
+  'atlas',
+  'blog',
+  'brand',
+  'catalogue',
+  'desk',
+  'editorial',
+  'events',
+  'marketing',
+  'studio',
+  'wear',
+] as const;

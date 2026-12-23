@@ -2,12 +2,17 @@
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
+import IdentityFormSkeleton from './IdentityFormSkeleton.vue';
 
 /** First-read outcomes shaped like the selected brand route's actual content. */
 defineOptions({ name: 'BrandQueryState' });
-defineProps<{ state: 'loading' | 'success' | 'unavailable'; kind: 'overview' | 'logos' | 'appearances' | 'connect' }>();
+defineProps<{
+  state: 'loading' | 'success' | 'unavailable';
+  kind: 'overview' | 'identity' | 'logos' | 'appearances' | 'connect';
+}>();
 const titles = {
   overview: 'Brand hub',
+  identity: 'Identity',
   logos: 'Logos',
   appearances: 'Event appearances',
   connect: 'Connect',
@@ -20,7 +25,8 @@ const titles = {
       <h1 class="sr-only">{{ titles[kind] }}</h1>
       <SkeletonState v-if="state === 'loading'" class="h-10 w-full max-w-3xl" />
     </div>
-    <div v-if="state === 'loading'" aria-busy="true" class="space-y-6">
+    <IdentityFormSkeleton v-if="state === 'loading' && kind === 'identity'" />
+    <div v-else-if="state === 'loading'" aria-busy="true" class="space-y-6">
       <span class="sr-only" role="status">Brand data is loading.</span>
       <template v-if="kind === 'logos'">
         <Card
@@ -122,8 +128,14 @@ const titles = {
             </li>
           </ul>
         </Card>
-        <Card v-bind="{ role: 'region', 'aria-label': 'Release history' }" radius="2xl" padding="xl">
-          <h2 class="font-editorial text-2xl">Release history</h2>
+        <Card
+          v-for="title in ['Release history', 'Draft history']"
+          :key="title"
+          v-bind="{ role: 'region', 'aria-label': title }"
+          radius="2xl"
+          padding="xl"
+        >
+          <h2 class="font-editorial text-2xl">{{ title }}</h2>
           <ol class="mt-3 space-y-2 text-sm">
             <li v-for="release in 2" :key="release" class="rounded-lg border border-border px-3 py-2">
               <SkeletonState class="h-5 w-64 max-w-full" /><SkeletonState class="mt-1 h-4 w-2/3" /><SkeletonState
@@ -135,7 +147,8 @@ const titles = {
       </template>
     </div>
     <div v-else class="brand-query-region text-sm text-muted-foreground">
-      <p>{{ state === 'unavailable' ? 'Brand data is not available right now.' : 'No brand data yet.' }}</p>
+      <p v-if="state !== 'unavailable'">No brand data yet.</p>
+      <p v-else>{{ kind === 'identity' ? 'Identity' : 'Brand' }} data is not available right now.</p>
     </div>
   </section>
 </template>

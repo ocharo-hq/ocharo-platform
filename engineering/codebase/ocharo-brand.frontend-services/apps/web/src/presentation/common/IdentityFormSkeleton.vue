@@ -31,7 +31,7 @@ const fonts = ['Heading font', 'Body font', 'Note'];
     </Card>
     <Card radius="2xl" padding="xl">
       <h2 class="font-editorial text-2xl">Colors</h2>
-      <div class="mt-4 grid gap-3 md:grid-cols-2">
+      <div class="mt-4 grid gap-3 xl:grid-cols-2">
         <SkeletonState v-for="color in 2" :key="color" class="h-24 w-full" />
       </div>
     </Card>
@@ -47,7 +47,7 @@ const fonts = ['Heading font', 'Body font', 'Note'];
     </Card>
     <Card radius="2xl" padding="xl">
       <h2 class="font-editorial text-2xl">Official links</h2>
-      <div class="mt-4 grid gap-2 md:grid-cols-[120px_160px_180px_1fr_auto]">
+      <div class="mt-4 grid gap-2 xl:grid-cols-[120px_160px_180px_1fr_auto]">
         <SkeletonState v-for="field in 4" :key="field" class="h-10 w-full" /><SkeletonState class="h-10 w-10" />
       </div>
     </Card>

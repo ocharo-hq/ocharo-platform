@@ -56,7 +56,7 @@ describe('brand api', () => {
     expect(kit.ok && kit.value.release).toBe(2);
   });
 
-  it('uploads multipart and keeps a refused image on the generic failure copy', async () => {
+  it('uploads multipart and says why an image type is refused', async () => {
     const fetch = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => (
         void input,
@@ -79,8 +79,21 @@ describe('brand api', () => {
       expect(result.failure.status).toBe(415);
       expect(result.failure.problem?.['brandCode']).toBe('image_type_unsupported');
       expect(describeFailure(result.failure)).toBe(
-        'The request did not complete. Your changes are still kept; try again.',
+        'Only PNG, JPEG and WebP images can be uploaded. Choose another file; your changes are still kept.',
       );
     }
+  });
+
+  it.each([
+    ['Brand’s own refusal', { status: 413, code: 'Validation', brandCode: 'image_too_large' }],
+    ['a body over the request limit', { status: 413 }],
+  ])('says a file is too large for %s', async (_, problem) => {
+    const api = brandApiOver(async () => reply(413, problem));
+    const result = await api.upload('on-light', new File(['x'], 'huge.png', { type: 'image/png' }), null);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(describeFailure(result.failure)).toBe(
+        'That image is empty or too large. Choose a smaller file; your changes are still kept.',
+      );
   });
 });

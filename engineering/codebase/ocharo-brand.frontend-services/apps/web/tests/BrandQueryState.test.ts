@@ -15,6 +15,7 @@ import { settleBrandReads } from './helpers/BrandFixtures';
 const api = vi.hoisted(() => ({
   draft: vi.fn(),
   releases: vi.fn(),
+  history: vi.fn(),
   appearances: vi.fn(),
   consumers: vi.fn(),
   publicKit: vi.fn(),
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.draft.mockResolvedValue({ ok: true, value: draft() });
   api.releases.mockResolvedValue({ ok: true, value: [] });
+  api.history.mockResolvedValue({ ok: true, value: [] });
   api.appearances.mockResolvedValue({ ok: true, value: [] });
   api.consumers.mockResolvedValue({ ok: true, value: [] });
   api.publicKit.mockResolvedValue(failed);

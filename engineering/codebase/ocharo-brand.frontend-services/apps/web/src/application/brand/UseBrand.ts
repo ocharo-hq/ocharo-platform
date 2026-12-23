@@ -4,14 +4,16 @@ import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 import type {
+  AppearanceInput,
   BrandAppearance,
   BrandIdentity,
   ConsumerView,
   DraftView,
   PublicBrand,
   ReleaseSummary,
+  RevisionSummary,
 } from '../../domain/brand/BrandModels';
-import { brandApi, brandUrls, describeFailure } from '../../integration/brand';
+import { brandApi, brandUrls, describeFailure, describeRefusal } from '../../integration/brand';
 import { identityBridge } from '../../integration/common/IdentitySession';
 import { notifyError } from '../common/UseFeedback';
 import { noteRefusal } from '../common/UseIdentitySession';
@@ -21,11 +23,27 @@ import { BrandQueryKeys } from './BrandQueryKeys';
 export interface BrandSnapshot {
   readonly draft: DraftView;
   readonly releases: ReleaseSummary[];
+  readonly history: RevisionSummary[];
   readonly appearances: BrandAppearance[];
   readonly consumers: ConsumerView[];
   /** The published kit; absent before the first release, and kept from the last read when only it fails. */
   readonly kit: PublicBrand | null;
 }
+
+/** What a command says once acknowledged, and how it takes a refusal. */
+interface CommandOptions {
+  /** The notice an acknowledged command leaves. */
+  readonly message?: string;
+  /** The statuses whose refusal is told in the server's own sentence. */
+  readonly serverWorded?: readonly number[];
+  /** The statuses after which the newer state is read, before anyone is offered a choice over it. */
+  readonly rereadOn?: readonly number[];
+  /** Runs once that newer state is read. */
+  readonly onReread?: () => void;
+}
+
+/** A save or cancel of an event that another change got ahead of, or that no longer exists. */
+const EventRefusal = { serverWorded: [404, 409], rereadOn: [404, 409] } as const;
 
 /** The shortest time an asked-for read shows as running, so the user can tell it ran. */
 export const RefreshMinimumMs = 400;
@@ -50,38 +68,46 @@ identityBridge.subscribeSession(({ status, user }) => {
   notice.value = null;
 });
 
-/**
- * Reports a failure once through the toast host, in safe operator copy. A cancellation stays quiet, and so does a 401:
- * the frame offers to reconnect instead. A 403 re-reads the session.
- */
-function report(failure: ApiFailure): void {
+/** Toasts a failure in safe copy; a cancellation or a 401 stays quiet, and a 403 re-reads the session. */
+function report(failure: ApiFailure, isServerWorded = false): void {
   void noteRefusal(failure);
   if (failure.status === 401) return;
-  const message = describeFailure(failure);
+  const message = isServerWorded ? describeRefusal(failure) : describeFailure(failure);
   if (!message) return;
   error.value = message;
   notifyError(message);
 }
 
-/** Reads the four administrative projections and the published kit together; any administrative failure fails all. */
+/** Reads one older page of a list; a failure is reported and answers nothing. */
+async function readOlder<T>(read: () => Promise<Result<T[], ApiFailure>>): Promise<T[] | null> {
+  const result = await read();
+  if (result.ok) return result.value;
+  report(result.failure);
+  return null;
+}
+
+/** Reads the five administrative projections and the published kit together; any administrative failure fails all. */
 async function readSnapshot(
   signal: AbortSignal,
   lastKit: PublicBrand | null,
 ): Promise<Result<BrandSnapshot, ApiFailure>> {
-  const [draft, releases, appearances, consumers, kit] = await Promise.all([
+  const [draft, releases, history, appearances, consumers, kit] = await Promise.all([
     brandApi.draft(signal),
     brandApi.releases(signal),
+    brandApi.history(signal),
     brandApi.appearances(signal),
     brandApi.consumers(signal),
     brandApi.publicKit(signal),
   ]);
   if (!draft.ok) return draft;
   if (!releases.ok) return releases;
+  if (!history.ok) return history;
   if (!appearances.ok) return appearances;
   if (!consumers.ok) return consumers;
   return ResultExtensions.ok({
     draft: draft.value,
     releases: releases.value,
+    history: history.value,
     appearances: appearances.value,
     consumers: consumers.value,
     // The public kit may be absent before the first release; it is not an administrative read failure.
@@ -107,11 +133,7 @@ function startRefresh(read: () => Promise<void>): Promise<void> {
   return pendingRefresh;
 }
 
-/**
- * The brand's server state and commands. Reads come from the session-bound query cache, shared by every caller, and
- * keep the last complete snapshot when a later read fails. A command waits for a running read, never overlaps another
- * command, and is acknowledged only by a read started after it.
- */
+/** Brand's shared server state and serialized commands; a failed read keeps the last complete snapshot. */
 export function useBrand() {
   const cache = useQueryCache();
   const query = useAppQuery({
@@ -134,7 +156,10 @@ export function useBrand() {
     await startRefresh(read);
   }
 
-  async function run<T>(action: () => Promise<Result<T, ApiFailure>>, message?: string): Promise<T | null> {
+  async function run<T>(
+    action: () => Promise<Result<T, ApiFailure>>,
+    { message, serverWorded = [], rereadOn = [], onReread }: CommandOptions = {},
+  ): Promise<T | null> {
     if (mutating.value) return null;
     mutating.value = true;
     try {
@@ -143,7 +168,12 @@ export function useBrand() {
       error.value = null;
       const result = await action();
       if (!result.ok) {
-        report(result.failure);
+        const { status } = result.failure;
+        report(result.failure, serverWorded.includes(status));
+        if (rereadOn.includes(status)) {
+          await read();
+          onReread?.();
+        }
         return null;
       }
       if (message) notice.value = message;
@@ -161,6 +191,12 @@ export function useBrand() {
   return {
     draft,
     releases: computed(() => snapshot.value?.releases ?? []),
+    /** The newest saved revisions of the draft. */
+    history: computed(() => snapshot.value?.history ?? []),
+    /** The releases below the version `before`; nothing when the read failed. */
+    olderReleases: (before: number) => readOlder(() => brandApi.releases(undefined, before)),
+    /** The saved revisions below `before`; nothing when the read failed. */
+    olderHistory: (before: number) => readOlder(() => brandApi.history(undefined, before)),
     appearances: computed(() => snapshot.value?.appearances ?? []),
     consumers: computed(() => snapshot.value?.consumers ?? []),
     kit: computed(() => snapshot.value?.kit ?? null),
@@ -186,48 +222,49 @@ export function useBrand() {
       draft.value?.logos.find((v) => v.id === draft.value?.draft.currentLogos[slot]) ?? null,
     versionsFor: (slot: string) => draft.value?.logos.filter((v) => v.slot === slot) ?? [],
     pending: computed(() => (draft.value?.latestRelease ? draft.value.unpublishedChanges : ['Not published yet'])),
-    async saveIdentity(identity: BrandIdentity, expectedRevision: number) {
+    /** Saves the identity against the revision it was edited from; `onConflict` runs when a newer one refuses it. */
+    async saveIdentity(identity: BrandIdentity, expectedRevision: number, onConflict?: () => void) {
       if (!draft.value) return null;
-      return run(
-        () => brandApi.saveIdentity(expectedRevision, identity),
-        'Identity saved (draft). The apps see it after publishing.',
-      );
+      return run(() => brandApi.saveIdentity(expectedRevision, identity), {
+        message: 'Identity saved (draft). The apps see it after publishing.',
+        rereadOn: [409],
+        onReread: onConflict,
+      });
     },
     async upload(slot: string, file: File, note: string | null) {
-      return run(() => brandApi.upload(slot, file, note), `${file.name} uploaded.`);
+      // Brand's server alone knows what is wrong with a file, such as its pixel size.
+      return run(() => brandApi.upload(slot, file, note), {
+        message: `${file.name} uploaded.`,
+        serverWorded: [400, 422],
+      });
     },
     async setCurrent(slot: string, versionId: string) {
       const current = draft.value;
       if (!current) return;
-      await run(
-        () => brandApi.setCurrent(slot, current.revision, versionId),
-        'Current file chosen — it changes in every app once published.',
-      );
+      await run(() => brandApi.setCurrent(slot, current.revision, versionId), {
+        message: 'Current file chosen — it changes in every app once published.',
+        rereadOn: [409],
+      });
     },
     async setStatus(versionId: string, status: string) {
       await run(() => brandApi.setStatus(versionId, status));
     },
+    /** Publishes the draft; answers the new release, or nothing when it was not published. */
     async publish(note: string | null) {
       const current = draft.value;
-      if (!current) return;
-      const release = await run(() => brandApi.publish(current.revision, note));
+      if (!current) return null;
+      const release = await run(() => brandApi.publish(current.revision, note), { rereadOn: [409] });
       if (release) notice.value = `Release ${release.version} published: ${release.changes.join('; ')}.`;
+      return release;
     },
-    async saveAppearance(body: {
-      id: string | null;
-      name: string;
-      startsAt: string;
-      endsAt: string;
-      overrides: Record<string, string>;
-      accentHex: string | null;
-      note: string | null;
-      linkLabel: string | null;
-      linkUrl: string | null;
-    }) {
-      return run(() => brandApi.saveAppearance(body), 'Event appearance saved.');
+    async saveAppearance(body: AppearanceInput) {
+      return run(() => brandApi.saveAppearance(body), { message: 'Event appearance saved.', ...EventRefusal });
     },
-    async cancelAppearance(id: string) {
-      await run(() => brandApi.cancelAppearance(id), 'Event cancelled.');
+    async cancelAppearance(id: string, expectedRevision: number) {
+      await run(() => brandApi.cancelAppearance(id, expectedRevision), {
+        message: 'Event cancelled.',
+        ...EventRefusal,
+      });
     },
   };
 }

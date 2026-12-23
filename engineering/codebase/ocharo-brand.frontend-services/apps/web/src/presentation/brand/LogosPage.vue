@@ -7,18 +7,22 @@ import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { usePageOwner } from '../../application/common/UsePageOwner';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
+import { formatWhen } from '../../domain/brand/BrandDates';
 import LogoSwatch from './LogoSwatch.vue';
 
 /** Every logo slot: its current (draft) file, all uploaded versions, and uploads with a note. */
 defineOptions({ name: 'LogosPage' });
 const brand = useBrand();
-const { canEdit } = useIdentitySession();
+const { canApprove, canEdit, lacksApproval } = useIdentitySession();
+const isStillOwned = usePageOwner();
 const notes = ref<Record<string, string>>({});
 const inputs = ref<Record<string, HTMLInputElement | null>>({});
 async function onFile(slot: string, event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
-  if (!file) return;
+  // A file chooser answered after the page closed or changed hands uploads nothing.
+  if (!file || !isStillOwned()) return;
   const version = await brand.upload(slot, file, notes.value[slot]?.trim() || null);
   if (version) notes.value[slot] = '';
   const input = inputs.value[slot];
@@ -37,6 +41,7 @@ function size(bytes: number) {
         Upload a new file for each slot and press “Make current”. The change stays in the draft; when “Publish” is
         pressed on the Overview page, every app gets the new logo. PNG, JPEG and WebP only.
       </p>
+      <p v-if="lacksApproval" class="mt-2 text-sm text-muted-foreground">Approving a logo needs approval access.</p>
     </div>
     <Card
       v-for="slot in slots"
@@ -84,7 +89,10 @@ function size(bytes: number) {
           :alt="slotLabels[slot]!.label"
         />
       </div>
-      <p v-else class="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+      <p
+        v-else-if="brand.draft.value"
+        class="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+      >
         No file is chosen for this slot{{
           slot === 'on-light' || slot === 'social'
             ? ' — the master logo is used'
@@ -98,7 +106,7 @@ function size(bytes: number) {
           v-for="v in brand.versionsFor(slot)"
           :key="v.id"
           :class="[
-            'flex gap-3 rounded-xl border p-3',
+            'flex min-w-0 gap-3 rounded-xl border p-3',
             brand.draft.value?.draft.currentLogos[slot] === v.id
               ? 'border-primary bg-primary-soft/30'
               : 'border-border',
@@ -114,6 +122,9 @@ function size(bytes: number) {
             <p class="truncate font-semibold">{{ v.fileName }}</p>
             <p class="text-muted-foreground">{{ v.width }}×{{ v.height }} · {{ size(v.byteLength) }}</p>
             <p v-if="v.note" class="mt-1 line-clamp-2 text-muted-foreground">{{ v.note }}</p>
+            <p v-if="v.status === 'approved' && v.approvedBy?.name" class="mt-1 text-muted-foreground">
+              Approved by {{ v.approvedBy.name }} · {{ formatWhen(v.approvedAt) }}
+            </p>
             <div class="mt-2 flex flex-wrap items-center gap-1">
               <InertPill :variant="v.status === 'approved' ? 'success' : 'neutral'" size="sm">
                 {{ v.status === 'approved' ? 'approved' : 'draft' }}
@@ -134,7 +145,7 @@ function size(bytes: number) {
               <Button
                 tone="neutral"
                 size="xs"
-                :is-disabled="!canEdit || brand.busy.value"
+                :is-disabled="!(v.status === 'approved' ? canEdit : canApprove) || brand.busy.value"
                 @click="brand.setStatus(v.id, v.status === 'approved' ? 'draft' : 'approved')"
               >
                 {{ v.status === 'approved' ? 'Remove approval' : 'Approve' }}

@@ -27,16 +27,12 @@ import { AppIcons } from '../presentation/frame/ShellIcons';
 /** Where this browser remembers the desktop sidebar's rail choice; the key predates the shared frame. @internal */
 const SidebarCollapsedKey = 'ocharo.brand.sidebar-collapsed';
 
-/**
- * Brand inside the frame every Ocharo app shares (the fe sdk's `AppFrame`): the bar, the sidebar and the page column
- * are the suite's, at one size in every app. Brand passes what is its own: the app list, its sections, where you are,
- * the release this draft stands on with a refresh, the account, and its notices above the page.
- */
+/** Brand inside the frame every Ocharo app shares: the fe sdk's `AppFrame`, given what is Brand's own. */
 defineOptions({ name: 'AppLayout' });
 const { t } = useUiLocale();
 const route = useRoute();
 const brand = useBrand();
-const { isAuthenticated, person, signingOut, signOut } = useIdentitySession();
+const { isAuthenticated, identity, organizationDenied, person, signingOut, signOut } = useIdentitySession();
 const { backendVersion, refresh: refreshBackendVersion, readRunningVersion } = useBuildIdentity();
 const apps = useOcharoApps();
 const appVersion = __APP_VERSION__;
@@ -70,14 +66,32 @@ const crumbs = computed(() => {
   const labels = [group, entry?.label ?? null, place].filter((label): label is string => Boolean(label));
   return labels.filter((label, index) => labels.indexOf(label) === index).map((label) => t(label));
 });
-/** Whether the open place waits for the draft: Identity keeps its own editor mounted, and a not-found place needs none. */
+/** Whether the open place waits for the draft: Identity has its own skeleton, and a not-found place needs none. */
 const needsDraft = computed(() => section.value !== null && section.value !== 'identity');
-/** The first-read placeholder each place shows until the draft arrives. */
-const queryKind = computed(() =>
-  section.value === 'logos' || section.value === 'appearances' || section.value === 'connect'
-    ? section.value
-    : 'overview',
+/** Who saw the open place with its draft; only they keep it mounted while the draft is read again. */
+const loadedBy = ref<string | null>(null);
+watch(
+  [() => route.fullPath, () => brand.draft.value !== null, identity],
+  ([path, loaded], [previousPath]) => {
+    if (loaded) loadedBy.value = identity.value;
+    else if (path !== previousPath) loadedBy.value = null;
+  },
+  { immediate: true },
 );
+/** An account without access to Brand gets no section, and another person never one the last left open. */
+const showPlace = computed(() => {
+  if (section.value === null) return true;
+  if (organizationDenied.value) return false;
+  if (!needsDraft.value || brand.draft.value !== null) return true;
+  return loadedBy.value !== null && loadedBy.value === identity.value;
+});
+/** A new page per person and place, so nothing typed outlives the person who typed it. */
+const placeKey = computed(() => `${identity.value ?? ''}\n${route.fullPath}`);
+/** The placeholder a place shows in its own stead. */
+const queryKind = computed(() => {
+  const open = section.value;
+  return open === 'identity' || open === 'logos' || open === 'appearances' || open === 'connect' ? open : 'overview';
+});
 /** The release the draft stands on, and how much waits to be published. */
 const releaseStatus = computed(() => {
   const latest = brand.draft.value?.latestRelease ?? null;
@@ -87,8 +101,7 @@ const releaseStatus = computed(() => {
 });
 
 const accountOpen = ref(false);
-/** Who is signed in, from Identity: the name, then the email or, for a phone sign-in, the number; sign-out with it. A
- *  person Identity names by neither still says where the session came from. */
+/** Who is signed in, by name, then email or phone number, with sign-out; a person with neither is still named. */
 const accountIdentity = computed(() => {
   const signedIn = person.value;
   if (!isAuthenticated.value || !signedIn) return {};
@@ -188,8 +201,13 @@ watch(accountOpen, (open) => {
     </template>
     <AppErrorBoundary>
       <RouterView v-slot="{ Component }">
-        <component :is="Component" v-if="brand.draft.value || !needsDraft" :key="route.fullPath" />
-        <BrandQueryState v-else :state="brand.queryState.value" :kind="queryKind" />
+        <component :is="Component" v-if="showPlace" :key="placeKey" />
+        <!-- A refused account is told nothing is available, whatever an earlier read left behind. -->
+        <BrandQueryState
+          v-else
+          :state="organizationDenied ? 'unavailable' : brand.queryState.value"
+          :kind="queryKind"
+        />
       </RouterView>
       <template #fallback="{ reset }">
         <Card

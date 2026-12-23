@@ -36,10 +36,7 @@ function currentPath(): string {
   return globalThis.location.pathname + (search ? `?${search}` : '');
 }
 
-/**
- * The Ocharo session as Brand's frame and pages read it, over the SDK BFF session the app root provides. Edit controls
- * follow `brand:edit`, publication `brand:approve`; the API checks both again.
- */
+/** The Ocharo session as Brand reads it: a write needs `brand:edit`, one that reaches consumers `brand:approve` too. */
 export function useIdentitySession() {
   const auth = useBffAuth();
   const { t } = useUiLocale();
@@ -49,6 +46,12 @@ export function useIdentitySession() {
     () => auth.user !== null && deniedIdentity.value === BffSessionExtensions.identity(auth.user),
   );
   const can = (permission: string) => !organizationDenied.value && auth.hasPermission(permission);
+  const canEdit = computed(() => can(BrandPermission.Edit));
+  const canApprove = computed(() => canEdit.value && can(BrandPermission.Approve));
+  /** The last person and organization signed in; an expiry keeps it, so only another one differs. */
+  const identity = computed<string | null>((last) =>
+    auth.user ? BffSessionExtensions.identity(auth.user) : (last ?? null),
+  );
 
   /** Ends the session and leaves through Identity's sign-out; a failure is reported and the session read again. */
   async function signOut(): Promise<void> {
@@ -67,10 +70,13 @@ export function useIdentitySession() {
 
   return {
     isAuthenticated,
+    identity,
     person,
     organizationDenied,
-    canEdit: computed(() => can(BrandPermission.Edit)),
-    canApprove: computed(() => can(BrandPermission.Approve)),
+    canEdit,
+    canApprove,
+    /** A signed-in person whose publishing, event and approval controls are off for want of access. */
+    lacksApproval: computed(() => isAuthenticated.value && !canApprove.value),
     signingOut,
     signOut,
     /** The sign-in address that comes back to `returnUrl`, by default this page without a failed sign-in's marker. */

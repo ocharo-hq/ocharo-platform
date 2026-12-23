@@ -18,23 +18,33 @@ import { useUiLocale } from './UseUiLocale';
 /** The build reads every key under this prefix: `OCHARO_DESK_URL` is `VITE_OCHARO_DESK_URL` there. */
 export const BuildTimePrefix = 'VITE_';
 
-/**
- * Every address Brand reads, keyed as `/api/runtime-config` serves it; each default is the local-run address. The keys
- * and defaults match Desk's and Catalogue's. Brand's own pages read the brand from their own origin, so it needs no
- * address beyond the app menu's.
- */
+/** Every app address Brand reads, keyed as `/api/runtime-config` serves it; an app without one leaves the menu. */
 export const OcharoAppsConfigSchema = {
-  OCHARO_DESK_URL: url({ default: 'https://localhost:8264/' }),
-  OCHARO_CATALOGUE_URL: url({ default: 'https://localhost:8282/catalogues' }),
-  OCHARO_STUDIO_URL: url({ default: 'https://localhost:8262/studio' }),
-  OCHARO_MARKETING_URL: url({ default: 'https://localhost:8358/' }),
-  OCHARO_EDITORIAL_URL: url({ default: 'https://localhost:8284/studio/' }),
-  OCHARO_BRAND_URL: url({ default: 'https://localhost:8288/' }),
-  OCHARO_EVENTS_URL: url({ default: 'https://localhost:8292/' }),
-  OCHARO_ATLAS_URL: url({ default: 'https://localhost:8284/atlas/' }),
-  OCHARO_WEAR_URL: url({ default: 'https://localhost:8284/wear/' }),
-  OCHARO_BLOG_URL: url({ default: 'https://localhost:8284/' }),
+  OCHARO_DESK_URL: url({ required: false }),
+  OCHARO_CATALOGUE_URL: url({ required: false }),
+  OCHARO_STUDIO_URL: url({ required: false }),
+  OCHARO_MARKETING_URL: url({ required: false }),
+  OCHARO_EDITORIAL_URL: url({ required: false }),
+  OCHARO_BRAND_URL: url({ required: false }),
+  OCHARO_EVENTS_URL: url({ required: false }),
+  OCHARO_ATLAS_URL: url({ required: false }),
+  OCHARO_WEAR_URL: url({ required: false }),
+  OCHARO_BLOG_URL: url({ required: false }),
 } satisfies ConfigSchema;
+
+/** @internal Where each app runs on a developer's machine; a production build names none of these. */
+const LocalRunAddresses: Readonly<Record<keyof typeof OcharoAppsConfigSchema, string>> = {
+  OCHARO_DESK_URL: 'https://localhost:8264/',
+  OCHARO_CATALOGUE_URL: 'https://localhost:8282/catalogues',
+  OCHARO_STUDIO_URL: 'https://localhost:8262/studio',
+  OCHARO_MARKETING_URL: 'https://localhost:8358/',
+  OCHARO_EDITORIAL_URL: 'https://localhost:8284/studio/',
+  OCHARO_BRAND_URL: 'https://localhost:8288/',
+  OCHARO_EVENTS_URL: 'https://localhost:8292/',
+  OCHARO_ATLAS_URL: 'https://localhost:8284/atlas/',
+  OCHARO_WEAR_URL: 'https://localhost:8284/wear/',
+  OCHARO_BLOG_URL: 'https://localhost:8284/',
+};
 
 /** The resolved addresses, one per schema key. */
 export type OcharoAppsConfig = InferConfig<typeof OcharoAppsConfigSchema>;
@@ -55,7 +65,7 @@ const AppKeys: Readonly<Record<keyof OcharoAppsConfig, OcharoAppKey>> = {
 
 /** What the operator is told when startup could not use every source or value. */
 export const OcharoAppsProblem = {
-  Unavailable: 'Ocharo app links could not be loaded, so the app menu uses the built-in addresses.',
+  Unavailable: 'Ocharo app links could not be loaded, so the app menu may leave some apps out.',
   Rejected: 'Some Ocharo app links are misconfigured, so the app menu leaves them out.',
 } as const;
 
@@ -111,12 +121,16 @@ function resolveAddresses(sources: readonly ConfigSource[]): {
   }
 }
 
-/** Reads the served settings once, then resolves every address over the build-time values and local defaults. */
+/** @internal The sources under the served settings: build-time values, then, in development, local-run addresses. */
+function buildSources(): ConfigSource[] {
+  const buildTime = buildTimeConfigSource();
+  return import.meta.env.DEV ? [buildTime, runtimeConfigSource(LocalRunAddresses)] : [buildTime];
+}
+
+/** Reads the served settings once, then resolves every address over the sources under them. */
 export async function loadOcharoApps(signal: AbortSignal = new AbortController().signal): Promise<OcharoAppsStartup> {
   const runtime = await runtimeConfigApi.get(signal);
-  const sources = runtime.ok
-    ? [runtimeConfigSource(runtime.value), buildTimeConfigSource()]
-    : [buildTimeConfigSource()];
+  const sources = runtime.ok ? [runtimeConfigSource(runtime.value), ...buildSources()] : buildSources();
   const { addresses, error } = resolveAddresses(sources);
   return {
     addresses,
@@ -155,7 +169,7 @@ export function ocharoAppsPlugin(startup: Pick<OcharoAppsStartup, 'addresses'>):
   };
 }
 
-/** The app menu's destinations: the startup resolution, or the build-time values and defaults where none is provided. */
+/** The app menu's destinations: the startup resolution, or what stands under it where none is provided. */
 export function useOcharoApps(): OcharoApp[] {
-  return ocharoApps(inject(OcharoAddressesKey, () => resolveAddresses([buildTimeConfigSource()]).addresses, true));
+  return ocharoApps(inject(OcharoAddressesKey, () => resolveAddresses(buildSources()).addresses, true));
 }

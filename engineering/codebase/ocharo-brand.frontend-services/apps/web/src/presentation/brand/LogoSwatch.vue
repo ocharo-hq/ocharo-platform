@@ -1,14 +1,11 @@
 <script setup lang="ts">
-/**
- * A logo shown on paper, ink and checkered surfaces so contrast problems are visible before publishing. The surfaces
- * are fixed artwork tones, the same in the interface's light and dark modes.
- */
+/** A logo on paper, ink and checkered surfaces, fixed artwork tones, so contrast problems show before publishing. */
 defineOptions({ name: 'LogoSwatch' });
-const props = defineProps<{ src: string; alt: string; compact?: boolean }>();
+const props = defineProps<{ src: string; alt: string }>();
 </script>
 
 <template>
-  <div :class="['grid gap-2', props.compact ? 'grid-cols-3' : 'grid-cols-3']">
+  <div class="grid grid-cols-3 gap-2">
     <div class="flex aspect-[4/3] items-center justify-center rounded-lg border border-border bg-artwork-paper p-3">
       <img
         :src="props.src"

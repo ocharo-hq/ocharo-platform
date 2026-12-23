@@ -6,9 +6,12 @@ import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, LabelText } from '@wod-sdk-beta/fe/presentation/display';
 import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { ColorInput, ColorPicker, Field, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
+import { AlertModal, AlertModalContent, ModalDescription, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
+import { BlockerState, useNavigationBlocker } from '@wod-sdk-beta/fe/router';
 import { useBrand } from '../../application/brand';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
-import type { BrandIdentity } from '../../domain/brand/BrandModels';
+import type { BrandIdentity, DraftView } from '../../domain/brand/BrandModels';
+import { formatWhen } from '../../domain/brand/BrandDates';
 import IdentityFormSkeleton from '../common/IdentityFormSkeleton.vue';
 
 /** Name, spelling rule, descriptor/tagline/location in three languages, palette, type and official links. */
@@ -19,32 +22,49 @@ const form = ref<BrandIdentity | null>(null);
 const baseline = ref('');
 const baselineRevision = ref<number | null>(null);
 const saving = ref(false);
+/** A save was refused because someone else saved first; the page then offers both versions. */
+const conflicted = ref(false);
+/** Puts a read draft into the form, as what the next save is edited from. */
+function adopt(view: DraftView) {
+  const identity = view.draft.identity;
+  form.value = structuredClone(identity);
+  baseline.value = JSON.stringify(identity);
+  baselineRevision.value = view.revision;
+  conflicted.value = false;
+}
 watch(
   () => brand.draft.value,
   (view) => {
     if (!view || (form.value && JSON.stringify(form.value) !== baseline.value)) return;
-    const identity = view.draft.identity;
-    form.value = structuredClone(identity);
-    baseline.value = JSON.stringify(identity);
-    baselineRevision.value = view.revision;
+    adopt(view);
   },
   { immediate: true },
 );
 const dirty = computed(() => form.value !== null && JSON.stringify(form.value) !== baseline.value);
+const blocker = useNavigationBlocker(dirty);
 async function save() {
   if (!form.value || baselineRevision.value === null || brand.busy.value || saving.value) return;
   const submitted = structuredClone(toRaw(form.value));
   const expectedRevision = baselineRevision.value;
   saving.value = true;
   try {
-    const acknowledged = await brand.saveIdentity(submitted, expectedRevision);
+    const acknowledged = await brand.saveIdentity(submitted, expectedRevision, () => (conflicted.value = true));
     if (acknowledged) {
       baseline.value = JSON.stringify(submitted);
       baselineRevision.value = acknowledged.revision;
+      conflicted.value = false;
     }
   } finally {
     saving.value = false;
   }
+}
+function loadSaved() {
+  if (brand.draft.value) adopt(brand.draft.value);
+}
+async function saveOver() {
+  if (!brand.draft.value) return;
+  baselineRevision.value = brand.draft.value.revision;
+  await save();
 }
 const locales = [
   { code: 'uz', label: 'Uzbek' },
@@ -64,12 +84,36 @@ const texts = [
       <div>
         <h1 class="sr-only">Identity</h1>
         <p class="text-sm text-muted-foreground">Saved to the draft; the apps see it after the next release.</p>
+        <p v-if="brand.draft.value" class="text-xs text-muted-foreground">
+          Last saved {{ formatWhen(brand.draft.value.updatedAt)
+          }}<template v-if="brand.draft.value.updatedBy?.name"> by {{ brand.draft.value.updatedBy.name }}</template>
+        </p>
       </div>
       <Button tone="primary" :is-disabled="!canEdit || !dirty || brand.busy.value" :is-loading="saving" @click="save">
         <template #leading><Icon :icon="Save" :size="15" /></template>
         Save
       </Button>
     </div>
+
+    <Card v-if="conflicted && dirty" v-bind="{ role: 'alert' }" radius="2xl" padding="xl" class="border-warning/40">
+      <p class="text-sm">
+        {{ brand.draft.value?.updatedBy?.name ?? 'Someone else' }} saved a newer version while you were editing. Your
+        edits are still here.
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          tone="neutral"
+          :is-disabled="brand.busy.value || !brand.draft.value"
+          @click="loadSaved"
+        >
+          Load the saved version
+        </Button>
+        <Button tone="primary" :is-disabled="!canEdit || brand.busy.value || !brand.draft.value" @click="saveOver">
+          Save mine over it
+        </Button>
+      </div>
+    </Card>
 
     <template v-if="form">
       <Card radius="2xl" padding="xl">
@@ -113,7 +157,7 @@ const texts = [
         <p class="mt-1 text-xs text-muted-foreground">
           Each key becomes a <code>--ocharo-{key}</code> CSS token in the apps.
         </p>
-        <ul class="mt-4 grid gap-3 md:grid-cols-2">
+        <ul class="mt-4 grid gap-3 xl:grid-cols-2">
           <li
             v-for="(color, index) in form.palette"
             :key="index"
@@ -184,7 +228,7 @@ const texts = [
           <li
             v-for="(link, index) in form.links"
             :key="index"
-            class="grid gap-2 md:grid-cols-[120px_160px_180px_1fr_auto]"
+            class="grid gap-2 md:grid-cols-[120px_1fr_1fr_auto] xl:grid-cols-[120px_160px_180px_1fr_auto]"
           >
             <TextInput v-model="link.key" class="font-mono text-xs" aria-label="Key" />
             <TextInput v-model="link.label" aria-label="Name" />
@@ -194,7 +238,9 @@ const texts = [
               aria-label="Handle"
               @update:model-value="link.handle = $event"
             />
-            <TextInput v-model="link.url" class="font-mono text-xs" aria-label="URL" />
+            <div class="md:col-span-3 xl:col-span-1">
+              <TextInput v-model="link.url" class="font-mono text-xs" aria-label="URL" />
+            </div>
             <Button
               variant="ghost"
               tone="danger"
@@ -218,5 +264,18 @@ const texts = [
         }}
       </p>
     </div>
+
+    <AlertModal :open="blocker.state === BlockerState.Blocked" @update:open="(open) => open || blocker.reset()">
+      <AlertModalContent :is-blurred="true" class="w-[min(32rem,calc(100vw-2rem))]">
+        <ModalTitle class="text-xl font-semibold">Leave without saving?</ModalTitle>
+        <ModalDescription class="mt-3 leading-7 text-muted-foreground">
+          Your identity edits are not saved and will be lost.
+        </ModalDescription>
+        <div class="mt-6 flex justify-end gap-3">
+          <Button variant="outline" tone="neutral" autofocus @click="blocker.reset()">Keep editing</Button>
+          <Button tone="danger" @click="blocker.proceed()">Leave</Button>
+        </div>
+      </AlertModalContent>
+    </AlertModal>
   </section>
 </template>

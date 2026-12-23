@@ -46,8 +46,8 @@ afterEach(() => {
 });
 
 describe('Ocharo app addresses', () => {
-  it('uses the local-run defaults when no source configures an app', () => {
-    expect({ ...resolveOcharoAppsConfig([]) }).toEqual(LocalDefaults);
+  it('gives no app an address when no source configures one', () => {
+    expect(Object.values(resolveOcharoAppsConfig([])).filter((address) => address !== undefined)).toEqual([]);
   });
 
   it('lets a runtime value override the build-time value of the same key', () => {
@@ -61,7 +61,7 @@ describe('Ocharo app addresses', () => {
 
     expect(config.OCHARO_DESK_URL).toBe('https://desk.example.test/');
     expect(config.OCHARO_BLOG_URL).toBe('https://blog.example.test/');
-    expect(config.OCHARO_CATALOGUE_URL).toBe(LocalDefaults.OCHARO_CATALOGUE_URL);
+    expect(config.OCHARO_CATALOGUE_URL).toBeUndefined();
   });
 
   it('keeps reading the VITE_OCHARO_* build variables', () => {
@@ -94,6 +94,7 @@ describe('Ocharo app addresses', () => {
       runtimeConfigSource({
         OCHARO_STUDIO_URL: 'http://studio.example.test/',
         OCHARO_CATALOGUE_URL: 'https://catalogue.example.test/?token=x',
+        OCHARO_DESK_URL: LocalDefaults.OCHARO_DESK_URL,
       }),
     ]);
     const keys = ocharoApps({
@@ -135,7 +136,7 @@ describe('Ocharo app addresses', () => {
 });
 
 describe('startup resolution', () => {
-  it('reads the public settings once, anonymously, and applies them ahead of the defaults', async () => {
+  it('reads the public settings once, anonymously, and applies them ahead of the local-run addresses', async () => {
     const fetch = serveRuntimeConfig({ OCHARO_DESK_URL: 'https://desk.example.test/', UNRELATED: 'ignored' });
 
     const startup = await loadOcharoApps();
