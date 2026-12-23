@@ -56,7 +56,7 @@ useFocusReturn(
       {{ t('Not public yet') }}
     </h2>
     <p v-if="!props.changes" class="mt-2 max-w-2xl text-sm text-muted-foreground">
-      {{ t('What waits to be public could not be read. Refresh the page to see it.') }}
+      {{ t('What waits to be public is not known yet. Refresh the page to see it.') }}
     </p>
     <template v-else-if="props.changes.hasChanges">
       <p class="mt-2 font-semibold">

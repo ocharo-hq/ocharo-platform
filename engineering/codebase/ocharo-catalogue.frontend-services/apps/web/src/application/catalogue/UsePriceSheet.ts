@@ -4,7 +4,8 @@ import type { ProductDetail, ProductSummary } from '../../domain/catalogue/Catal
 import { formatUzs, priceProblem, toInput } from '../../domain/catalogue/CatalogueRules';
 import { PriceRowExtensions } from '../../domain/catalogue/PriceRowExtensions';
 import { PricingExtensions, QuantityBand } from '../../domain/catalogue/PricingExtensions';
-import { catalogueApi, describeRefusal } from '../../integration/catalogue';
+import { catalogueApi, describeRefusal, ProblemReasonExtensions } from '../../integration/catalogue';
+import { LostAnswerExtensions } from '../../integration/common/LostAnswer';
 import { useIdentitySession, usePageOwner } from '../common/UseIdentitySession';
 import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
@@ -53,7 +54,7 @@ export function usePriceSheet() {
   const refreshChanges = useChangesRefresh();
   const drafts = ref<Record<string, number | null>>({});
   const saving = ref(new Set<string>());
-  /** The cells whose session ended before their price was stored; each waits for the person's own answer. */
+  /** The cells whose price is not known to be stored; each waits for the person's own answer. */
   const held = ref(new Set<string>());
   /** The stored price of each cell whose typed one waits for a choice between the two. */
   const conflicts = ref<Record<string, number | null>>({});
@@ -97,12 +98,12 @@ export function usePriceSheet() {
     store.fail(t('Price for {product} was not saved. {reason}', { product: productId, reason }));
   }
 
-  /** Reports a refused price; false for an unheard one, which stays in its cell for the person's answer. */
+  /** Reports a refused price; false for one unheard or unanswered, which stays in its cell for the person. */
   function refuse({ row, band }: PriceCell, failure: ApiFailure): boolean {
-    const isKept = isUnheard(failure);
+    const isKept = isUnheard(failure) || LostAnswerExtensions.is(failure);
     if (isKept) held.value.add(keyOf(row.id, band));
     // The frame says that the session ended; a page that was left has no cell to keep the price in.
-    if (!isKept || isDisposed) fail(row.id, describeRefusal(failure, t));
+    if (!isUnheard(failure) || isDisposed) fail(row.id, describeRefusal(failure, t));
     return !isKept;
   }
 
@@ -137,6 +138,8 @@ export function usePriceSheet() {
       }),
       changeSummary: `Price (${band === QuantityBand.Retail ? 'unit' : 'wholesale'}) changed`,
     });
+    // A save that landed since the read is compared with as well, so it never drops this price unasked.
+    if (!result.ok && ProblemReasonExtensions.isStale(result.failure)) return isOwner() ? write(cell, value) : true;
     if (!result.ok) return refuse(cell, result.failure);
     adopt(result.value);
     void refreshChanges();
@@ -248,7 +251,7 @@ export function usePriceSheet() {
       Object.entries(drafts.value).some(([key, value]) => isAsked(key) || (value !== null && !!priceProblem(value))),
     ),
     edit,
-    /** The prices the session ended on, which only the person's own answer saves. */
+    /** The prices left unsaved in their cells, which only the person's own answer saves. */
     held: computed(() => typedIn((key) => held.value.has(key))),
     /** Saves the held prices, each over the stored price it was typed over. */
     saveHeld() {
@@ -279,8 +282,12 @@ export function usePriceSheet() {
       }
       await Promise.all(keys.map(run));
     },
-    /** Drops the product's typed prices that wait for a choice, so its cells show the stored ones. */
-    takeTheirs: (productId: string) => conflicted(productId).forEach(discard),
+    /** Drops the product's typed prices that wait for a choice, so its cells show what is stored now. */
+    takeTheirs(productId: string): void {
+      conflicted(productId).forEach(discard);
+      // The stored price may have changed again since the two were compared.
+      void catalogueApi.getProduct(productId).then((current) => current.ok && adopt(current.value));
+    },
     /** Queues a changed price; false when there is nothing to save and the cell shows the stored price again. */
     commit(row: ProductSummary, band: QuantityBand, value: number | null) {
       const isChanged = value !== null && value !== priceOf(row, band);

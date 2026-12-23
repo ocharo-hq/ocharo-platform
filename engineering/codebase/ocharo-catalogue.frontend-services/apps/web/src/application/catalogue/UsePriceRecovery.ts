@@ -54,7 +54,7 @@ export function usePriceRecovery(
     if (loaded) copy.open('prices');
   });
   return {
-    /** The copy of an earlier visit; else the prices this page's session ended on, once the person is back. */
+    /** The copy of an earlier visit; else the prices this page left unsaved, while the person is signed in. */
     offered: computed(() => {
       if (copy.offered.value) return copy.offered.value;
       return canEdit.value && sheet.held.value.length ? sheet.held.value : null;

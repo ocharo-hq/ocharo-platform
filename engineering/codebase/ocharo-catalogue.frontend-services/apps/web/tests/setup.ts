@@ -8,11 +8,7 @@ import { createCatalogueQueryClient } from '../src/bootstrap/CatalogueQueryClien
 import { navigations, OwnerUser, publishSession } from './helpers/IdentitySessions';
 import { releaseChanges } from './helpers/Releases';
 
-// Every test starts signed in as the organization's owner, so pages render their editing controls the way a signed-in
-// owner sees them; a test that mounts the app root has its provider read `/api/identity/session` instead. Each test
-// gets its own session-bound query client, so no read is cached from another test. The browser never leaves the page:
-// sign-in and sign-out addresses are recorded. Pages read the catalogue settings and what is not public yet beside
-// their own data; a test that cares about them mocks the read again.
+// Each test starts as the signed-in owner with a query client of its own, on a browser that never leaves the page.
 beforeEach(() => {
   navigations.length = 0;
   publishSession(OwnerUser);

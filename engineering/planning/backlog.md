@@ -109,6 +109,9 @@ The reader serves only explicitly published releases; see [catalogue outputs](..
 | Saved products | feature | Synchronize signed-in saved products; guest saving stays in the browser. |
 | Application lockup | feature | Reuse the reviewed application lockup in Studio and other suitable Ocharo apps. |
 | Language typography | verification | Review additional-language typography and authored translations; the 25-language registry does not imply translated content or owner approval. |
+| Catalogue designer saves | fix | A design's "Keep mine on the latest" goes over a second later save without saying so; after Undo of a restored design copy the next edit shows the old conflict again with Save off; the edition review closes without a word when a colleague publishes that edition. |
+| Catalogue designer focus and drag | fix | Save moves the focus to "Publication and saved history"; the first drag of an element right after typing into it does nothing. |
+| Catalogue reads that lag | fix | The sign of unpublished changes reads again when its tab is shown, not when two windows stand side by side; the kept prices of an ended session are described by the list read before it ended. |
 
 ## Desk sourcing and event integrations
 

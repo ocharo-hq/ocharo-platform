@@ -54,7 +54,8 @@ const keptNote = computed(() => {
     const row = rows.get(productId);
     const stored = row ? PriceRowExtensions.priceOf(row, band) : over;
     const cell = [(row && ProductNameExtensions.resolveListed(row)) ?? productId, columnOf(band)].join(' · ');
-    if (PricingExtensions.isSamePrice(stored, over)) saved.push(`${cell} · ${formatUzs(value)}`);
+    // A save whose answer was lost may have reached the server, which then holds the typed price already.
+    if (PricingExtensions.isSamePrice(stored, over) || stored === value) saved.push(`${cell} · ${formatUzs(value)}`);
     else
       changed.push(
         t('{cell}: yours {mine}, now {theirs}', { cell, mine: formatUzs(value), theirs: formatUzs(stored) }),

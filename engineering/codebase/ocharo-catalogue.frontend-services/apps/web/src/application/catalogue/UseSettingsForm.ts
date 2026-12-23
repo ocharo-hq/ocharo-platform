@@ -64,10 +64,12 @@ export function useSettingsForm(admin: Pick<ReturnType<typeof useCatalogueAdmin>
     dirty,
     /** Whether the stored settings changed under the operator's edits, so a choice is due. */
     isStale: computed(() => newer.value !== null),
-    /** The settings the form and the stored revision disagree on. */
-    conflicts: computed(() =>
-      newer.value && form.value ? SettingsExtensions.differences(form.value, newer.value) : [],
-    ),
+    /** The settings you changed that the stored revision holds differently. */
+    conflicts: computed(() => {
+      if (!newer.value || !form.value || !base.value) return [];
+      const merged = SettingsExtensions.merge(base.value.settings, form.value, newer.value);
+      return SettingsExtensions.differences(merged, newer.value);
+    }),
     submit,
     /** Saves the edited settings over the newer revision, taking the stored value of everything left untouched. */
     async keepMine() {

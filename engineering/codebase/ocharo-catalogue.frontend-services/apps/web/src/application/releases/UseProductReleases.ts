@@ -158,7 +158,8 @@ export function useProductReleases(rows: MaybeRefOrGetter<HTMLElement | null>) {
   /** Says why a write was refused, after reading what stands now when the page may no longer show it. */
   async function refuse(cause: ApiFailure): Promise<void> {
     if (cause.status === 409 || LostAnswerExtensions.is(cause)) await Promise.all([read(), readReturn()]);
-    if (!isOwner()) return;
+    // A write is cancelled by the session's end alone, which the frame reports itself.
+    if (!isOwner() || cause.code === 'cancelled') return;
     if (ProblemReasonExtensions.is(cause, ProblemReason.ChangesOutdated))
       return store.fail(t('Something changed since these changes were read. Check them again before you go on.'));
     store.fail(LostAnswerExtensions.describe(cause, describeRefusal(cause, t), t));

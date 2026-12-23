@@ -102,8 +102,17 @@ describe('price cells (CF-24, CO-04)', () => {
     expect(update.mock.calls[0]![1].pricing?.tiers[0]?.unitPrice).toBe(153000);
   });
 
-  it('shows the stored price again when the save fails', async () => {
+  it('keeps the typed price, and offers it, when the answer does not say that it was saved', async () => {
     vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(refusal(500));
+    const { wrapper } = await openPrices();
+    await wrapper.get(retail('a')).setValue('200000');
+    await wait();
+    expect(input(wrapper, retail('a')).value).toBe('200000');
+    expect(wrapper.text()).toContain('This tab kept prices that were not saved.');
+  });
+
+  it('shows the stored price again when the save is refused', async () => {
+    vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(refusal(400));
     const { wrapper } = await openPrices();
     await wrapper.get(retail('a')).setValue('200000');
     await wait();
