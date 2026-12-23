@@ -8,6 +8,9 @@ public sealed class CatalogueEdits(HttpClient client)
 {
     private const string Settings = "/api/catalogue/settings";
 
+    /// <summary>The person's own client, for calls that edit nothing.</summary>
+    public HttpClient Client => client;
+
     /// <summary>Reads a product as an editable body with the revision it was read at.</summary>
     public async Task<JsonObject> ProductAsync(string id = ReleaseSeeder.ProductId)
     {

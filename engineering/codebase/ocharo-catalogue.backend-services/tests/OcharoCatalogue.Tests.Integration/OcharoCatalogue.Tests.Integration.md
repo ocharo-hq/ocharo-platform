@@ -16,7 +16,8 @@ Catalogue commands and queries through the host's mediator and stores, below HTT
 - Import and export: `ImportExportTests`, `WorkspaceImportRuleTests`, `JsonExportTests`.
 - Storage: `PersistenceContractTests` (range writes, insert if absent, narrowed reads), `ConcurrentWriteTests` (two
   writes at once), `CatalogueReadCostTests` (which reads a question costs), `CatalogueMigrationSetTests` (each
-  script's Apply and Rollback rerun and invert over stored rows, and the release before it keeps writing),
+  script's Apply and Rollback rerun and invert over stored rows, the release before it keeps writing, and the feed of a
+  store filled before them stays),
   `LegacySqliteImportTests` (the one-time SQLite copy: verified copy and retire, dry run, refusal on a diverged row,
   rerun, a store made before Files).
 - `CatalogueLogEventTests`: the publish, withdraw, import and file id events.

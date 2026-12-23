@@ -37,6 +37,11 @@ the images (`api/public/*` and the anonymous `api/catalogue/media/*`). Over the 
   PDF, and lazy loading asks for far fewer. Four such visitors of one phone operator's shared address fit in a minute.
   The Blog reads the feed once for each catalogue page it renders and Marketing once for each language, from one server
   address: 50 reads a second fit.
+- Memory is bounded (`PublicAddressTracker`): the first 10,000 addresses of a window are counted apart, any further one
+  shares one of 4,096 counts. The limiter keeps one count for each address it is given, so without this a crowd of
+  invented addresses would fill the memory. Ordinary traffic stays far under 10,000 addresses a minute; above it a
+  further visitor shares a count with few others, and which ones changes with every start of the host. A flood of
+  900,000 addresses holds the host at 310 MiB, where one count for each held 930 MiB.
 
 ## Event ids
 

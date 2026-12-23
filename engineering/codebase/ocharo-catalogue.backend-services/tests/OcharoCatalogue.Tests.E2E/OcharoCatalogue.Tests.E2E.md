@@ -6,7 +6,7 @@ Whole HTTP flows through the real host:
 
 - Host: `CatalogueAccessTests` (sign-in, organization and permission checks, media access, headers, boot refusals),
   `CatalogueWireContractTests`, `ProblemDetailsContractTests`, `RuntimeConfigTests`, `SystemStatusTests`,
-  `SettingsFilesTests`, `PublicRequestLimitTests` (the limit per address, and who never reaches it).
+  `SettingsFilesTests`, `PublicRequestLimitTests` (the limit per address, who never reaches it, a crowd of addresses).
 - Products, collections and settings: `CatalogueApiTests` (seeding, revision-checked edits, uploads, import),
   `ProductInputWireTests` (bodies no screen sends), `CollectionSettingsWireTests` (delete at a revision, refused text),
   `UnreadableTextTests` (half an emoji, a NUL, text cut to a length), `PublicFeedImageTests` (sizes and previews),
@@ -18,7 +18,10 @@ Whole HTTP flows through the real host:
   feed between two publishes, entity tags, no private fact), `ProductReleaseImageTests` (who reads an image, what keeps
   it), `ProductReleaseBootTests` (the first release and a restart), `RollbackReleaseTests` (the boot after a build
   without releases saved), `FeedReleaseTests` (the release the feed names, tied collections),
-  `ProductReleaseActivationTests` (an older release put back, one whose content is gone), `ProductReleaseExportTests`.
+  `ProductReleaseActivationTests` (an older release put back, one whose content is gone), `ProductReleasePageTests` (the
+  history a page at a time), `ProductReleaseExportTests`.
+- Releases the host makes: `SystemReleaseApprovalTests` (what a person saved stays back, whatever an earlier build saved
+  over it), `ReleaseSequenceTests` (saves, publishes, put-backs and restarts in random order; the seed is in the name).
 - Designs and editions: `CatalogueDesignApiTests`, `DesignRequestTests` (requests that must answer plainly),
   `DesignLifecycleTests` (restore, two languages, a lost file), `PublicEditionRouteTests` (own language, previews),
   `PublicationAddressTests` (who holds an address), `PagePreviewRouteTests` (a kept preview, a full queue),
@@ -38,5 +41,5 @@ reaches Identity or Files. Run `dotnet test tests/OcharoCatalogue.Tests.E2E` fro
 `Harness/` holds the shared hosts, test database, sign-in and mediator wrappers; the Files stand-ins (`TestFiles`, and
 `MeteredFiles`, which also reads bytes back, loses files and counts calls); `RecordedCalls`, which names the calls a
 service makes; the published editions (`PublishedEditionFixture`, `ReleaseSeeder`); the web app's calls and edits over
-HTTP (`CatalogueHttp`, `CatalogueEdits`); what the build before product releases writes (`EarlierBuild`); and the writer
-of a retired SQLite store (`LegacyCatalogueStore`).
+HTTP (`CatalogueHttp`, `CatalogueEdits`); what the build before product releases writes (`EarlierBuild`); one store with
+a host after another (`RestartedStore`); and the writer of a retired SQLite store (`LegacyCatalogueStore`).

@@ -107,9 +107,11 @@ public sealed class SystemProductReleaseTests
         return harness.Get<OcharoCatalogueDbContext>().Database.ExecuteSqlRawAsync(sql, Ct);
     }
 
-    private static Task SeedAsync(CatalogueHarness harness, ProductDocument product)
+    // As an earlier build left it: the first release shows nothing this build saved.
+    private static async Task SeedAsync(CatalogueHarness harness, ProductDocument product)
     {
         var now = harness.Clock.GetUtcNow();
-        return harness.Get<ICatalogueRepository>().InsertProductAsync(ProductProjections.ToRecord(product, 1, now, now), "Seed", Ct);
+        await harness.Get<ICatalogueRepository>().InsertProductAsync(ProductProjections.ToRecord(product, 1, now, now), "Seed", Ct);
+        await harness.Earlier.ForgetWhoSavedAsync();
     }
 }

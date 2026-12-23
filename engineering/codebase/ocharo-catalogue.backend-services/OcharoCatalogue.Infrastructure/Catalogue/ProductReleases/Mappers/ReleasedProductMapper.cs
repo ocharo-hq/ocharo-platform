@@ -2,12 +2,34 @@ using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Models;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Mappers;
 
 /// <summary>Maps a product document to what the public may see; the one place private facts are left out.</summary>
 public static class ReleasedProductMapper
 {
+    /// <summary>Maps <paramref name="document"/> to its public facts and place; null when none is public.</summary>
+    /// <param name="document">The product document.</param>
+    /// <param name="revision">The product's revision.</param>
+    /// <param name="updatedAt">When the revision was saved.</param>
+    public static PlacedProduct? ToPlaced(
+        ProductDocument document,
+        int revision,
+        DateTimeOffset updatedAt)
+    {
+        if (!CatalogueLocales.All.Any(code => ProductPublicationEligibility.Eligible(document, code)))
+        {
+            return null;
+        }
+
+        var released = ToReleased(
+            document,
+            revision,
+            updatedAt);
+        return new PlacedProduct(released, document.SortOrder);
+    }
+
     /// <summary>Maps <paramref name="document"/> to its public facts, in every approved language.</summary>
     /// <param name="document">The product document.</param>
     /// <param name="revision">The product's revision.</param>

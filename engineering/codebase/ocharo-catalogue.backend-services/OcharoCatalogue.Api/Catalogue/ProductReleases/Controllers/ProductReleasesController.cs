@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OcharoCatalogue.Api.Access;
+using OcharoCatalogue.Api.Catalogue.ProductReleases.Mappers;
 using OcharoCatalogue.Api.Catalogue.ProductReleases.Requests;
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Queries;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Web.Contracts;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoCatalogue.Api.Catalogue.ProductReleases.Controllers;
@@ -15,15 +17,17 @@ namespace OcharoCatalogue.Api.Catalogue.ProductReleases.Controllers;
 [Route("api/catalogue/releases")]
 public sealed class ProductReleasesController(ISender sender) : ControllerBase
 {
-    /// <summary>Gets every product release, newest first.</summary>
+    /// <summary>Gets one page of the product releases, newest first.</summary>
+    /// <param name="request">The page and its size, at most <see cref="PagingConstants.MaxPageSize"/>.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
-    public async Task<IActionResult> Get(CancellationToken ct)
+    public async Task<IActionResult> Get([FromQuery] PageApiRequest request, CancellationToken ct)
     {
-        var result = await sender.SendAsync(new ProductReleaseGetAllQuery(), ct);
+        var page = ProductReleasePageMapper.ToPage(request);
+        var result = await sender.SendAsync(new ProductReleaseGetAllQuery { Page = page }, ct);
 
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<ProductReleaseSummary>>.Ok(ok.Data)),
+            ok => Ok(ApiResponse<PageDto<ProductReleaseSummary>>.Ok(ProductReleasePageMapper.ToDto(ok.Data, page))),
             fail => this.ToProblem(fail.Error));
     }
 

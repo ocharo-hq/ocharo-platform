@@ -7,7 +7,8 @@ namespace OcharoCatalogue.Tests.Harness;
 /// <summary>Product release commands and queries.</summary>
 public sealed class TestProductReleases(CatalogueClient client)
 {
-    public Task<IReadOnlyList<ProductReleaseSummary>> GetAllAsync() => client.SendAsync(new ProductReleaseGetAllQuery());
+    public async Task<IReadOnlyList<ProductReleaseSummary>> GetAllAsync() =>
+        (await client.SendAsync(new ProductReleaseGetAllQuery { Page = new() { PageIndex = 0, PageSize = 100 } })).Releases;
 
     public Task<ProductReleaseDetail> GetAsync(Guid id) => client.SendAsync(new ProductReleaseGetByIdQuery { Id = id });
 

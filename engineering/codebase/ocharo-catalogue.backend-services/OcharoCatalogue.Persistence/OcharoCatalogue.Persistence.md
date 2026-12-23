@@ -15,6 +15,7 @@ the Data Protection key ring table (`PostgresXmlRepository`) and the one-time im
 | `002-product-releases` | `product_releases` and the images each one shows | reads and writes neither table |
 | `003-authorship` | nullable person columns, and why a catalogue release left products out | inserts them as null; updates a collection or the settings and leaves the name of the save before |
 | `004-release-history` | the revision a collection's or the settings' name belongs to, deleted collections, an edition's first publication, and who and what made a product release | writes none of it, so its saves are told by the revision |
+| `005-collection-save-time` | when the name of a collection was written | leaves the time of the save before |
 
 `003` holds each table for one short statement, and tells PostgreSQL to keep new release files uncompressed, so a
 download reads any part of one. Files stored before stay as they are and are read the same way.
@@ -28,9 +29,11 @@ download reads any part of one. Files stored before stay as they are and are rea
 - Publish, withdraw, and a design's archive and restore run serializable.
 - A product release is published or withdrawn under advisory lock `8278003`, which each write takes before it reads the
   newest release, so two of them never act on the same one.
-- The repositories name the caller's person on every revision and release; a write the host makes itself names nobody.
+- The repositories name the caller's person on every revision and release. A product the host saves itself carries the
+  name `Catalogue` and no subject, which tells it from a save of an earlier build; reads show no person for it.
 - A collection and the settings keep `saved_by_revision` beside the name. A read shows the name only when that is the
-  row's revision, so a row an earlier build saved since names nobody.
+  row's revision, so a row an earlier build saved since names nobody. A collection keeps `saved_by_at` too, since one
+  made again under the same id counts from revision 1.
 - A deleted collection moves to `collection_deletions` in one transaction.
 - `product_release_images` refuses to delete an image row that a kept release still names. The host's housekeeping
   empties `document` and frees the images of old releases

@@ -64,9 +64,13 @@ public sealed class CatalogueHarness : IAsyncDisposable
     public TestExports Exports => new(Client);
     public TestImporter Importer => new(Client);
 
-    /// <summary>Makes the first product release as a boot does, reading no image, then reads the feed.</summary>
+    /// <summary>What an earlier build writes into this harness's store.</summary>
+    public EarlierBuild Earlier => new(Get<IConfiguration>()[CatalogueTestDatabase.ConnectionKey]!);
+
+    /// <summary>Makes the first release as the boot after an upgrade does, then reads the feed.</summary>
     public async Task<PublicCatalogue> FirstFeedAsync(string locale)
     {
+        await Earlier.ForgetWhoSavedAsync();
         await Get<SystemProductReleaseService>().EnsureAsync(CancellationToken.None);
         return await Feed.BuildAsync(locale, CancellationToken.None);
     }

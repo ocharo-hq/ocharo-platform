@@ -8,6 +8,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Services;
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
+using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
 
 namespace OcharoCatalogue.Persistence.Catalogue;
 
@@ -20,6 +21,23 @@ public sealed class ProductReleaseRepository(OcharoCatalogueDbContext db, ICatal
     public async Task<IReadOnlyList<ProductReleaseSummary>> GetAllAsync(CancellationToken ct)
     {
         return await Summaries(db.ProductReleases.OrderByDescending(release => release.Revision)).ToArrayAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<ProductReleasePage> GetPageAsync(IndexedPaginationModel page, CancellationToken ct)
+    {
+        var count = await db.ProductReleases.CountAsync(ct);
+        var skipped = (long)page.PageIndex * page.PageSize;
+        if (skipped >= count)
+        {
+            return new ProductReleasePage([], count);
+        }
+
+        var releases = db.ProductReleases
+            .OrderByDescending(release => release.Revision)
+            .Skip((int)skipped)
+            .Take(page.PageSize);
+        return new ProductReleasePage(await Summaries(releases).ToArrayAsync(ct), count);
     }
 
     /// <inheritdoc />
@@ -46,48 +64,17 @@ public sealed class ProductReleaseRepository(OcharoCatalogueDbContext db, ICatal
     }
 
     /// <inheritdoc />
-    public async Task<ProductReleaseSources> GetSourcesAsync(CancellationToken ct)
-    {
-        var products = await db.Products.Select(product => new { product.Id, product.Revision }).ToArrayAsync(ct);
-        var collections = await db.Collections
-            .Select(collection => new { collection.Id, collection.UpdatedAt })
-            .ToArrayAsync(ct);
-        var settings = await db.Settings
-            .Where(settings => settings.Id == CatalogueKeys.SettingsId)
-            .Select(settings => settings.Revision)
-            .FirstOrDefaultAsync(ct);
-        return new ProductReleaseSources(
-            products.ToDictionary(
-                product => product.Id,
-                product => product.Revision,
-                StringComparer.Ordinal),
-            collections.ToDictionary(
-                collection => collection.Id,
-                collection => collection.UpdatedAt,
-                StringComparer.Ordinal),
-            settings);
-    }
-
-    /// <inheritdoc />
-    /// <remarks>An earlier build names nobody, so what it saved carries no person at its revision.</remarks>
-    public async Task<bool> HasLaterSaveOfEarlierBuildAsync(Guid id, CancellationToken ct)
+    public async Task<ProductReleaseSources?> FindSourcesAsync(Guid id, CancellationToken ct)
     {
         var document = await db.ProductReleases
             .Where(release => release.Id == id)
             .Select(release => release.SourcesJson)
             .FirstOrDefaultAsync(ct);
-        if (document is null)
-        {
-            return false;
-        }
 
-        var sources = CatalogueJson.Read<ProductReleaseSources>(document);
-        return await db.Settings.AnyAsync(
-                settings => settings.Revision > sources.SettingsRevision
-                    && settings.SavedByRevision != settings.Revision,
-                ct)
-            || await HasUnnamedProductSaveAsync(sources.Products, ct)
-            || await HasUnnamedCollectionSaveAsync(sources.Collections, ct);
+        // A document in an older shape reads without its holds, and then says nothing to rely on.
+        return document is not null && CatalogueJson.Read<ProductReleaseSources>(document) is { Held: not null } sources
+            ? sources
+            : null;
     }
 
     /// <inheritdoc />
@@ -240,47 +227,6 @@ public sealed class ProductReleaseRepository(OcharoCatalogueDbContext db, ICatal
             $"SELECT pg_advisory_xact_lock({CatalogueDatabaseConstants.ProductReleaseLockId})",
             ct);
         return await FindLatestAsync(ct);
-    }
-
-    private async Task<bool> HasUnnamedProductSaveAsync(
-        IReadOnlyDictionary<string, int> released,
-        CancellationToken ct)
-    {
-        var unnamed = await db.ProductRevisions
-            .Where(revision => revision.SavedBySubject == null)
-            .GroupBy(revision => revision.ProductId)
-            .Select(saves => new { ProductId = saves.Key, Revision = saves.Max(revision => revision.Revision) })
-            .ToArrayAsync(ct);
-        return unnamed.Any(save => save.Revision > released.GetValueOrDefault(save.ProductId));
-    }
-
-    private async Task<bool> HasUnnamedCollectionSaveAsync(
-        IReadOnlyDictionary<string, DateTimeOffset> released,
-        CancellationToken ct)
-    {
-        var saved = await db.Collections
-            .Select(collection => new
-            {
-                collection.Id,
-                collection.UpdatedAt,
-                IsNamed = collection.SavedByRevision == collection.Revision,
-            })
-            .ToDictionaryAsync(collection => collection.Id, StringComparer.Ordinal, ct);
-        if (saved.Values.Any(collection => !collection.IsNamed
-            && (!released.TryGetValue(collection.Id, out var known) || known != collection.UpdatedAt)))
-        {
-            return true;
-        }
-
-        // An earlier build deletes a collection without a trace; this one keeps it, saved then or later.
-        var gone = released.Where(collection => !saved.ContainsKey(collection.Key)).ToArray();
-        var ids = gone.Select(collection => collection.Key).ToArray();
-        var deletions = (await db.CollectionDeletions
-                .Where(deletion => ids.Contains(deletion.CollectionId))
-                .Select(deletion => new { deletion.CollectionId, deletion.SavedAt })
-                .ToArrayAsync(ct))
-            .ToLookup(deletion => deletion.CollectionId, deletion => deletion.SavedAt, StringComparer.Ordinal);
-        return gone.Any(collection => !deletions[collection.Key].Any(savedAt => savedAt >= collection.Value));
     }
 
     private static ProductReleaseRecord ToRecord(

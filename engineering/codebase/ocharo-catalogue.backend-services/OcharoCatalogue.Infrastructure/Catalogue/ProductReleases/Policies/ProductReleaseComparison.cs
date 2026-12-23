@@ -8,6 +8,9 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Policies;
 /// <summary>Decides how the next product release differs from the live one, and what leaves the public site.</summary>
 public static class ProductReleaseComparison
 {
+    /// <summary>The field that reads differently when products or collections only changed places.</summary>
+    public const string OrderField = "order";
+
     /// <summary>Compares what the feed serves with what it would serve.</summary>
     /// <param name="live">What the live release holds; null when none is live.</param>
     /// <param name="next">What the next release would hold.</param>
@@ -144,7 +147,7 @@ public static class ProductReleaseComparison
             ("currency", live.Currency, next.Currency),
             ("priceNote", live.PriceNote, next.PriceNote),
             ("garmentTypes", live.GarmentTypes, next.GarmentTypes),
-            ("order", Order(live, next), Order(next, live)));
+            (OrderField, Order(live, next), Order(next, live)));
     }
 
     // The places of what both show; an item added or removed moves the others without changing their order.

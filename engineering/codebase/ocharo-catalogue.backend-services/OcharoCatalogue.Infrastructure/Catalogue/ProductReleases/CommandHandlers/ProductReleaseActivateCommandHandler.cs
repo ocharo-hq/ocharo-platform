@@ -1,4 +1,3 @@
-using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Commands;
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
@@ -9,8 +8,8 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.CommandHandle
 
 /// <summary>Handles <see cref="ProductReleaseActivateCommand"/>.</summary>
 public sealed class ProductReleaseActivateCommandHandler(
-    IProductReleaseRepository releases,
     EarlierProductReleaseService earlierReleases,
+    ProductReleaseDraftService drafts,
     ProductReleasePublicationService publications)
     : ICommandHandler<ProductReleaseActivateCommand, AppResult<ProductReleaseSummary>>
 {
@@ -19,12 +18,13 @@ public sealed class ProductReleaseActivateCommandHandler(
         ProductReleaseActivateCommand request,
         CancellationToken ct)
     {
-        // The saved products stay as they are, so the new release is made beside them as they are now.
-        var sources = await releases.GetSourcesAsync(ct);
         var earlier = await earlierReleases.GetAsync(request.Id, ct);
         return await earlier.Match(
-            found => publications.PublishAsync(
-                new ProductReleaseDraft(found.Data, sources),
+            async found => await publications.PublishAsync(
+                await drafts.BuildAgainAsync(
+                    request.Id,
+                    found.Data,
+                    ct),
                 request.Approval,
                 request.Id,
                 ct),

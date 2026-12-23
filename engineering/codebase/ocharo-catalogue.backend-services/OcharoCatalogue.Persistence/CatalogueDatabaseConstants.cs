@@ -27,4 +27,7 @@ public static class CatalogueDatabaseConstants
 
     /// <summary>The advisory lock that lets one product release be published or withdrawn at a time.</summary>
     public const long ProductReleaseLockId = 8_278_003;
+
+    /// <summary>The name a product revision carries, beside no subject, when the host saved it itself.</summary>
+    public const string HostName = "Catalogue";
 }

@@ -84,7 +84,7 @@ public sealed class ProductReleaseRetentionTests
             [new ReleasedImage("cutout", Image, null, null, null, "product")], [], 1, harness.Clock.GetUtcNow(), "in-stock", []);
         var draft = new ProductReleaseDraft(
             new ProductReleaseSnapshot("Ocharo", "UZS", null, CatalogueSettings.Default().GarmentTypes, [], [released]),
-            new ProductReleaseSources(new Dictionary<string, int>(), new Dictionary<string, DateTimeOffset>(), 0));
+            ProductReleaseSources.None);
         for (var made = 0; made < count; made++)
         {
             var releases = harness.Get<IProductReleaseRepository>();

@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using OcharoCatalogue.Api.Catalogue.Core.Trackers;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using WoD.Sdk.Beta.Be.Web.RateLimit;
 
@@ -151,6 +152,26 @@ public sealed class PublicRequestLimitTests : IAsyncLifetime
         statuses.Should().AllBeEquivalentTo(StatusCodes.Status200OK);
 
         static string FeedIn(string locale) => $"/api/public/catalogue?locale={locale}";
+    }
+
+    [Fact]
+    public async Task Visitor_ShouldBeServed_WhenVeryManyAddressesAskAtOnce()
+    {
+        const string cheap = "/api/public/catalogue?locale=none";
+        const int limit = 100;
+        await using var host = CreateHost(limit);
+        var crowd = Enumerable.Range(0, PublicAddressTracker.MaximumAddressCount + 2_000)
+            .Select(number => $"10.{number >> 16}.{number >> 8 & 255}.{number & 255}");
+        await Parallel.ForEachAsync(crowd, async (address, _) => await StatusAsync(host, cheap, address));
+
+        var statuses = new List<int>();
+        for (var read = 0; read < limit + 1; read++)
+        {
+            statuses.Add(await StatusAsync(host, Feed, Visitor));
+        }
+
+        statuses.Take(limit / 2).Should().AllBeEquivalentTo(StatusCodes.Status200OK, "it shares its count with few others");
+        statuses[^1].Should().Be(StatusCodes.Status429TooManyRequests, "a shared count is limited too");
     }
 
     [Fact]

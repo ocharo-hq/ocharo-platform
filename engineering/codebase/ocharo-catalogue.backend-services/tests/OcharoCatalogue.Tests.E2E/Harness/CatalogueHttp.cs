@@ -41,6 +41,12 @@ public static class CatalogueHttp
         return JsonSerializer.Deserialize<JsonElement>(text);
     }
 
+    /// <summary>Reads the newest product releases, newest first.</summary>
+    public static async Task<JsonElement> ReleasesAsync(this HttpClient client)
+    {
+        return (await client.DataAsync("/api/catalogue/releases?pageSize=100")).GetProperty("items");
+    }
+
     /// <summary>Publishes the products as they are saved now, after reading what that changes.</summary>
     public static async Task<JsonElement> PublishProductsAsync(this HttpClient client, bool allowRemovals = false)
     {

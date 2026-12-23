@@ -1,4 +1,5 @@
 using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
+using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
 
 namespace OcharoCatalogue.Application.Catalogue.Core.Repositories;
 
@@ -9,6 +10,11 @@ public interface IProductReleaseRepository
     /// <summary>Gets every release, newest first, without loading what they hold.</summary>
     /// <param name="ct">The token that cancels the read.</param>
     Task<IReadOnlyList<ProductReleaseSummary>> GetAllAsync(CancellationToken ct);
+
+    /// <summary>Gets one page of the releases, newest first, without loading what they hold.</summary>
+    /// <param name="page">The page.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<ProductReleasePage> GetPageAsync(IndexedPaginationModel page, CancellationToken ct);
 
     /// <summary>Finds a release; null when unknown.</summary>
     /// <param name="id">The release id.</param>
@@ -24,14 +30,10 @@ public interface IProductReleaseRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<ProductReleaseSnapshot?> FindSnapshotAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Gets the saved state a release made now would be made beside.</summary>
-    /// <param name="ct">The token that cancels the read.</param>
-    Task<ProductReleaseSources> GetSourcesAsync(CancellationToken ct);
-
-    /// <summary>Tells whether a build that makes no releases saved anything after a release was made.</summary>
+    /// <summary>Finds the saves a release shows; null when it is unknown or does not say.</summary>
     /// <param name="id">The release id.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    Task<bool> HasLaterSaveOfEarlierBuildAsync(Guid id, CancellationToken ct);
+    Task<ProductReleaseSources?> FindSourcesAsync(Guid id, CancellationToken ct);
 
     /// <summary>Stores a release as the live one, under the caller's name and the next number.</summary>
     /// <param name="draft">The release.</param>

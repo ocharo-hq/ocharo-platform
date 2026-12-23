@@ -82,7 +82,7 @@ public sealed class ProductReleaseImageTests : IAsyncLifetime
         var problem = await owner.ProblemAsync(HttpStatusCode.BadRequest, HttpMethod.Post, "/api/catalogue/releases", body);
 
         problem.Text("detail").Should().Contain(ReleaseSeeder.ProductId).And.Contain("missing or damaged");
-        (await owner.DataAsync("/api/catalogue/releases")).GetArrayLength().Should().Be(1);
+        (await owner.ReleasesAsync()).GetArrayLength().Should().Be(1);
     }
 
     private async Task<HttpStatusCode[]> StatusesAsync()

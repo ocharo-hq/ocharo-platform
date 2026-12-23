@@ -10,7 +10,9 @@ public sealed class ProductRevisionRecord
     public string Summary { get; set; } = "";
     public string Json { get; set; } = "";
 
-    /// <summary>The person who saved it; null for a row saved before rows named one.</summary>
+    /// <summary>The person who saved it; null when the host did, or a build that names nobody.</summary>
     public string? SavedBySubject { get; set; }
+
+    /// <summary>The person's name, or the host's own beside no subject; null for an earlier build's save.</summary>
     public string? SavedByName { get; set; }
 }

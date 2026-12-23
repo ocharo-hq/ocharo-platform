@@ -8,13 +8,13 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.QueryHandlers
 
 /// <summary>Handles <see cref="ProductReleaseGetAllQuery"/>.</summary>
 public sealed class ProductReleaseGetAllQueryHandler(IProductReleaseRepository releases)
-    : IQueryHandler<ProductReleaseGetAllQuery, AppResult<IReadOnlyList<ProductReleaseSummary>>>
+    : IQueryHandler<ProductReleaseGetAllQuery, AppResult<ProductReleasePage>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<ProductReleaseSummary>>> HandleAsync(
+    public async ValueTask<AppResult<ProductReleasePage>> HandleAsync(
         ProductReleaseGetAllQuery request,
         CancellationToken ct)
     {
-        return AppResult<IReadOnlyList<ProductReleaseSummary>>.Ok(await releases.GetAllAsync(ct));
+        return AppResult<ProductReleasePage>.Ok(await releases.GetPageAsync(request.Page, ct));
     }
 }

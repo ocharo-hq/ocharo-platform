@@ -15,4 +15,7 @@ public sealed class CollectionRecord
 
     /// <summary>The last revision a build that names people saved; an earlier build leaves it behind.</summary>
     public int? SavedByRevision { get; set; }
+
+    /// <summary>When revision <see cref="SavedByRevision"/> was saved, which no other named save shares.</summary>
+    public DateTimeOffset? SavedByAtUtc { get; set; }
 }

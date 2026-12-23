@@ -7,7 +7,8 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationSer
 /// <remarks>Run at every boot; each release is written once across hosts, whole or not at all.</remarks>
 public sealed partial class SystemProductReleaseService(
     IProductReleaseRepository releases,
-    ProductReleaseDraftService drafts,
+    LatestProductReleaseService latestReleases,
+    EarlierBuildDraftService drafts,
     TimeProvider timeProvider,
     ILogger<SystemProductReleaseService> logger)
 {
@@ -20,27 +21,29 @@ public sealed partial class SystemProductReleaseService(
     /// <param name="ct">The token that cancels the write.</param>
     public async Task EnsureAsync(CancellationToken ct)
     {
-        var latest = await releases.FindLatestAsync(ct);
+        var latest = await latestReleases.FindAsync(ct);
 
         // A withdrawal is a person's decision, so no boot undoes it.
-        if (latest is not null
-            && (!latest.IsLive || !await releases.HasLaterSaveOfEarlierBuildAsync(latest.Id, ct)))
+        if (latest is { Release.IsLive: false })
         {
             return;
         }
 
-        var draft = await drafts.BuildAsync(ct);
-        if (latest is null && draft.Snapshot.Products.Count == 0)
+        var draft = await drafts.FindAsync(latest, ct);
+        if (draft is null)
         {
-            // An empty first release would tell every site that all products were taken down.
-            LogNothingToRelease();
+            if (latest is null)
+            {
+                LogNothingToRelease();
+            }
+
             return;
         }
 
         var isAdded = await releases.TryAddBySystemAsync(
             draft,
             latest is null ? FirstNote : RollbackNote,
-            latest?.Id,
+            latest?.Release.Id,
             timeProvider.GetUtcNow(),
             ct);
         if (!isAdded)
@@ -54,7 +57,7 @@ public sealed partial class SystemProductReleaseService(
         }
         else
         {
-            LogReleaseAfterRollback(latest.Revision, draft.Snapshot.Products.Count);
+            LogReleaseAfterRollback(latest.Release.Revision, draft.Snapshot.Products.Count);
         }
     }
 
@@ -63,10 +66,10 @@ public sealed partial class SystemProductReleaseService(
     private partial void LogFirstRelease(int products, int collections);
 
     [LoggerMessage(EventId = 8292, Level = LogLevel.Warning,
-        Message = "No product is public yet, so there is no product release and the public feed answers 503")]
+        Message = "No product was public before releases, so the public feed answers 503 until a person publishes")]
     private partial void LogNothingToRelease();
 
     [LoggerMessage(EventId = 8295, Level = LogLevel.Warning,
-        Message = "A version without releases saved after release {Revision}; {Products} products released as saved")]
+        Message = "A version without releases saved after release {Revision}; a new one of {Products} products shows it")]
     private partial void LogReleaseAfterRollback(int revision, int products);
 }

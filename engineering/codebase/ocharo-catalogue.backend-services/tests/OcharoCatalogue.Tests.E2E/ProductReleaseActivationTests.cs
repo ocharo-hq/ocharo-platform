@@ -40,7 +40,7 @@ public sealed class ProductReleaseActivationTests : IAsyncLifetime
         var changes = await ChangesAsync(older);
 
         var put = await owner.DataAsync(HttpMethod.Post, $"{Releases}/{older}/activate", Body(changes, note: " Wrong prices "));
-        var releases = await owner.DataAsync(Releases);
+        var releases = await owner.ReleasesAsync();
         var waiting = await owner.DataAsync($"{Releases}/changes");
 
         changes.GetProperty("liveRelease").Text("revision").Should().Be("2");
@@ -85,7 +85,7 @@ public sealed class ProductReleaseActivationTests : IAsyncLifetime
         var problem = await RefusedAsync(HttpStatusCode.Conflict, older, Body(reviewed));
 
         problem.Text("reason").Should().Be("changes_outdated");
-        (await owner.DataAsync(Releases)).GetArrayLength().Should().Be(3);
+        (await owner.ReleasesAsync()).GetArrayLength().Should().Be(3);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public sealed class ProductReleaseActivationTests : IAsyncLifetime
 
         var swept = await UntilSweptAsync(later);
         var problem = await later.ProblemAsync(HttpStatusCode.Conflict, HttpMethod.Post, $"{Releases}/{older}/activate", Body(kept));
-        var releases = await later.DataAsync(Releases);
+        var releases = await later.ReleasesAsync();
 
         kept.GetProperty("release").GetProperty("hasSnapshot").GetBoolean().Should().BeTrue();
         swept.TryGetProperty("snapshot", out _).Should().BeFalse();

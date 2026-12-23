@@ -1,4 +1,8 @@
 using Npgsql;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
+using OcharoCatalogue.Application.Catalogue.Core.Serializers;
+using OcharoCatalogue.Domain.Catalogue.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
 using OcharoCatalogue.Persistence;
 
 namespace OcharoCatalogue.Tests.Integration;
@@ -10,8 +14,9 @@ public sealed class CatalogueMigrationSetTests
     private const string ProductReleases = "002-product-releases";
     private const string Authorship = "003-authorship";
     private const string ReleaseHistory = "004-release-history";
+    private const string CollectionSaveTime = "005-collection-save-time";
 
-    // What the release before 002 to 004 writes: its own columns, by name, as EF does.
+    // What the release before 002 to 005 writes: its own columns, by name, as EF does.
     private const string OldWrites =
         """
         INSERT INTO catalogue.products (id, garment_type, status, sort_order, revision, created_at, updated_at, document)
@@ -53,7 +58,9 @@ public sealed class CatalogueMigrationSetTests
         await ApplyTwiceAsync(dataSource, ProductReleases);
         await ApplyTwiceAsync(dataSource, Authorship);
         await ApplyTwiceAsync(dataSource, ReleaseHistory);
+        await ApplyTwiceAsync(dataSource, CollectionSaveTime);
         var after = await ColumnsAsync(dataSource);
+        await RollBackTwiceAsync(dataSource, CollectionSaveTime);
         await RollBackTwiceAsync(dataSource, ReleaseHistory);
         await RollBackTwiceAsync(dataSource, Authorship);
         await RollBackTwiceAsync(dataSource, ProductReleases);
@@ -61,9 +68,10 @@ public sealed class CatalogueMigrationSetTests
         await RunAsync(dataSource, Script(ProductReleases, "Apply.sql"));
         await RunAsync(dataSource, Script(Authorship, "Apply.sql"));
         await RunAsync(dataSource, Script(ReleaseHistory, "Apply.sql"));
+        await RunAsync(dataSource, Script(CollectionSaveTime, "Apply.sql"));
 
         after.Should().Contain(["product_releases.document", "product_release_images.sha256", "settings.saved_by_name",
-            "settings.saved_by_revision", "collection_deletions.deleted_by_subject"]);
+            "settings.saved_by_revision", "collection_deletions.deleted_by_subject", "collections.saved_by_at"]);
         back.Should().Equal(before);
         (await ColumnsAsync(dataSource)).Should().Equal(after);
         (await CountAsync(dataSource, "SELECT count(*) FROM catalogue.catalogue_releases WHERE prepared_by_subject IS NULL")).Should().Be(1);
@@ -72,7 +80,7 @@ public sealed class CatalogueMigrationSetTests
     [Fact]
     public async Task OldRelease_ShouldKeepWriting_WhenTheNewScriptsAreAppliedAlready()
     {
-        await using var dataSource = await CreateAsync(Baseline, ProductReleases, Authorship, ReleaseHistory);
+        await using var dataSource = await CreateAsync(Baseline, ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime);
 
         await RunAsync(dataSource, OldWrites);
 
@@ -82,6 +90,40 @@ public sealed class CatalogueMigrationSetTests
         }
 
         (await CountAsync(dataSource, "SELECT count(*) FROM catalogue.product_releases")).Should().Be(0, "the scripts make no release");
+    }
+
+    [Fact]
+    public async Task Upgrade_ShouldKeepTheFeed_WhenTheStoreWasFilledBeforeTheScripts()
+    {
+        var database = await CatalogueTestDatabase.CreateBareAsync();
+        await using var dataSource = await CreateOnAsync(database, Baseline);
+        var product = ProductFixtures.Ready();
+        await RunAsync(
+            dataSource,
+            $$"""
+              INSERT INTO catalogue.products (id, garment_type, status, sort_order, revision, created_at, updated_at, document)
+              VALUES ('nimcha-v01', 'nimcha', 'active', 0, 2, now(), now(), '{{CatalogueJson.Write(product)}}');
+              INSERT INTO catalogue.product_revisions (id, product_id, revision, saved_at, summary, document)
+              VALUES (uuidv7(), 'nimcha-v01', 1, now(), 'Created', '{{CatalogueJson.Write(product with { Status = "draft" })}}'),
+                     (uuidv7(), 'nimcha-v01', 2, now(), 'Activated', '{{CatalogueJson.Write(product)}}');
+              INSERT INTO catalogue.collections (id, sort_order, revision, updated_at, document)
+              VALUES ('spring', 0, 3, now(), '{"id":"spring","names":{"uz":"Bahor"},"productIds":["nimcha-v01"],"isPublished":true}');
+              INSERT INTO catalogue.settings (id, revision, document)
+              VALUES ('{{CatalogueKeys.SettingsId}}', 4, '{{CatalogueJson.Write(CatalogueSettings.Default() with { PriceNote = "Ask us" })}}');
+              """);
+        foreach (var script in new[] { ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime })
+        {
+            await RunAsync(dataSource, Script(script, "Apply.sql"));
+        }
+
+        await using var harness = await CatalogueHarness.CreateAsync(
+            settings: new Dictionary<string, string?> { [CatalogueTestDatabase.ConnectionKey] = database });
+        await harness.Get<SystemProductReleaseService>().EnsureAsync(CancellationToken.None);
+        var feed = await harness.Feed.BuildAsync("uz", CancellationToken.None);
+
+        feed.Products.Should().ContainSingle().Which.Pricing!.Retail.Should().Be(130_000);
+        feed.Collections.Should().ContainSingle().Which.ProductIds.Should().Equal("nimcha-v01");
+        feed.PriceNote.Should().Be("Ask us");
     }
 
     [Fact]
@@ -149,7 +191,12 @@ public sealed class CatalogueMigrationSetTests
 
     private static async Task<NpgsqlDataSource> CreateAsync(params string[] scripts)
     {
-        var dataSource = NpgsqlDataSource.Create(await CatalogueTestDatabase.CreateBareAsync());
+        return await CreateOnAsync(await CatalogueTestDatabase.CreateBareAsync(), scripts);
+    }
+
+    private static async Task<NpgsqlDataSource> CreateOnAsync(string database, params string[] scripts)
+    {
+        var dataSource = NpgsqlDataSource.Create(database);
         await RunAsync(dataSource, "CREATE SCHEMA catalogue");
         foreach (var script in scripts)
         {

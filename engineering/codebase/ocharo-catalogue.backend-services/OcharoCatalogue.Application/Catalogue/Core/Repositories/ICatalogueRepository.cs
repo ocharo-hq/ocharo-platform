@@ -85,6 +85,24 @@ public interface ICatalogueRepository
         int revision,
         CancellationToken ct);
 
+    /// <summary>Gets how far every product was saved, and how far by this build.</summary>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<ProductSaves>> GetProductSavesAsync(CancellationToken ct);
+
+    /// <summary>Gets one saved revision of each product, unordered; one that does not exist is left out.</summary>
+    /// <param name="revisions">The revision to read of each product, by the product's id.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<ProductRevisionRecord>> GetProductRevisionsAsync(
+        IReadOnlyDictionary<string, int> revisions,
+        CancellationToken ct);
+
+    /// <summary>Gets every revision of some products that this build saved, unordered.</summary>
+    /// <param name="productIds">The product ids.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<ProductRevisionRecord>> GetNamedProductRevisionsAsync(
+        IReadOnlyCollection<string> productIds,
+        CancellationToken ct);
+
     /// <summary>Gets every collection row.</summary>
     /// <param name="ct">The token that cancels the read.</param>
     Task<IReadOnlyList<CollectionRecord>> GetCollectionsAsync(CancellationToken ct);

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OcharoCatalogue.Api.Catalogue.Core.Middlewares;
 using OcharoCatalogue.Api.Catalogue.Core.Services;
+using OcharoCatalogue.Api.Catalogue.Core.Trackers;
 using OcharoCatalogue.Api.Configurations.Settings;
 using OcharoCatalogue.Infrastructure.RuntimeConfig.Settings;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
@@ -161,6 +162,7 @@ public static partial class HostConfiguration
         builder.Services.AddScoped<ProductReleaseDraftService>();
         builder.Services.AddScoped<EarlierProductReleaseService>();
         builder.Services.AddScoped<ProductReleasePublicationService>();
+        builder.Services.AddScoped<EarlierBuildDraftService>();
         builder.Services.AddScoped<SystemProductReleaseService>();
         builder.AddProductReleaseRetention();
         builder.Services.AddScoped<WorkspaceImportService>();
@@ -272,6 +274,7 @@ public static partial class HostConfiguration
                 limits => limits.Policies.Values.All(policy =>
                     policy.PermitLimit > 0 && policy.Window > TimeSpan.Zero),
                 "Every RateLimits:Policies entry needs a PermitLimit and a Window above zero.");
+        builder.Services.AddSingleton<PublicAddressTracker>();
         return builder;
     }
 

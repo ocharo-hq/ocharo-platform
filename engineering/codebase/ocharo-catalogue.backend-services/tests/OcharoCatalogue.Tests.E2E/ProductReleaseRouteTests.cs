@@ -56,7 +56,7 @@ public sealed class ProductReleaseRouteTests : IAsyncLifetime
         await edits.SaveCollectionAsync("spring", "Bahor", [ReleaseSeeder.ProductId]);
 
         var published = await PublishAsync(await ChangesAsync(), "  New prices  ");
-        var row = (await owner.DataAsync(Releases))[0];
+        var row = (await owner.ReleasesAsync())[0];
         var detail = await owner.DataAsync($"{Releases}/{published.GetProperty("id").GetGuid()}");
 
         row.GetRawText().Should().Be(published.GetRawText());
@@ -153,7 +153,7 @@ public sealed class ProductReleaseRouteTests : IAsyncLifetime
         var problem = await RefusedAsync(reviewed);
 
         problem.Text("reason").Should().Be("changes_outdated");
-        (await owner.DataAsync(Releases)).GetArrayLength().Should().Be(1);
+        (await owner.ReleasesAsync()).GetArrayLength().Should().Be(1);
     }
 
     [Fact]

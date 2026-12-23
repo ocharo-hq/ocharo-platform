@@ -16,6 +16,7 @@ public sealed class ProductReleaseBootTests
             await new ReleaseSeeder(before.Factory.Services).SeedProductAsync(81);
         }
 
+        await new EarlierBuild(settings[CatalogueTestDatabase.ConnectionKey]!).ForgetWhoSavedAsync();
         await using var first = CatalogueHost.Create(settings);
         using var visitor = CatalogueSignIn.CreateClient(first.Factory, null);
         using var owner = CatalogueSignIn.CreateClient(first.Factory, CatalogueSignIn.Owner);
@@ -23,7 +24,7 @@ public sealed class ProductReleaseBootTests
         await new CatalogueEdits(owner).PriceAsync(260_000);
         await using var second = CatalogueHost.Create(settings);
         using var restarted = CatalogueSignIn.CreateClient(second.Factory, CatalogueSignIn.Owner);
-        var releases = await restarted.DataAsync(Releases);
+        var releases = await restarted.ReleasesAsync();
         var changes = await restarted.DataAsync($"{Releases}/changes");
 
         feed.GetProperty("products")[0].Text("name").Should().Be("Vest");

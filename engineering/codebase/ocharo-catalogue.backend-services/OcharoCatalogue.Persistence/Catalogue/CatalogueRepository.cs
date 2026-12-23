@@ -240,6 +240,48 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ProductSaves>> GetProductSavesAsync(CancellationToken ct)
+    {
+        return await db.ProductRevisions
+            .GroupBy(revision => revision.ProductId)
+            .Select(saves => new ProductSaves(
+                saves.Key,
+                saves.Max(revision => revision.Revision),
+                saves.Max(revision => revision.SavedBySubject != null || revision.SavedByName != null
+                    ? revision.Revision
+                    : 0)))
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ProductRevisionRecord>> GetProductRevisionsAsync(
+        IReadOnlyDictionary<string, int> revisions,
+        CancellationToken ct)
+    {
+        const string Select = $"SELECT saved.* FROM {CatalogueDatabaseConstants.Schema}.product_revisions AS saved";
+
+        // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
+        return await RelationalQueryableExtensions
+            .FromSqlRaw(
+                db.ProductRevisions,
+                Select + " JOIN unnest({0}, {1}) AS wanted (product_id, revision) USING (product_id, revision)",
+                [revisions.Keys.ToArray(), revisions.Values.ToArray()])
+            .AsNoTracking()
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ProductRevisionRecord>> GetNamedProductRevisionsAsync(
+        IReadOnlyCollection<string> productIds,
+        CancellationToken ct)
+    {
+        return await db.ProductRevisions.AsNoTracking()
+            .Where(revision => productIds.Contains(revision.ProductId)
+                && (revision.SavedBySubject != null || revision.SavedByName != null))
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<CollectionRecord>> GetCollectionsAsync(CancellationToken ct)
     {
         return await db.Collections.AsNoTracking().ToListAsync(ct);
@@ -271,6 +313,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             record.SavedBySubject = caller.Person?.Subject;
             record.SavedByName = caller.Person?.Name;
             record.SavedByRevision = record.Revision;
+            record.SavedByAtUtc = record.UpdatedAt;
             db.Collections.Add(record);
             if (!await db.TrySaveChangesUniqueAsync(record, CollectionKeyConstraint, ct))
             {
@@ -294,6 +337,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             current.SavedBySubject = caller.Person?.Subject;
             current.SavedByName = caller.Person?.Name;
             current.SavedByRevision = current.Revision;
+            current.SavedByAtUtc = current.UpdatedAt;
             record = current;
             await db.SaveChangesAsync(ct);
         }
@@ -481,7 +525,9 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             Summary = summary,
             Json = record.Json,
             SavedBySubject = caller.Person?.Subject,
-            SavedByName = caller.Person?.Name,
+
+            // Never empty beside no person: only a build that names nobody leaves both empty.
+            SavedByName = caller.Person is { } person ? person.Name : CatalogueDatabaseConstants.HostName,
         };
     }
 

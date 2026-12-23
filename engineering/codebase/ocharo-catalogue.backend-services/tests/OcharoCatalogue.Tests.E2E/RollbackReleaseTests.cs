@@ -102,7 +102,7 @@ public sealed class RollbackReleaseTests : IAsyncLifetime
     {
         await OnHostAsync(async owner =>
         {
-            var id = (await owner.DataAsync(Releases))[0].Text("id");
+            var id = (await owner.ReleasesAsync())[0].Text("id");
             await owner.DataAsync(HttpMethod.Post, $"{Releases}/{id}/withdraw", new { reason = "Closed for repairs" });
         });
         await earlier.SavePriceAsync(555);
@@ -116,7 +116,7 @@ public sealed class RollbackReleaseTests : IAsyncLifetime
     [Fact]
     public async Task Boot_ShouldReleaseAnEmptyCatalogue_WhenABuildWithoutReleasesTookTheLastProductDown()
     {
-        await earlier.SaveAsDraftAsync();
+        await earlier.SaveStatusAsync("draft");
 
         var (feed, releases) = await BootAsync();
 
@@ -138,7 +138,7 @@ public sealed class RollbackReleaseTests : IAsyncLifetime
         await using var host = CatalogueHost.Create(settings);
         using var owner = CatalogueSignIn.CreateClient(host.Factory, CatalogueSignIn.Owner);
         var feed = JsonSerializer.Deserialize<JsonElement>(await owner.GetStringAsync(Feed));
-        return (feed, await owner.DataAsync(Releases));
+        return (feed, await owner.ReleasesAsync());
     }
 
     private async Task OnHostAsync(Func<HttpClient, Task> work, Func<CatalogueHost, Task>? seed = null)
