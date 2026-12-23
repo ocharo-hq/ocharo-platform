@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 
@@ -16,7 +15,8 @@ public static class DesignFingerprint
     /// <param name="products">Every product row.</param>
     /// <param name="settings">The settings row; null until first saved.</param>
     /// <param name="productIds">The products the release reads.</param>
-    public static string Create(
+    /// <returns>The fingerprint; null when one of the products no longer exists.</returns>
+    public static string? Create(
         IEnumerable<ProductRecord> products,
         SettingsRecord? settings,
         IEnumerable<string> productIds)
@@ -28,7 +28,7 @@ public static class DesignFingerprint
             .ToArray();
         if (rows.Length != wanted.Count)
         {
-            throw CatalogueErrors.Invalid("A catalogue product no longer exists.").ToException();
+            return null;
         }
 
         var data = CatalogueJson.Write(new

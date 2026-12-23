@@ -1,6 +1,6 @@
-using OcharoCatalogue.Api.Catalogue.Core.Constants;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
+using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
 namespace OcharoCatalogue.Api.Catalogue.Core.Errors;
 
@@ -11,7 +11,7 @@ public static class CatalogueHttpErrors
     /// <summary>Creates the error of a browser write sent from an origin the catalogue does not trust.</summary>
     public static AppError CrossOriginWrite()
     {
-        return Reasoned(
+        return CatalogueErrors.Reasoned(
             AppErrorType.Forbidden,
             "Cross-origin writes are disabled.",
             CatalogueProblemReasons.CrossOriginWrite);
@@ -22,7 +22,7 @@ public static class CatalogueHttpErrors
     /// </summary>
     public static AppError HttpsRequired()
     {
-        return Reasoned(
+        return CatalogueErrors.Reasoned(
             AppErrorType.Validation,
             "HTTPS is required.",
             CatalogueProblemReasons.HttpsRequired);
@@ -32,25 +32,9 @@ public static class CatalogueHttpErrors
     /// <c>import-sqlite</c>.</summary>
     public static AppError StorageMoving()
     {
-        return Reasoned(
+        return CatalogueErrors.Reasoned(
             AppErrorType.ExternalUnavailable,
             "Catalogue storage is moving. Try again in a few minutes.",
             CatalogueProblemReasons.StorageMoving);
-    }
-
-    private static AppError Reasoned(
-        AppErrorType type,
-        string message,
-        string reason)
-    {
-        var extensions = new Dictionary<string, object?> { ["reason"] = reason };
-        var metadata = new Dictionary<string, object?>
-        {
-            [AppErrorProblemDetailsFactory.ExtensionsMetadataKey] = extensions,
-        };
-        return AppError.Of(
-            type,
-            message,
-            metadata);
     }
 }

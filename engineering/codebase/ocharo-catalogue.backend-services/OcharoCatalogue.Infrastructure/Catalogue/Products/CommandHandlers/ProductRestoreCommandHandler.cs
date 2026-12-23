@@ -28,6 +28,11 @@ public sealed class ProductRestoreCommandHandler(
             return AppResult<ProductDetail>.Fail(CatalogueErrors.NotFound("Product"));
         }
 
+        if (record.Revision != request.ExpectedRevision)
+        {
+            return AppResult<ProductDetail>.Fail(CatalogueErrors.StaleProduct(record.Revision));
+        }
+
         var snapshot = await repository.FindRevisionAsync(
             request.Id,
             request.Revision,

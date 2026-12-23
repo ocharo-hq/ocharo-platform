@@ -6,17 +6,19 @@ using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
+using OcharoCatalogue.Application.Catalogue.Core.Services;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Hashers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
+using OcharoCatalogue.Domain.Catalogue.Models;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Uniqueness.Extensions;
 
 namespace OcharoCatalogue.Persistence.Catalogue;
 
 /// <summary>Stores catalogue designs, releases and publications; a failed revision check is a conflict.</summary>
-/// <remarks>Publish, withdraw, archive and restore are serializable; a save and a preparation read committed.</remarks>
-public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDesignRepository
+/// <remarks>Every write names the caller, so no path into one can leave its person out.</remarks>
+public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db, ICatalogueCaller caller) : IDesignRepository
 {
     private const string SlugIndex = "ux_catalogue_designs_slug_locale";
     private const string SlugTaken = "This catalogue slug is already used in this language.";
@@ -108,6 +110,11 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
                 record.Id)
             .ToListAsync(ct);
         var current = locked.SingleOrDefault();
+        if (expectedRevision is { } expected)
+        {
+            Check(current, expected);
+        }
+
         var slugTaken = await db.CatalogueDesigns.AnyAsync(
             design => design.Id != record.Id
                 && !design.Archived
@@ -116,7 +123,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             ct);
         if (slugTaken)
         {
-            throw Conflict(SlugTaken);
+            throw Conflict(SlugTaken, CatalogueProblemReasons.SlugTaken);
         }
 
         CatalogueDesignRecord written;
@@ -124,7 +131,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         {
             if (current is not null)
             {
-                throw Conflict("The design already exists.");
+                throw Conflict("The design already exists.", CatalogueProblemReasons.AlreadyExists);
             }
 
             record.Revision = 1;
@@ -133,7 +140,6 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         }
         else
         {
-            Check(current, expectedRevision.Value);
             record.CreatedAtUtc = current!.CreatedAtUtc;
             record.Revision = current.Revision + 1;
             db.Entry(current).CurrentValues.SetValues(record);
@@ -143,7 +149,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         // The index decides between two saves that both found the slug free.
         if (!await db.TrySaveChangesUniqueAsync(written, SlugIndex, ct))
         {
-            throw Conflict(SlugTaken);
+            throw Conflict(SlugTaken, CatalogueProblemReasons.SlugTaken);
         }
 
         db.CatalogueDesignRevisions.Add(ToRevision(record));
@@ -187,7 +193,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             ?? throw CatalogueErrors.NotFound("Catalogue design").ToException();
         if (!current.Archived)
         {
-            throw Conflict("This catalogue is not archived.");
+            throw Conflict("This catalogue is not archived.", CatalogueProblemReasons.NotArchived);
         }
 
         CheckRevision(current, expectedRevision);
@@ -199,7 +205,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             ct);
         if (slugTaken)
         {
-            throw Conflict(SlugTaken);
+            throw Conflict(SlugTaken, CatalogueProblemReasons.SlugTaken);
         }
 
         current.Archived = false;
@@ -209,7 +215,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         // The index decides between a restore and a save that both found the slug free.
         if (!await db.TrySaveChangesUniqueAsync(current, SlugIndex, ct))
         {
-            throw Conflict(SlugTaken);
+            throw Conflict(SlugTaken, CatalogueProblemReasons.SlugTaken);
         }
 
         db.CatalogueDesignRevisions.Add(ToRevision(current));
@@ -233,7 +239,8 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
                 revision.DesignId,
                 revision.Revision,
                 revision.Title,
-                revision.SavedAtUtc))
+                revision.SavedAtUtc,
+                CataloguePerson.From(revision.SavedBySubject, revision.SavedByName)))
             .ToArrayAsync(ct);
     }
 
@@ -248,20 +255,37 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<CatalogueReleaseSummary>> ReleasesAsync(Guid designId, CancellationToken ct)
+    public async Task<IReadOnlyList<StoredRelease>> ReleasesAsync(Guid designId, CancellationToken ct)
     {
         return await db.CatalogueReleases.AsNoTracking()
             .Where(release => release.DesignId == designId)
             .OrderByDescending(release => release.CreatedAtUtc)
-            .Select(release => new CatalogueReleaseSummary(
-                release.Id,
-                release.DesignId,
-                release.DesignRevision,
-                release.Slug,
-                release.Locale,
-                release.CreatedAtUtc,
-                release.PublishedAtUtc,
-                release.WithdrawnAtUtc))
+            .Select(release => new StoredRelease(
+                new CatalogueReleaseRecord
+                {
+                    Id = release.Id,
+                    DesignId = release.DesignId,
+                    DesignRevision = release.DesignRevision,
+                    Slug = release.Slug,
+                    Locale = release.Locale,
+                    CreatedAtUtc = release.CreatedAtUtc,
+                    PublishedAtUtc = release.PublishedAtUtc,
+                    WithdrawnAtUtc = release.WithdrawnAtUtc,
+                    Fingerprint = release.Fingerprint,
+                    ProductIdsJson = release.ProductIdsJson,
+                    ExcludedProductsJson = release.ExcludedProductsJson,
+                    PreparedBySubject = release.PreparedBySubject,
+                    PreparedByName = release.PreparedByName,
+                    PublishedBySubject = release.PublishedBySubject,
+                    PublishedByName = release.PublishedByName,
+                    FirstPublishedAtUtc = release.FirstPublishedAtUtc,
+                    FirstPublishedBySubject = release.FirstPublishedBySubject,
+                    FirstPublishedByName = release.FirstPublishedByName,
+                    WithdrawnBySubject = release.WithdrawnBySubject,
+                    WithdrawnByName = release.WithdrawnByName,
+                },
+                release.WithdrawnAtUtc == null
+                    && db.CataloguePublications.Any(publication => publication.ReleaseId == release.Id)))
             .ToArrayAsync(ct);
     }
 
@@ -297,7 +321,10 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             row => row.Id == release.DesignId,
             ct);
         Check(design, release.DesignRevision);
-        await CheckFingerprintAsync(release, ct);
+        await CheckFingerprintAsync(
+            release,
+            CatalogueProblemReasons.ProductsChanged,
+            ct);
 
         await AddAssetRangeIfAbsentAsync(artifacts, ct);
 
@@ -306,6 +333,8 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             await SaveReleaseFileAsync(file, ct);
         }
 
+        release.PreparedBySubject = caller.Person?.Subject;
+        release.PreparedByName = caller.Person?.Name;
         db.CatalogueReleases.Add(release);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -330,15 +359,22 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             ?? throw CatalogueErrors.NotFound("Prepared release").ToException();
         if (release.WithdrawnAtUtc is not null)
         {
-            throw Conflict("This release was withdrawn. Prepare a new release before publishing.");
+            throw Conflict(
+                "This release was withdrawn. Prepare a new release before publishing.",
+                CatalogueProblemReasons.ReleaseWithdrawn);
         }
 
         if (release.DesignRevision != expectedRevision)
         {
-            throw Conflict("The saved design changed. Prepare it again before publishing.");
+            throw Conflict(
+                "The saved design changed. Prepare it again before publishing.",
+                CatalogueProblemReasons.ReleaseOutdated);
         }
 
-        await CheckFingerprintAsync(release, ct);
+        await CheckFingerprintAsync(
+            release,
+            CatalogueProblemReasons.ReleaseOutdated,
+            ct);
         var key = release.Slug + ":" + release.Locale;
         var current = await db.CataloguePublications.FirstOrDefaultAsync(publication => publication.Key == key, ct);
         if (current is not null && current.DesignId != designId)
@@ -367,7 +403,17 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             current.ReleaseId = releaseId;
         }
 
-        release.PublishedAtUtc ??= now;
+        // Published again, a release keeps who made it public first beside who put it back.
+        if (release is { PublishedAtUtc: not null, FirstPublishedAtUtc: null })
+        {
+            release.FirstPublishedAtUtc = release.PublishedAtUtc;
+            release.FirstPublishedBySubject = release.PublishedBySubject;
+            release.FirstPublishedByName = release.PublishedByName;
+        }
+
+        release.PublishedAtUtc = now;
+        release.PublishedBySubject = caller.Person?.Subject;
+        release.PublishedByName = caller.Person?.Name;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         db.ChangeTracker.Clear();
@@ -488,9 +534,30 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
     }
 
     /// <inheritdoc />
-    public Task<CatalogueReleaseAssetRecord?> AssetAsync(string sha256, CancellationToken ct)
+    public async Task<ReleaseAssetContent?> OpenAssetAsync(string sha256, CancellationToken ct)
     {
-        return db.CatalogueReleaseAssets.AsNoTracking().FirstOrDefaultAsync(asset => asset.Sha256 == sha256, ct);
+        var asset = await db.CatalogueReleaseAssets.AsNoTracking()
+            .Where(asset => asset.Sha256 == sha256)
+            .Select(asset => new { asset.ContentType, asset.Bytes.Length })
+            .FirstOrDefaultAsync(ct);
+        return asset is null
+            ? null
+            : new ReleaseAssetContent(
+                sha256,
+                asset.ContentType,
+                new ReleaseAssetStream(
+                    db,
+                    sha256,
+                    asset.Length));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<string>> HeldAssetsAsync(IReadOnlyCollection<string> hashes, CancellationToken ct)
+    {
+        return await db.CatalogueReleaseAssets
+            .Where(asset => hashes.Contains(asset.Sha256))
+            .Select(asset => asset.Sha256)
+            .ToHashSetAsync(ct);
     }
 
     /// <inheritdoc />
@@ -567,7 +634,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
 
         if (current.Archived)
         {
-            throw Conflict("This catalogue is archived.");
+            throw CatalogueErrors.ArchivedDesign().ToException();
         }
 
         CheckRevision(current, revision);
@@ -577,11 +644,11 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
     {
         if (revision < 1 || revision == int.MaxValue || current.Revision != revision)
         {
-            throw Conflict("The catalogue changed. Reload before saving.");
+            throw CatalogueErrors.StaleDesign().ToException();
         }
     }
 
-    private static CatalogueDesignRevisionRecord ToRevision(CatalogueDesignRecord design)
+    private CatalogueDesignRevisionRecord ToRevision(CatalogueDesignRecord design)
     {
         return new CatalogueDesignRevisionRecord
         {
@@ -591,12 +658,14 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             Title = design.Title,
             SavedAtUtc = design.UpdatedAtUtc,
             Json = design.Json,
+            SavedBySubject = caller.Person?.Subject,
+            SavedByName = caller.Person?.Name,
         };
     }
 
-    private static Exception Conflict(string message)
+    private static Exception Conflict(string message, string reason)
     {
-        return CatalogueErrors.Conflict(message).ToException();
+        return CatalogueErrors.Conflict(message, reason).ToException();
     }
 
     // A design keeps its other languages on the address it had when they were published, so its title is the clue.
@@ -611,7 +680,8 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             .FirstAsync(ct);
         return Conflict(
             $"\"{title}\" still publishes the address \"{release.Slug}\" in this language ({release.Locale}). "
-            + "Withdraw that catalogue first, or give this one another address.");
+            + "Withdraw that catalogue first, or give this one another address.",
+            CatalogueProblemReasons.AddressHeld);
     }
 
     private Task<int> WithdrawReleasesAsync(
@@ -619,21 +689,25 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         DateTimeOffset now,
         CancellationToken ct)
     {
+        var subject = caller.Person?.Subject;
+        var name = caller.Person?.Name;
         return db.CatalogueReleases
             .Where(
                 release => release.DesignId == designId
                     && release.PublishedAtUtc != null
                     && release.WithdrawnAtUtc == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(release => release.WithdrawnAtUtc, now), ct);
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(release => release.WithdrawnAtUtc, now)
+                    .SetProperty(release => release.WithdrawnBySubject, subject)
+                    .SetProperty(release => release.WithdrawnByName, name),
+                ct);
     }
 
     private async Task AddAssetRangeIfAbsentAsync(IReadOnlyList<ReleaseArtifact> artifacts, CancellationToken ct)
     {
         var hashes = artifacts.Select(artifact => artifact.Sha256).ToArray();
-        var held = await db.CatalogueReleaseAssets
-            .Where(asset => hashes.Contains(asset.Sha256))
-            .Select(asset => asset.Sha256)
-            .ToHashSetAsync(ct);
+        var held = await HeldAssetsAsync(hashes, ct);
 
         // By hash, so two preparations that share artifacts wait on each other in one order.
         var added = artifacts
@@ -655,7 +729,10 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
         }
     }
 
-    private async Task CheckFingerprintAsync(CatalogueReleaseRecord release, CancellationToken ct)
+    private async Task CheckFingerprintAsync(
+        CatalogueReleaseRecord release,
+        string reason,
+        CancellationToken ct)
     {
         var productIds = CatalogueJson.Read<string[]>(release.ProductIdsJson);
         var products = await db.Products.AsNoTracking()
@@ -668,7 +745,7 @@ public sealed class CatalogueDesignRepository(OcharoCatalogueDbContext db) : IDe
             productIds);
         if (fingerprint != release.Fingerprint)
         {
-            throw Conflict("Product information changed. Review and prepare the catalogue again.");
+            throw Conflict("Product information changed. Review and prepare the catalogue again.", reason);
         }
     }
 

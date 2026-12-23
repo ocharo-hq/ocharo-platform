@@ -53,7 +53,7 @@ public sealed class ProductRowTests : IAsyncDisposable
         var row = await RowAsync("/api/catalogue/products/stock", product);
 
         row.EnumerateObject()
-            .Where(value => value.Name.StartsWith("name", StringComparison.Ordinal))
+            .Where(value => value.Name.StartsWith("name", StringComparison.Ordinal) && value.Name != "names")
             .Select(value => $"{value.Name}: {value.Value}")
             .Should().Equal($"{field}: {name}");
     }

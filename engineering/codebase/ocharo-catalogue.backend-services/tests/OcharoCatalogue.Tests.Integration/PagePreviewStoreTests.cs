@@ -16,18 +16,23 @@ public sealed class PagePreviewStoreTests
         var previews = harness.Get<PagePreviewStore>();
         var reads = 0;
 
-        var made = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Task.Run(() => previews.GetAsync(
-            Sha(1),
-            async token =>
-            {
-                Interlocked.Increment(ref reads);
-                await Task.Delay(100, token);
-                return CatalogueHarness.Png(81);
-            },
-            Ct))));
+        async Task<byte[]?> ReadAsync(CancellationToken token)
+        {
+            Interlocked.Increment(ref reads);
+            await Task.Delay(100, token);
+            return CatalogueHarness.Png(81);
+        }
+
+        var made = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Task.Run(async () =>
+        {
+            await using var preview = await previews.OpenAsync(Sha(1), ReadAsync, Ct);
+            using var bytes = new MemoryStream();
+            await preview!.CopyToAsync(bytes);
+            return bytes.ToArray();
+        })));
 
         reads.Should().Be(1);
-        made.Should().AllSatisfy(preview => preview.Should().NotBeNull().And.Equal(made[0]));
+        made.Should().AllSatisfy(preview => preview.Should().NotBeEmpty().And.Equal(made[0]));
     }
 
     [Fact]
@@ -48,8 +53,8 @@ public sealed class PagePreviewStoreTests
             return CatalogueHarness.Png(81);
         }
 
-        var accepted = Enumerable.Range(0, 34).Select(number => previews.GetAsync(Sha(number), ReadAsync, Ct)).ToArray();
-        var refused = await FluentActions.Awaiting(() => previews.GetAsync(Sha(99), ReadAsync, Ct))
+        var accepted = Enumerable.Range(0, 34).Select(number => previews.OpenAsync(Sha(number), ReadAsync, Ct)).ToArray();
+        var refused = await FluentActions.Awaiting(() => previews.OpenAsync(Sha(99), ReadAsync, Ct))
             .Should().ThrowAsync<AppException>();
         start.SetResult();
         await Task.WhenAll(accepted);

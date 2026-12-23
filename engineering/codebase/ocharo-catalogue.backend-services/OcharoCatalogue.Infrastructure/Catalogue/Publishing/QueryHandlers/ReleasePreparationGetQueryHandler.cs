@@ -27,13 +27,12 @@ public sealed class ReleasePreparationGetQueryHandler(ReleasePreparationService 
                 var pageIds = ReleaseSelectionPolicy.PdfPages(preparation)
                     .Select(page => page.GetProperty("id").GetString()!)
                     .ToArray();
-                var excluded = preparation.References
-                    .Where(id => !ReleaseSelectionPolicy.Eligible(preparation, id))
-                    .ToArray();
+                var excluded = ReleaseSelectionPolicy.Excluded(preparation);
                 return AppResult<ReleasePreparation>.Ok(new ReleasePreparation(
                     preparation.Design.Revision,
                     preparation.Fingerprint,
                     pageIds,
+                    excluded.Select(product => product.Id).ToArray(),
                     excluded));
             },
             failure => AppResult<ReleasePreparation>.Fail(failure.Error));

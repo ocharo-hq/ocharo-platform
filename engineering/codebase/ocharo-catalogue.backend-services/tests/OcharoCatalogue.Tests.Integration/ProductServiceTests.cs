@@ -179,11 +179,11 @@ public sealed class ProductServiceTests
         var withImage = await products.AddMediaAsync(created.Document.Id, CatalogueHarness.Png(33), "f.png", MediaRole.Cutout, 1, CancellationToken.None);
         await products.UpdateAsync(created.Document.Id, Draft() with { ExpectedRevision = withImage.Revision, Status = ProductStatus.Active, Locales = new ProductLocales(new ProductLocale(LocaleStatus.Approved, "Nimcha", "Atlas", null, null), ProductLocale.Empty(), ProductLocale.Empty()) }, CancellationToken.None);
 
-        var untracked = (await harness.Feed.BuildAsync("uz", CancellationToken.None)).Products.Single();
+        var untracked = (await harness.Feed.PublishAsync("uz", CancellationToken.None)).Products.Single();
         var tracked = await products.UpdateStockAsync(created.Document.Id, new StockInput(3, new Dictionary<string, int> { ["S"] = 2, ["L"] = 0 }, false), CancellationToken.None);
         var unknownSize = (await FluentActions.Awaiting(() =>
             products.UpdateStockAsync(created.Document.Id, new StockInput(4, new Dictionary<string, int> { ["XXL"] = 1 }, false), CancellationToken.None)).Should().ThrowAsync<CatalogueRejection>()).Which;
-        var feed = (await harness.Feed.BuildAsync("uz", CancellationToken.None)).Products.Single();
+        var feed = (await harness.Feed.PublishAsync("uz", CancellationToken.None)).Products.Single();
         var soldOut = await products.UpdateStockAsync(created.Document.Id, new StockInput(4, new Dictionary<string, int>(), false), CancellationToken.None);
         var madeToOrder = await products.UpdateStockAsync(created.Document.Id, new StockInput(5, null, true), CancellationToken.None);
         var summary = (await products.ListAsync(new ProductFilter(null, null, null, null, null), CancellationToken.None)).Single();

@@ -115,7 +115,7 @@ public sealed class ProductWriteRuleTests
         saved.Locales.Uz.Status.Should().Be(LocaleStatus.Approved);
         saved.Locales.For("fr").Status.Should().Be(LocaleStatus.Draft);
         saved.Locales.For("fr").Description.Should().Be("Une veste.");
-        (await harness.Feed.BuildAsync("fr", Ct)).Products.Should().BeEmpty();
+        (await harness.FirstFeedAsync("fr")).Products.Should().BeEmpty();
     }
 
     [Fact]

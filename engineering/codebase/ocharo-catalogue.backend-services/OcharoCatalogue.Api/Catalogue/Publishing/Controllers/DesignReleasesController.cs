@@ -48,6 +48,69 @@ public sealed class DesignReleasesController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
+    /// <summary>Gets one prepared release of the design, published or not.</summary>
+    /// <param name="id">The design id.</param>
+    /// <param name="releaseId">The release id.</param>
+    /// <param name="ct">The token that cancels the request.</param>
+    [HttpGet("{id:guid}/releases/{releaseId:guid}")]
+    public async Task<IActionResult> GetRelease(
+        Guid id,
+        Guid releaseId,
+        CancellationToken ct)
+    {
+        var query = new ReleaseGetByIdQuery { DesignId = id, ReleaseId = releaseId };
+        var result = await sender.SendAsync(query, ct);
+
+        return result.Match<IActionResult>(
+            ok => Ok(ApiResponse<CataloguePreparedRelease>.Ok(ok.Data)),
+            fail => this.ToProblem(fail.Error));
+    }
+
+    /// <summary>Gets a release's PDF or page image for a member, published or not.</summary>
+    /// <param name="id">The design id.</param>
+    /// <param name="releaseId">The release id.</param>
+    /// <param name="asset">The artifact's name.</param>
+    /// <param name="ct">The token that cancels the request.</param>
+    [HttpGet("{id:guid}/releases/{releaseId:guid}/assets/{asset}")]
+    [HttpHead("{id:guid}/releases/{releaseId:guid}/assets/{asset}")]
+    public Task<IActionResult> GetReleaseAsset(
+        Guid id,
+        Guid releaseId,
+        string asset,
+        CancellationToken ct)
+    {
+        var query = new ReleaseAssetGetQuery
+        {
+            DesignId = id,
+            ReleaseId = releaseId,
+            Asset = asset,
+        };
+        return ServeAsync(query, ct);
+    }
+
+    /// <summary>Gets the web preview of a release's page image for a member, published or not.</summary>
+    /// <param name="id">The design id.</param>
+    /// <param name="releaseId">The release id.</param>
+    /// <param name="asset">The page image's name.</param>
+    /// <param name="ct">The token that cancels the request.</param>
+    [HttpGet("{id:guid}/releases/{releaseId:guid}/assets/{asset}/preview")]
+    [HttpHead("{id:guid}/releases/{releaseId:guid}/assets/{asset}/preview")]
+    public Task<IActionResult> GetReleaseAssetPreview(
+        Guid id,
+        Guid releaseId,
+        string asset,
+        CancellationToken ct)
+    {
+        var query = new ReleaseAssetGetQuery
+        {
+            DesignId = id,
+            ReleaseId = releaseId,
+            Asset = asset,
+            IsPreview = true,
+        };
+        return ServeAsync(query, ct);
+    }
+
     /// <summary>Prepares a release with no rendered artifacts, such as a web-only one.</summary>
     /// <param name="id">The design id.</param>
     /// <param name="request">The design revision and fingerprint the caller rendered against.</param>
@@ -129,6 +192,16 @@ public sealed class DesignReleasesController(ISender sender) : ControllerBase
 
         return result.Match<IActionResult>(
             () => NoContent(),
+            fail => this.ToProblem(fail.Error));
+    }
+
+    private async Task<IActionResult> ServeAsync(ReleaseAssetGetQuery query, CancellationToken ct)
+    {
+        var result = await sender.SendAsync(query, ct);
+
+        Response.Headers.CacheControl = "private, no-store";
+        return result.Match(
+            ok => ok.Data.ToActionResult(query.IsPreview),
             fail => this.ToProblem(fail.Error));
     }
 }

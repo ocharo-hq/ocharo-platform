@@ -35,6 +35,7 @@ public sealed class PublicFeedImageTests : IAsyncDisposable
             ProductProjections.ToRecord(product, 1, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow),
             "Seed",
             CancellationToken.None);
+        await new ReleaseSeeder(host.Factory.Services).ProductReleases.PublishNowAsync();
         using var client = CatalogueSignIn.CreateClient(host.Factory, null);
 
         var feed = await client.GetFromJsonAsync<JsonElement>("/api/public/catalogue?locale=en");

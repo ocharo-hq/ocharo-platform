@@ -18,5 +18,10 @@ Handlers, validators and services for products: editing, history, bulk actions, 
   another garment type keeps its id. A copy starts with no stock.
 - `ProductSaveService` is the one write path: a create, a save over the edited revision, or a bulk range.
 - A product row's `wholesalePrice` is the band that starts at ten pieces, null when none does; a stored 0 stays 0, as in
-  the web app's price sheet. The public feed's `wholesale` stays the lowest price of the sheet.
+  the web app's price sheet. A public price leaves out every band of 0: `retail` is the band at 1, `wholesale` the band
+  at 10, and a sheet with no price left has no `pricing`.
+- A save on an older revision answers 409 `stale_revision` before its content is judged: what it names, such as an
+  image or a size, may have been right for the product the caller read.
+- `names` on a list row holds the name in every content language that has one (`ContentNames`), beside `nameUz`,
+  `nameRu` and `nameEn`.
 - `ProductPublicationEligibility` owns the price band rules, `CatalogueBounds` the lengths and counts.

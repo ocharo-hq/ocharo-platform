@@ -37,7 +37,8 @@ public sealed class ProductMediaAddCommandHandler(
         if (request.ExpectedRevision is { } expected && expected != record.Revision)
         {
             var error = CatalogueErrors.Conflict(
-                "The product changed since you opened it. Reload before adding images.");
+                "The product changed since you opened it. Reload before adding images.",
+                CatalogueProblemReasons.StaleRevision);
             return AppResult<ProductDetail>.Fail(error);
         }
 
@@ -51,8 +52,10 @@ public sealed class ProductMediaAddCommandHandler(
         var stored = await media.StoreAsync(request.Bytes, ct);
         if (document.Media.Any(image => image.Sha256 == stored.Sha256))
         {
-            return AppResult<ProductDetail>.Fail(
-                CatalogueErrors.Conflict("This exact image is already attached to the product."));
+            var error = CatalogueErrors.Conflict(
+                "This exact image is already attached to the product.",
+                CatalogueProblemReasons.DuplicateImage);
+            return AppResult<ProductDetail>.Fail(error);
         }
 
         var item = new ProductMedia(

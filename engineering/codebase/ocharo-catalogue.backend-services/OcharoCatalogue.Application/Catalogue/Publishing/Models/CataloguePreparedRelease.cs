@@ -3,6 +3,7 @@ using System.Text.Json;
 namespace OcharoCatalogue.Application.Catalogue.Publishing.Models;
 
 /// <summary>Represents an immutable release prepared from a saved design and reviewed product revisions.</summary>
+/// <remarks><paramref name="ExcludedProducts"/> is null in a release prepared before the reasons were kept.</remarks>
 public sealed record CataloguePreparedRelease(
     Guid Id,
     Guid DesignId,
@@ -16,4 +17,5 @@ public sealed record CataloguePreparedRelease(
     IReadOnlyList<PublicProduct> Products,
     IReadOnlyList<CatalogueReleasePage> Pages,
     string? PdfAsset,
-    IReadOnlyDictionary<string, string> Assets);
+    IReadOnlyDictionary<string, string> Assets,
+    IReadOnlyList<ExcludedProduct>? ExcludedProducts = null);

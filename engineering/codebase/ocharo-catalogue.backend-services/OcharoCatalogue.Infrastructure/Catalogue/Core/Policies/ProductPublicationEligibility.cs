@@ -13,12 +13,40 @@ public static class ProductPublicationEligibility
     /// <param name="locale">The catalogue language.</param>
     public static bool Eligible(ProductDocument product, string locale)
     {
-        return CatalogueLocales.Supported(locale)
-            && product.Status == ProductStatus.Active
-            && product.Locales.For(locale) is { Status: LocaleStatus.Approved, Name: { } name }
-            && !string.IsNullOrWhiteSpace(name)
-            && ActiveImages(product).Count > 0
-            && !product.Issues.Any(issue => issue.Status == IssueStatus.Open);
+        return ExclusionReason(product, locale) is null;
+    }
+
+    /// <summary>Gets why a product may not be published in a language; null when it may.</summary>
+    /// <param name="product">The product.</param>
+    /// <param name="locale">The catalogue language.</param>
+    /// <returns>One of <see cref="ProductExclusionReasons"/>.</returns>
+    public static string? ExclusionReason(ProductDocument product, string locale)
+    {
+        if (product.Status != ProductStatus.Active)
+        {
+            return ProductExclusionReasons.NotActive;
+        }
+
+        if (!CatalogueLocales.Supported(locale) || !IsApproved(product.Locales.For(locale)))
+        {
+            return ProductExclusionReasons.LanguageNotApproved;
+        }
+
+        if (ActiveImages(product).Count == 0)
+        {
+            return ProductExclusionReasons.NoActiveImage;
+        }
+
+        return product.Issues.Any(issue => issue.Status == IssueStatus.Open)
+            ? ProductExclusionReasons.OpenQuestion
+            : null;
+    }
+
+    /// <summary>Tells whether a language's copy is approved and holds a name.</summary>
+    /// <param name="locale">The copy.</param>
+    public static bool IsApproved(ProductLocale locale)
+    {
+        return locale.Status == LocaleStatus.Approved && !string.IsNullOrWhiteSpace(locale.Name);
     }
 
     /// <summary>Gets the product's active images, in display order.</summary>

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OcharoCatalogue.Api.Catalogue.Core.Middlewares;
@@ -17,6 +19,9 @@ using OcharoCatalogue.Infrastructure.Catalogue.Importing.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Repositories;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.Stores;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Caches;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Settings;
 using OcharoCatalogue.Infrastructure.Catalogue.Products.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.FoundationServices;
 using OcharoCatalogue.Infrastructure.Catalogue.Publishing.Stores;
@@ -34,6 +39,7 @@ using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Client;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Mediator.Validation;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
@@ -42,11 +48,19 @@ using WoD.Sdk.Beta.Be.Storage.Core;
 using WoD.Sdk.Beta.Be.Storage.FileSystem;
 using WoD.Sdk.Beta.Be.Web.Json;
 using WoD.Sdk.Beta.Be.Web.ProblemDetails;
+using WoD.Sdk.Beta.Be.Web.RateLimit;
 
 namespace OcharoCatalogue.Api.Configurations;
 
 public static partial class HostConfiguration
 {
+    /// <summary>Holds the request limit of the public routes, <c>RateLimits:Policies:public</c>.</summary>
+    internal const string PublicRateLimitPolicy = "public";
+
+    private const int PublicRequestsPerMinute = 3000;
+
+    private static readonly string[] PublicRoutePrefixes = ["api/public/", "api/catalogue/"];
+
     /// <summary>Registers Catalogue's PostgreSQL storage in the product database (<c>ConnectionStrings:Database</c>, filled
     /// per target by Wheelhouse): the <c>catalogue</c> migration set, the EF context that maps it, its readiness check on
     /// <c>/health</c>, and the import of the retired SQLite store with the gate that holds catalogue routes until it
@@ -129,6 +143,7 @@ public static partial class HostConfiguration
         });
         builder.Services.AddScoped<ICatalogueRepository, CatalogueRepository>();
         builder.Services.AddScoped<IDesignRepository, CatalogueDesignRepository>();
+        builder.Services.AddScoped<IProductReleaseRepository, ProductReleaseRepository>();
         builder.AddCatalogueFiles();
         builder.Services.AddSingleton<IDesignArtifactValidator, DesignArtifactValidator>();
         builder.Services.AddScoped<ICatalogueCaller, HttpCatalogueCaller>();
@@ -140,7 +155,41 @@ public static partial class HostConfiguration
         builder.Services.AddScoped<MediaAccessService>();
         builder.Services.AddScoped<MediaVerificationService>();
         builder.Services.AddScoped<ReleasePreparationService>();
+        builder.Services.AddScoped<ReleaseAssetService>();
+        builder.Services.AddSingleton<ProductReleaseCache>();
+        builder.Services.AddScoped<LatestProductReleaseService>();
+        builder.Services.AddScoped<ProductReleaseDraftService>();
+        builder.Services.AddScoped<EarlierProductReleaseService>();
+        builder.Services.AddScoped<ProductReleasePublicationService>();
+        builder.Services.AddScoped<SystemProductReleaseService>();
+        builder.AddProductReleaseRetention();
         builder.Services.AddScoped<WorkspaceImportService>();
+        return builder;
+    }
+
+    /// <summary>Registers the periodic deletion of what old product releases show.</summary>
+    private static WebApplicationBuilder AddProductReleaseRetention(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddValidatedSettings<ProductReleaseSettings>(
+            builder.Configuration,
+            ProductReleaseSettings.SectionName,
+            rules => rules
+                .ValidateSetting(nameof(ProductReleaseSettings.KeptSnapshotCount), "range",
+                    settings => settings.KeptSnapshotCount > 0,
+                    "ProductReleases:KeptSnapshotCount must be above zero: the live release always keeps its content.")
+                .ValidateSetting(nameof(ProductReleaseSettings.SnapshotRetention), "range",
+                    settings => settings.SnapshotRetention >= TimeSpan.Zero
+                        && settings.SnapshotRetention <= TimeSpan.FromDays(36_500),
+                    "ProductReleases:SnapshotRetention must be from zero to 36500 days.")
+                .ValidateSetting(nameof(ProductReleaseSettings.SnapshotSweepInterval), "range",
+                    settings => settings.SnapshotSweepInterval >= TimeSpan.Zero,
+                    "ProductReleases:SnapshotSweepInterval must be zero (off) or above."));
+        builder.Services.AddScoped<ProductReleaseRetentionService>();
+        builder.Services.AddPeriodicJob<ProductReleaseRetentionService>(
+            "product_release_retention",
+            (retention, ct) => retention.SweepAsync(ct),
+            (options, services) =>
+                options.Interval = services.GetRequiredService<ProductReleaseSettings>().SnapshotSweepInterval);
         return builder;
     }
 
@@ -151,9 +200,7 @@ public static partial class HostConfiguration
         && uri.UserInfo.Length == 0
         && string.Equals(uri.GetLeftPart(UriPartial.Authority), origin, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Registers the mediator over the handler-bearing Infrastructure assembly; the SDK installs its
-    /// exception-to-result converter first. A save PostgreSQL could not serialize maps to the catalogue's busy conflict,
-    /// and the be sdk's data rule maps a key or concurrency clash to a conflict.</summary>
+    /// <summary>Registers the mediator over the Infrastructure handlers and maps a failed save to a problem.</summary>
     private static WebApplicationBuilder AddMediator(this WebApplicationBuilder builder)
     {
         var handlers = typeof(InfrastructureAssembly).Assembly;
@@ -162,8 +209,9 @@ public static partial class HostConfiguration
             .AddFluentValidatorsFromAssemblies(handlers)
             .AddMediatorValidatingInterceptor();
 
-        builder.Services.AddExceptionMappingRule<PostgresBusyExceptionMappingRule>();
+        // The later rule decides, so a clash the SDK would call a plain conflict answers the busy one with its reason.
         builder.Services.AddDbExceptionMapping();
+        builder.Services.AddExceptionMappingRule<PostgresBusyExceptionMappingRule>();
 
         return builder;
     }
@@ -196,12 +244,59 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Configures Catalogue's own HTTP boundary ahead of sign-in: response headers, the cross-origin write
-    /// refusal, and the 503 every catalogue route answers while the retired SQLite store waits for its import.</summary>
+    /// <summary>Registers the request limit of the public routes; a target overrides any part of it.</summary>
+    /// <remarks>How the number was chosen is in <c>OcharoCatalogue.Api.md</c>.</remarks>
+    private static WebApplicationBuilder AddPublicRateLimit(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddOptions<RateLimitSettings>()
+            .PostConfigure<IConfiguration>((limits, configuration) =>
+            {
+                limits.Policies.TryAdd(PublicRateLimitPolicy, new RateLimitPolicySettings());
+                var policy = limits.Policies[PublicRateLimitPolicy];
+                var section = configuration.GetSection(
+                    $"{RateLimitSettings.SectionName}:Policies:{PublicRateLimitPolicy}");
+
+                // The SDK's own defaults would otherwise fill what a target that sets one part leaves out.
+                if (string.IsNullOrEmpty(section[nameof(policy.PermitLimit)]))
+                {
+                    policy.PermitLimit = PublicRequestsPerMinute;
+                }
+
+                // A signed-in member is counted alone, so an office's work never uses up its address.
+                if (string.IsNullOrEmpty(section[nameof(policy.PartitionBy)]))
+                {
+                    policy.PartitionBy = "User";
+                }
+            })
+            .Validate(
+                limits => limits.Policies.Values.All(policy =>
+                    policy.PermitLimit > 0 && policy.Window > TimeSpan.Zero),
+                "Every RateLimits:Policies entry needs a PermitLimit and a Window above zero.");
+        return builder;
+    }
+
+    /// <summary>Maps the controllers and limits every catalogue route that needs no session.</summary>
+    private static WebApplication MapCatalogueControllers(this WebApplication app)
+    {
+        app.MapControllers().Add(endpoint =>
+        {
+            if (endpoint is RouteEndpointBuilder { RoutePattern.RawText: { } route }
+                && PublicRoutePrefixes.Any(prefix => route.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                && endpoint.Metadata.OfType<IAllowAnonymous>().Any())
+            {
+                endpoint.Metadata.Add(new EnableRateLimitingAttribute(PublicRateLimitPolicy));
+            }
+        });
+        return app;
+    }
+
+    /// <summary>Configures Catalogue's own HTTP boundary, ahead of sign-in and of the request limit.</summary>
+    /// <remarks>Response headers, the cross-origin write refusal, and the 503 of a waiting SQLite store.</remarks>
     private static IApplicationBuilder UseCatalogueBoundary(this IApplicationBuilder app)
     {
         return app.UseMiddleware<CatalogueHttpBoundaryMiddleware>()
-            .UseMiddleware<LegacyStoreGateMiddleware>();
+            .UseMiddleware<LegacyStoreGateMiddleware>()
+            .UseMiddleware<PublicNetworkMiddleware>();
     }
 
     /// <summary>Registers the image and artifact stores, on WoD Files when <c>Files:BaseUrl</c> is set.</summary>
@@ -266,10 +361,8 @@ public static partial class HostConfiguration
         }
     }
 
-    /// <summary>Brings the database to this build's level — applied on a local run, verified on any other boot — then
-    /// fills missing Files ids and seeds an empty catalogue from the configured records.</summary>
-    /// <remarks>While the retired SQLite store waits for <c>import-sqlite</c>, neither runs: a seed or a backfill would
-    /// write rows the copy then refuses as diverged.</remarks>
+    /// <summary>Readies the store before the first request: its level, file ids, seed and product release.</summary>
+    /// <remarks>A failure stops the boot, and the next one starts over.</remarks>
     private static async Task InitializeCatalogueAsync(this WebApplication app)
     {
         await app.Services.MigrateBespokeOnStartupAsync(app.Lifetime.ApplicationStopping);
@@ -277,30 +370,41 @@ public static partial class HostConfiguration
         using var scope = app.Services.CreateScope();
         if (scope.ServiceProvider.GetRequiredService<LegacySqliteSettings>().IsWaiting)
         {
+            // A seed or a backfill would write rows the copy then refuses as diverged.
             LogStorageWaits(app.Logger);
             return;
         }
 
         if (UsesFiles(scope.ServiceProvider))
             await scope.ServiceProvider.BackfillFileIdsAsync(app.Logger);
-        var options = scope.ServiceProvider.GetRequiredService<IOptions<CatalogueOptions>>().Value;
+        await SeedWhenEmptyAsync(scope.ServiceProvider, app.Logger);
+
+        // Before the first request: a feed answered without a release would look like every product was taken down.
+        await scope.ServiceProvider.GetRequiredService<SystemProductReleaseService>()
+            .EnsureAsync(app.Lifetime.ApplicationStopping);
+    }
+
+    /// <summary>Imports the configured product records into an empty catalogue, when that is switched on.</summary>
+    private static async Task SeedWhenEmptyAsync(IServiceProvider services, ILogger logger)
+    {
+        var options = services.GetRequiredService<IOptions<CatalogueOptions>>().Value;
         if (!options.SeedOnEmpty || string.IsNullOrWhiteSpace(options.SourceRoot)
             || !Directory.Exists(options.SourceRoot)) return;
-        var repository = scope.ServiceProvider.GetRequiredService<ICatalogueRepository>();
+        var repository = services.GetRequiredService<ICatalogueRepository>();
         if ((await repository.GetProductsAsync(CancellationToken.None)).Count > 0) return;
 
-        var imported = await scope.ServiceProvider.GetRequiredService<WorkspaceImportService>()
+        var imported = await services.GetRequiredService<WorkspaceImportService>()
             .ImportAsync(new ImportInput(), CancellationToken.None);
         imported.Match(
             success =>
             {
                 var report = success.Data;
-                LogSeeded(app.Logger, report.SourceRoot, report.Created, report.ImagesStored, report.Warnings.Count);
+                LogSeeded(logger, report.SourceRoot, report.Created, report.ImagesStored, report.Warnings.Count);
                 return true;
             },
             failure =>
             {
-                LogSeedRefused(app.Logger, failure.Error.Message);
+                LogSeedRefused(logger, failure.Error.Message);
                 return false;
             });
     }

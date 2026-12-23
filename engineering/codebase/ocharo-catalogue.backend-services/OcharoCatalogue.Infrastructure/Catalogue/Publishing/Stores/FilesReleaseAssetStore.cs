@@ -71,16 +71,17 @@ public sealed class FilesReleaseAssetStore(
         }
 
         var checks = await records.CheckRangeAsync(CheckFileAsync, ct);
-        if (records.Values.All(record => record is not null))
+        var unfiled = records.Where(record => record.Value is null).Select(record => record.Key).ToArray();
+        if (unfiled.Length == 0)
         {
             return checks;
         }
 
         // An artifact with no file yet is served from the bytes the database holds.
-        var held = await designs.AssetsWithoutFileAsync(ct);
+        var held = await designs.HeldAssetsAsync(unfiled, ct);
         return checks.ToDictionary(
             check => check.Key,
-            check => records[check.Key] is null && held.ContainsKey(check.Key) ? MediaCheck.Ok : check.Value,
+            check => held.Contains(check.Key) ? MediaCheck.Ok : check.Value,
             StringComparer.Ordinal);
     }
 

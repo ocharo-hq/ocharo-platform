@@ -3,7 +3,7 @@ using WoD.Sdk.Beta.Be.Foundation.Configuration.ConfigCheck;
 
 namespace OcharoCatalogue.Tests.Integration;
 
-/// <summary><c>config check</c> and the boot over the <c>Catalogue</c> and <c>Files</c> settings.</summary>
+/// <summary><c>config check</c> and the boot over Catalogue's own settings.</summary>
 public sealed class HostSettingsCheckTests
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
@@ -17,7 +17,12 @@ public sealed class HostSettingsCheckTests
             ("Catalogue:PreviewSize", "900"),
             ("Catalogue:MaximumImageBytes", "1048576"),
             ("Catalogue:TrustedOrigins:0", "https://localhost:8282"),
-            ("Files:BaseUrl", TestFiles.Url));
+            ("Files:BaseUrl", TestFiles.Url),
+            ("ProductReleases:KeptSnapshotCount", "20"),
+            ("ProductReleases:SnapshotRetention", "90.00:00:00"),
+            ("ProductReleases:SnapshotSweepInterval", "00:00:00"),
+            ("RateLimits:Policies:public:PermitLimit", "3000"),
+            ("RateLimits:Policies:public:Window", "00:01:00"));
 
         exit.Should().Be(0, result.GetRawText());
         result.GetProperty("invalid").GetArrayLength().Should().Be(0);
@@ -33,6 +38,9 @@ public sealed class HostSettingsCheckTests
     [InlineData("Catalogue:TrustedOrigins:0", "https://localhost:8282/", "Catalogue:TrustedOrigins")]
     [InlineData("Catalogue:TrustedOrigins:0", "http://localhost:8282", "Catalogue:TrustedOrigins")]
     [InlineData("Catalogue:OrganizationId", "00000000-0000-0000-0000-000000000000", "Catalogue:OrganizationId")]
+    [InlineData("ProductReleases:KeptSnapshotCount", "0", "ProductReleases:KeptSnapshotCount")]
+    [InlineData("ProductReleases:SnapshotRetention", "-1.00:00:00", "ProductReleases:SnapshotRetention")]
+    [InlineData("ProductReleases:SnapshotSweepInterval", "-00:00:01", "ProductReleases:SnapshotSweepInterval")]
     public async Task ConfigCheck_ShouldNameTheSetting_WhenItsValueBreaksARule(string key, string value, string setting)
     {
         var (exit, result) = await CheckAsync((key, value));
@@ -46,6 +54,7 @@ public sealed class HostSettingsCheckTests
     [Theory]
     [InlineData("Catalogue:Retired")]
     [InlineData("Files:ApiKey")]
+    [InlineData("ProductReleases:KeepForever")]
     public async Task ConfigCheck_ShouldNameTheKey_WhenNoSettingBindsIt(string key)
     {
         var (exit, result) = await CheckAsync((key, "value"));
@@ -57,6 +66,8 @@ public sealed class HostSettingsCheckTests
     [Theory]
     [InlineData("Catalogue:TrustedOrigins:0", "https://localhost:8282/")]
     [InlineData("Catalogue:PreviewSize", "0")]
+    [InlineData("RateLimits:Policies:public:PermitLimit", "0")]
+    [InlineData("RateLimits:Policies:public:Window", "00:00:00")]
     public async Task Host_ShouldRefuseToBoot_WhenASettingBreaksARule(string key, string value)
     {
         await using var host = CatalogueHost.Create(new Dictionary<string, string?> { [key] = value });

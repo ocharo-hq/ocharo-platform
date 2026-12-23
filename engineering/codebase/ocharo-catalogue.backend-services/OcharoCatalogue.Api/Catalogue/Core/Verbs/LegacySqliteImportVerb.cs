@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Npgsql;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
 using OcharoCatalogue.Persistence.Import;
 using WoD.Sdk.Beta.Be.Meta;
 
@@ -42,6 +43,10 @@ public static class LegacySqliteImportVerb
             await using var scope = services.CreateAsyncScope();
             var report = await scope.ServiceProvider.GetRequiredService<LegacySqliteImport>()
                 .RunAsync(arguments.Contains("--dry-run"), ct);
+
+            // The running host opens its routes once the copy is done, and the feed serves only releases.
+            if (report.Status is LegacySqliteImportStatus.Imported or LegacySqliteImportStatus.Current)
+                await scope.ServiceProvider.GetRequiredService<SystemProductReleaseService>().EnsureAsync(ct);
             await error.WriteLineAsync(report.Summary);
             await output.WriteLineAsync($"import-result {JsonSerializer.Serialize(report, ResultJson)}");
             return report.Status == LegacySqliteImportStatus.Refused ? 1 : 0;

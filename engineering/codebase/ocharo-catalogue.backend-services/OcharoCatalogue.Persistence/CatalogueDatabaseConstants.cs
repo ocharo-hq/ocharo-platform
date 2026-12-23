@@ -24,4 +24,7 @@ public static class CatalogueDatabaseConstants
 
     /// <summary>The advisory lock that orders a settings save against product writes of a garment type.</summary>
     public const long SettingsLockId = 8_278_002;
+
+    /// <summary>The advisory lock that lets one product release be published or withdrawn at a time.</summary>
+    public const long ProductReleaseLockId = 8_278_003;
 }

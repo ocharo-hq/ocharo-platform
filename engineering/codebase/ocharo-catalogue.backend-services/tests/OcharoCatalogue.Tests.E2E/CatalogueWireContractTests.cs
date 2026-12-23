@@ -96,6 +96,7 @@ public sealed class CatalogueWireContractTests
             settings = new { brandName = "Ocharo", currency = "UZS", garmentTypes = new[] { new { key = "nimcha", uz = "Nimcha", ru = "Жилет", en = "Vest" } }, sizePreset = Array.Empty<string>(), contactLines = Array.Empty<string>(), priceNote = (string?)null },
             expectedRevision = 0,
         });
+        await new ReleaseSeeder(factory.Services).PublishProductAsync();
 
         var feed = await client.GetFromJsonAsync<JsonElement>("/api/public/catalogue?locale=en");
 

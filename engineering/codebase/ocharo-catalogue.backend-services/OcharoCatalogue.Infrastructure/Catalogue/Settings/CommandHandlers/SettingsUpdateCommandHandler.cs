@@ -30,6 +30,12 @@ public sealed class SettingsUpdateCommandHandler(
             return AppResult<CatalogueSettingsDetail>.Fail(missing);
         }
 
+        var saved = await repository.FindSettingsAsync(ct);
+        if ((saved?.Revision ?? 0) != request.ExpectedRevision)
+        {
+            return AppResult<CatalogueSettingsDetail>.Fail(CatalogueErrors.StaleSettings());
+        }
+
         var normalized = Normalize(request.Settings);
         if (Problem(normalized) is { } problem)
         {
@@ -42,13 +48,18 @@ public sealed class SettingsUpdateCommandHandler(
             Revision = request.ExpectedRevision + 1,
             Json = CatalogueJson.Write(normalized),
         };
-        var saved = await repository.SaveSettingsAsync(
+        saved = await repository.SaveSettingsAsync(
             record,
             request.ExpectedRevision == 0 ? null : request.ExpectedRevision,
             ct);
         var detail = new CatalogueSettingsDetail(
             normalized,
             saved.Revision,
+            CataloguePerson.From(
+                saved.SavedBySubject,
+                saved.SavedByName,
+                saved.SavedByRevision,
+                saved.Revision),
             options.Value.SourceRoot);
         return AppResult<CatalogueSettingsDetail>.Ok(detail);
     }

@@ -4,6 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Validators;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.Designs.FoundationServices;
@@ -25,6 +26,14 @@ public sealed class DesignSaveService(
         CatalogueDesignInput input,
         CancellationToken ct)
     {
+        if (id is { } existing && await RevisionProblemAsync(
+            existing,
+            input.ExpectedRevision,
+            ct) is { } stale)
+        {
+            return AppResult<CatalogueDesignDetail>.Fail(stale);
+        }
+
         var snapshot = CatalogueDesignValidator.Validate(input);
         var definition = CatalogueDefinitionMapper.ToDefinition(snapshot);
         var productIds = await products.GetProductIdsAsync(null, ct);
@@ -38,12 +47,6 @@ public sealed class DesignSaveService(
         {
             var error = CatalogueErrors.Invalid("Catalogue images must belong to the product media library.");
             return AppResult<CatalogueDesignDetail>.Fail(error);
-        }
-
-        if (id is not null && input.ExpectedRevision is null)
-        {
-            return AppResult<CatalogueDesignDetail>.Fail(
-                CatalogueErrors.Invalid("Send the catalogue revision you edited."));
         }
 
         var now = timeProvider.GetUtcNow();
@@ -62,6 +65,26 @@ public sealed class DesignSaveService(
             id is null ? null : input.ExpectedRevision,
             ct);
         return AppResult<CatalogueDesignDetail>.Ok(DesignProjections.ToDetail(saved));
+    }
+
+    // Before the content is judged: it was right for the design the caller read, not for the one saved since.
+    private async Task<AppError?> RevisionProblemAsync(
+        Guid id,
+        int? expected,
+        CancellationToken ct)
+    {
+        if (expected is null)
+        {
+            return CatalogueErrors.Invalid("Send the catalogue revision you edited.");
+        }
+
+        return await designs.GetAsync(id, ct) switch
+        {
+            null => CatalogueErrors.NotFound("Catalogue design"),
+            { Archived: true } => CatalogueErrors.ArchivedDesign(),
+            { Revision: var revision } when revision != expected => CatalogueErrors.StaleDesign(),
+            _ => null,
+        };
     }
 
     private async Task<bool> AreProductImagesAsync(IReadOnlyList<string> hashes, CancellationToken ct)

@@ -9,9 +9,7 @@ public static partial class HostConfiguration
     /// <summary>Configures the application builder (services).</summary>
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder)
     {
-        // Lay the SDK boot floor first; it reads the target's and a local run's settings files. Catalogue never redirected
-        // to HTTPS (the ingress terminates TLS), never rate-limited or cached output, and other Ocharo origins embed its
-        // public media and release files, so those stay as they were. OpenAPI is mapped below, anonymous on a local run.
+        // First, since it reads the settings files. The ingress terminates TLS; the public routes have their own limit.
         builder.AddApiDefaults(options =>
         {
             options.ServiceName = "ocharo-catalogue";
@@ -30,6 +28,7 @@ public static partial class HostConfiguration
             .AddAccess()
             .AddMediator()
             .AddRuntimeConfig()
+            .AddPublicRateLimit()
             .AddControllers();
 
         return builder;
@@ -50,7 +49,7 @@ public static partial class HostConfiguration
 
         app.WarnAboutRejectedRuntimeConfig();
         app.MapAccess();
-        app.MapControllers();
+        app.MapCatalogueControllers();
 
         return app;
     }

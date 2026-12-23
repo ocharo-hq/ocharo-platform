@@ -28,7 +28,7 @@ public sealed class ProductPublicationTests
         var ready = ProductFixtures.Ready() with { Media = [ProductFixtures.Ready().Media[0] with { IsActive = false }, ProductFixtures.Ready().Media[0] with { Id = "model", Sha256 = new string('b', 64), Role = MediaRole.Model, Group = "detail" }] };
         await Seed(harness, ready);
         var service = harness.Feed;
-        var published = (await service.BuildAsync("fr", default)).Products.Should().ContainSingle().Subject;
+        var published = (await harness.FirstFeedAsync("fr")).Products.Should().ContainSingle().Subject;
         published.Name.Should().Be("Gilet");
         published.Images.Should().ContainSingle().Subject.Group.Should().Be("detail");
         published.Images[0].Sha256.Should().Be(new string('b', 64));
@@ -106,7 +106,7 @@ public sealed class ProductPublicationTests
         var service = harness.Products;
         var updated = await service.UpdateAsync(ready.Id, Input(ready, 1) with { Notes = "Text-only edit" }, default);
         updated.Document.Pricing!.Tiers[0].MaximumQuantity.Should().Be(1);
-        (await harness.Feed.BuildAsync("fr", default)).Products.Should().ContainSingle().Subject.Pricing!.Retail.Should().Be(130_000);
+        (await harness.FirstFeedAsync("fr")).Products.Should().ContainSingle().Subject.Pricing!.Retail.Should().Be(130_000);
         await FluentActions.Awaiting(() => service.UpdateAsync(ready.Id, Input(updated.Document, 2) with
         { Pricing = ready.Pricing with { Tiers = [new(1, 1, 150_000), new(10, null, 100_000)] } }, default)).Should().ThrowAsync<CatalogueRejection>();
         var bulk = await service.AdjustPricesAsync(new([ready.Id], "percent", 10), default);

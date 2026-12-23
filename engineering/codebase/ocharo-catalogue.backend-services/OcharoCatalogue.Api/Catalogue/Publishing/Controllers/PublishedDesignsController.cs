@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using OcharoCatalogue.Api.Catalogue.Core.Mappers;
+using OcharoCatalogue.Api.Catalogue.Publishing.Extensions;
 using OcharoCatalogue.Api.Catalogue.Publishing.Mappers;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Queries;
@@ -60,6 +60,7 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
     /// <param name="release">The release id.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{slug}/assets/{asset}")]
+    [HttpHead("{slug}/assets/{asset}")]
     [AllowCrossOriginEmbedding]
     public async Task<IActionResult> GetAsset(
         string slug,
@@ -80,7 +81,7 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
         // Never cached, a redirect included: each request asks whether the release is still published.
         Response.Headers.CacheControl = "no-store";
         return result.Match<IActionResult>(
-            ok => Serve(ok.Data, false),
+            ok => ok.Data.ToActionResult(false),
             fail => this.ToProblem(fail.Error));
     }
 
@@ -91,6 +92,7 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
     /// <param name="release">The release id.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{slug}/assets/{asset}/preview")]
+    [HttpHead("{slug}/assets/{asset}/preview")]
     [AllowCrossOriginEmbedding]
     public async Task<IActionResult> GetAssetPreview(
         string slug,
@@ -111,24 +113,7 @@ public sealed class PublishedDesignsController(ISender sender) : ControllerBase
 
         Response.Headers.CacheControl = "no-store";
         return result.Match<IActionResult>(
-            ok => Serve(ok.Data, true),
+            ok => ok.Data.ToActionResult(true),
             fail => this.ToProblem(fail.Error));
-    }
-
-    private IActionResult Serve(CataloguePublicAsset asset, bool preview)
-    {
-        if (asset.Location is { } location)
-        {
-            return Redirect(location.AbsoluteUri);
-        }
-
-        // A preview is shown in place; only an original downloads under its name.
-        var result = File(
-            asset.Bytes!,
-            asset.ContentType,
-            null,
-            EntityTagMapper.ToEntityTag(asset.Sha256, preview));
-        result.FileDownloadName = preview ? null : asset.FileName;
-        return result;
     }
 }

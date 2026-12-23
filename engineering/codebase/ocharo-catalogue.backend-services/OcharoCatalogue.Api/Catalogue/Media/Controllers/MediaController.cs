@@ -19,6 +19,7 @@ public sealed class MediaController(ISender sender) : ControllerBase
     /// <param name="sha256">The image's SHA-256.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{sha256}")]
+    [HttpHead("{sha256}")]
     [AllowAnonymous]
     [AllowCrossOriginEmbedding]
     public async Task<IActionResult> GetById(string sha256, CancellationToken ct)
@@ -35,6 +36,7 @@ public sealed class MediaController(ISender sender) : ControllerBase
     /// <param name="sha256">The image's SHA-256.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{sha256}/preview")]
+    [HttpHead("{sha256}/preview")]
     [AllowAnonymous]
     [AllowCrossOriginEmbedding]
     public async Task<IActionResult> GetPreviewById(string sha256, CancellationToken ct)
@@ -51,6 +53,7 @@ public sealed class MediaController(ISender sender) : ControllerBase
     /// <param name="sha256">The image's SHA-256.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet("{sha256}/content")]
+    [HttpHead("{sha256}/content")]
     public async Task<IActionResult> GetContentById(string sha256, CancellationToken ct)
     {
         var result = await sender.SendAsync(new MediaContentGetQuery { Sha256 = sha256 }, ct);
@@ -63,14 +66,12 @@ public sealed class MediaController(ISender sender) : ControllerBase
     private FileStreamResult ServeContent(MediaFile file)
     {
         Response.Headers.CacheControl = "private";
-
-        // A stream from WoD Files cannot seek, so its length is told here.
-        Response.ContentLength = file.ByteLength;
         return File(
             file.Content,
             file.ContentType,
             null,
-            EntityTagMapper.ToEntityTag(file.Sha256));
+            EntityTagMapper.ToEntityTag(file.Sha256),
+            true);
     }
 
     private IActionResult Serve(MediaDelivery delivery, bool preview)
@@ -87,6 +88,7 @@ public sealed class MediaController(ISender sender) : ControllerBase
             opened.Content!,
             opened.ContentType,
             null,
-            EntityTagMapper.ToEntityTag(opened.Record.Sha256, preview));
+            EntityTagMapper.ToEntityTag(opened.Record.Sha256, preview),
+            true);
     }
 }

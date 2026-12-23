@@ -1,8 +1,10 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Exporting.Queries;
+using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Mappers;
@@ -16,11 +18,14 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.Exporting.QueryHandlers;
 public sealed partial class ExportJsonGetQueryHandler(
     ICatalogueRepository repository,
     IDesignRepository designs,
+    IProductReleaseRepository productReleases,
     CatalogueSettingsService settings,
-    TimeProvider timeProvider) : IQueryHandler<ExportJsonGetQuery, AppResult<byte[]>>
+    TimeProvider timeProvider) : IQueryHandler<ExportJsonGetQuery, AppResult<Stream>>
 {
+    private const int BufferBytes = 64 * 1024;
+
     /// <inheritdoc />
-    public async ValueTask<AppResult<byte[]>> HandleAsync(ExportJsonGetQuery request, CancellationToken ct)
+    public async ValueTask<AppResult<Stream>> HandleAsync(ExportJsonGetQuery request, CancellationToken ct)
     {
         var products = (await repository.GetProductsAsync(ct))
             .OrderBy(record => record.Id, StringComparer.Ordinal)
@@ -69,11 +74,13 @@ public sealed partial class ExportJsonGetQueryHandler(
                 isCurrent = current.Contains(release.Id),
                 createdAt = release.CreatedAtUtc,
                 publishedAt = release.PublishedAtUtc,
+                firstPublishedAt = release.FirstPublishedAtUtc,
                 withdrawnAt = release.WithdrawnAtUtc,
                 fingerprint = release.Fingerprint,
                 productIds = CatalogueJson.Read<JsonElement>(release.ProductIdsJson),
                 document = CatalogueJson.Read<JsonElement>(release.Json),
             }),
+            productReleases = ProductReleasesAsync(await productReleases.GetAllAsync(ct), ct),
             media = (await MediaAsync(documents, ct)).Select(media => new
             {
                 sha256 = media.Sha256,
@@ -86,7 +93,60 @@ public sealed partial class ExportJsonGetQueryHandler(
                 url = CatalogueUrls.Media(media.Sha256),
             }),
         };
-        return AppResult<byte[]>.Ok(JsonSerializer.SerializeToUtf8Bytes(bundle, CatalogueJson.Indented));
+        return AppResult<Stream>.Ok(await WriteAsync(bundle, ct));
+    }
+
+    // On disk and one release at a time, so a long history never stands in memory whole.
+    private static async Task<Stream> WriteAsync<T>(T bundle, CancellationToken ct)
+    {
+        var file = new FileStream(
+            Path.Combine(Path.GetTempPath(), $"ocharo-catalogue-{Guid.NewGuid():N}.json"),
+            FileMode.CreateNew,
+            FileAccess.ReadWrite,
+            FileShare.None,
+            BufferBytes,
+            FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+        try
+        {
+            await JsonSerializer.SerializeAsync(
+                file,
+                bundle,
+                CatalogueJson.Indented,
+                ct);
+            file.Position = 0;
+            return file;
+        }
+        catch
+        {
+            await file.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async IAsyncEnumerable<object> ProductReleasesAsync(
+        IReadOnlyList<ProductReleaseSummary> releases,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        foreach (var release in releases)
+        {
+            yield return new
+            {
+                id = release.Id,
+                revision = release.Revision,
+                note = release.Note,
+                productCount = release.ProductCount,
+                collectionCount = release.CollectionCount,
+                isLive = release.IsLive,
+                isMadeBySystem = release.IsMadeBySystem,
+                sourceReleaseId = release.SourceReleaseId,
+                publishedAt = release.PublishedAtUtc,
+                publishedBy = release.PublishedBy,
+                withdrawnAt = release.WithdrawnAtUtc,
+                withdrawnBy = release.WithdrawnBy,
+                withdrawalReason = release.WithdrawalReason,
+                document = await productReleases.FindSnapshotAsync(release.Id, ct),
+            };
+        }
     }
 
     // Every stored image the exported documents name, wherever they name it: a product, a page or a release.
@@ -95,6 +155,7 @@ public sealed partial class ExportJsonGetQueryHandler(
         var named = documents
             .SelectMany(document => Hash().Matches(document))
             .Select(match => match.Value)
+            .Concat(await productReleases.GetImageHashesAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
         return (await repository.GetMediaAsync(named, ct))
             .OrderBy(media => media.Sha256, StringComparer.Ordinal)

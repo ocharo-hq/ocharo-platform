@@ -29,33 +29,32 @@ public sealed class CollectionSaveService(ICatalogueRepository repository, TimeP
         CancellationToken ct)
     {
         var creating = id is null;
+        if (!creating && await RevisionProblemAsync(
+            id!,
+            input.ExpectedRevision,
+            ct) is { } stale)
+        {
+            return AppResult<CollectionDetail>.Fail(stale);
+        }
+
         if (Problem(input) is { } problem)
         {
             return AppResult<CollectionDetail>.Fail(problem);
         }
 
         id ??= string.IsNullOrWhiteSpace(input.Id) ? Slugify(input.Names.Uz) : input.Id.Trim();
-        if (!CatalogueSlug.IsValid(id) || id.Length > CatalogueBounds.MaximumIdLength)
+        if (IdProblem(id) is { } unusable)
         {
-            return AppResult<CollectionDetail>.Fail(CatalogueErrors.Invalid(
-                $"Collection id must be a lowercase slug (max {CatalogueBounds.MaximumIdLength})."));
+            return AppResult<CollectionDetail>.Fail(unusable);
         }
 
         var existing = await repository.FindCollectionAsync(id, ct);
         if (creating && existing is not null)
         {
-            return AppResult<CollectionDetail>.Fail(CatalogueErrors.Conflict($"Collection '{id}' already exists."));
-        }
-
-        if (!creating && existing is null)
-        {
-            return AppResult<CollectionDetail>.Fail(CatalogueErrors.NotFound("Collection"));
-        }
-
-        if (!creating && input.ExpectedRevision is null)
-        {
-            return AppResult<CollectionDetail>.Fail(
-                CatalogueErrors.Invalid("Send the revision you edited (expectedRevision)."));
+            var error = CatalogueErrors.Conflict(
+                $"Collection '{id}' already exists.",
+                CatalogueProblemReasons.AlreadyExists);
+            return AppResult<CollectionDetail>.Fail(error);
         }
 
         var known = (await repository.GetProductIdsAsync(null, ct)).ToHashSet(StringComparer.Ordinal);
@@ -92,6 +91,39 @@ public sealed class CollectionSaveService(ICatalogueRepository repository, TimeP
             creating ? null : input.ExpectedRevision,
             ct);
         return AppResult<CollectionDetail>.Ok(CollectionDetails.ToDetail(saved));
+    }
+
+    // Before the content is judged: it was right for the collection the caller read, not for the one saved since.
+    private async Task<AppError?> RevisionProblemAsync(
+        string id,
+        int? expected,
+        CancellationToken ct)
+    {
+        if (IdProblem(id) is { } unusable)
+        {
+            return unusable;
+        }
+
+        if (expected is null)
+        {
+            return CatalogueErrors.Invalid("Send the revision you edited (expectedRevision).");
+        }
+
+        var existing = await repository.FindCollectionAsync(id, ct);
+        if (existing is null)
+        {
+            return CatalogueErrors.NotFound("Collection");
+        }
+
+        return existing.Revision == expected ? null : CatalogueErrors.StaleCollection();
+    }
+
+    private static AppError? IdProblem(string id)
+    {
+        return CatalogueSlug.IsValid(id) && id.Length <= CatalogueBounds.MaximumIdLength
+            ? null
+            : CatalogueErrors.Invalid(
+                $"Collection id must be a lowercase slug (max {CatalogueBounds.MaximumIdLength}).");
     }
 
     private static AppError? Problem(CollectionInput input)

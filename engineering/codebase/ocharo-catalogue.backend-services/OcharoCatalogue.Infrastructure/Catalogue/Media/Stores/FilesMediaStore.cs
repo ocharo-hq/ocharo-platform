@@ -159,8 +159,11 @@ public sealed class FilesMediaStore(
         return new MediaFile(
             record.Sha256,
             record.ContentType,
-            record.ByteLength,
-            opened.Content);
+            new FileContentStream(
+                store,
+                id,
+                opened.Content,
+                opened.TotalLength));
     }
 
     /// <inheritdoc />

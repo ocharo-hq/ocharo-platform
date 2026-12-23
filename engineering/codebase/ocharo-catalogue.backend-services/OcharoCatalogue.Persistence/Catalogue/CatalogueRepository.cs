@@ -4,6 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
+using OcharoCatalogue.Application.Catalogue.Core.Services;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
@@ -12,8 +13,8 @@ using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Uniqueness.Extensions;
 namespace OcharoCatalogue.Persistence.Catalogue;
 
 /// <summary>Stores catalogue state in PostgreSQL; a write locks the row it replaces and checks its revision.</summary>
-/// <remarks>Writes run read committed, so only a clash on the same row, id or garment type refuses a save.</remarks>
-public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogueRepository
+/// <remarks>Every write names the caller, so no path into one can leave its person out.</remarks>
+public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueCaller caller) : ICatalogueRepository
 {
     private const string ProductKeyConstraint = "pk_products";
     private const string CollectionKeyConstraint = "pk_collections";
@@ -51,19 +52,6 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         }
 
         return await products.ToListAsync(ct);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ProductRecord>> GetProductsByMediaHashAsync(string sha256, CancellationToken ct)
-    {
-        if (sha256.ToDocumentPattern() is not { } pattern)
-        {
-            return [];
-        }
-
-        return await db.Products.AsNoTracking()
-            .Where(product => EF.Functions.Like(product.Json, pattern))
-            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
@@ -134,7 +122,9 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         db.Products.Add(record);
         if (!await db.TrySaveChangesUniqueAsync(record, ProductKeyConstraint, ct))
         {
-            throw Conflict($"A product with id '{record.Id}' already exists.");
+            throw Conflict(
+                $"A product with id '{record.Id}' already exists.",
+                CatalogueProblemReasons.AlreadyExists);
         }
 
         db.ProductRevisions.Add(Snapshot(record, summary));
@@ -157,7 +147,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
             ?? throw CatalogueErrors.NotFound("Product").ToException();
         if (current.Revision != expectedRevision)
         {
-            throw Conflict($"The product was saved elsewhere (now revision {current.Revision}). Reload before saving.");
+            throw CatalogueErrors.StaleProduct(current.Revision).ToException();
         }
 
         if (current.GarmentType != record.GarmentType)
@@ -234,7 +224,8 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
             .Select(revision => new RevisionSummary(
                 revision.Revision,
                 revision.SavedAt,
-                revision.Summary))
+                revision.Summary,
+                CataloguePerson.From(revision.SavedBySubject, revision.SavedByName)))
             .ToListAsync(ct);
     }
 
@@ -277,31 +268,32 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
             }
 
             record.Revision = 1;
+            record.SavedBySubject = caller.Person?.Subject;
+            record.SavedByName = caller.Person?.Name;
+            record.SavedByRevision = record.Revision;
             db.Collections.Add(record);
             if (!await db.TrySaveChangesUniqueAsync(record, CollectionKeyConstraint, ct))
             {
-                throw Conflict($"Collection '{record.Id}' already exists.");
+                throw Conflict(
+                    $"Collection '{record.Id}' already exists.",
+                    CatalogueProblemReasons.AlreadyExists);
             }
         }
         else
         {
-            // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
-            var locked = await RelationalQueryableExtensions
-                .FromSqlRaw(
-                    db.Collections,
-                    $"SELECT * FROM {CatalogueDatabaseConstants.Schema}.collections WHERE id = {{0}} FOR UPDATE",
-                    record.Id)
-                .ToListAsync(ct);
-            var current = locked.SingleOrDefault() ?? throw CatalogueErrors.NotFound("Collection").ToException();
+            var current = await LockCollectionAsync(record.Id, ct);
             if (current.Revision != expectedRevision)
             {
-                throw Conflict("The collection was saved elsewhere. Reload before saving.");
+                throw CatalogueErrors.StaleCollection().ToException();
             }
 
             current.SortOrder = record.SortOrder;
             current.Revision = expectedRevision.Value + 1;
             current.UpdatedAt = record.UpdatedAt;
             current.Json = record.Json;
+            current.SavedBySubject = caller.Person?.Subject;
+            current.SavedByName = caller.Person?.Name;
+            current.SavedByRevision = current.Revision;
             record = current;
             await db.SaveChangesAsync(ct);
         }
@@ -315,22 +307,43 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
     public async Task DeleteCollectionAsync(
         string id,
         int expectedRevision,
+        DateTimeOffset now,
         CancellationToken ct)
     {
-        var deleted = await db.Collections
-            .Where(collection => collection.Id == id && collection.Revision == expectedRevision)
-            .ExecuteDeleteAsync(ct);
-        if (deleted > 0)
+        db.ChangeTracker.Clear();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var current = await LockCollectionAsync(id, ct);
+        if (current.Revision != expectedRevision)
         {
-            return;
+            throw Conflict(
+                "The collection was saved elsewhere. Reload before deleting.",
+                CatalogueProblemReasons.StaleRevision);
         }
 
-        if (!await db.Collections.AnyAsync(collection => collection.Id == id, ct))
+        db.Collections.Remove(current);
+        db.CollectionDeletions.Add(new CollectionDeletionRecord
         {
-            throw CatalogueErrors.NotFound("Collection").ToException();
-        }
+            Id = Guid.CreateVersion7(),
+            CollectionId = id,
+            Revision = current.Revision,
+            SavedAt = current.UpdatedAt,
+            Json = current.Json,
+            DeletedAtUtc = now,
+            DeletedBySubject = caller.Person?.Subject,
+            DeletedByName = caller.Person?.Name,
+        });
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+    }
 
-        throw Conflict("The collection was saved elsewhere. Reload before deleting.");
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CollectionDeletionRecord>> GetCollectionDeletionsAsync(CancellationToken ct)
+    {
+        return await db.CollectionDeletions.AsNoTracking()
+            .OrderByDescending(deletion => deletion.DeletedAtUtc)
+            .ThenByDescending(deletion => deletion.Id)
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
@@ -420,6 +433,12 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         await db.Database.ExecuteSqlAsync(
             $"SELECT pg_advisory_xact_lock({CatalogueDatabaseConstants.SettingsLockId})",
             ct);
+        var current = await db.Settings.FirstOrDefaultAsync(settings => settings.Id == record.Id, ct);
+        if (current?.Revision != expectedRevision)
+        {
+            throw CatalogueErrors.StaleSettings().ToException();
+        }
+
         var offered = CatalogueJson.Read<CatalogueSettings>(record.Json).GarmentTypes
             .Select(garment => garment.Key)
             .ToHashSet(StringComparer.Ordinal);
@@ -430,36 +449,28 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
                 .ToException();
         }
 
-        var current = await db.Settings.FirstOrDefaultAsync(settings => settings.Id == record.Id, ct);
         if (current is null)
         {
-            if (expectedRevision is not null)
-            {
-                throw Conflict("Settings were not saved before. Reload.");
-            }
-
             record.Revision = 1;
             db.Settings.Add(record);
         }
         else
         {
-            if (current.Revision != expectedRevision)
-            {
-                throw Conflict("Settings were saved elsewhere. Reload before saving.");
-            }
-
             current.Revision += 1;
             current.Json = record.Json;
             record = current;
         }
 
+        record.SavedBySubject = caller.Person?.Subject;
+        record.SavedByName = caller.Person?.Name;
+        record.SavedByRevision = record.Revision;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         db.ChangeTracker.Clear();
         return record;
     }
 
-    private static ProductRevisionRecord Snapshot(ProductRecord record, string summary)
+    private ProductRevisionRecord Snapshot(ProductRecord record, string summary)
     {
         return new ProductRevisionRecord
         {
@@ -469,6 +480,8 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
             SavedAt = record.UpdatedAt,
             Summary = summary,
             Json = record.Json,
+            SavedBySubject = caller.Person?.Subject,
+            SavedByName = caller.Person?.Name,
         };
     }
 
@@ -477,9 +490,9 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
         return value?.Contains('\0') == true;
     }
 
-    private static Exception Conflict(string message)
+    private static Exception Conflict(string message, string reason)
     {
-        return CatalogueErrors.Conflict(message).ToException();
+        return CatalogueErrors.Conflict(message, reason).ToException();
     }
 
     // Ordered by id, so two writes that share rows lock them in one order and cannot deadlock.
@@ -494,6 +507,20 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db) : ICatalogu
                 Select + " WHERE id = ANY({0}) ORDER BY id FOR UPDATE",
                 [ids])
             .ToListAsync(ct);
+    }
+
+    private async Task<CollectionRecord> LockCollectionAsync(string id, CancellationToken ct)
+    {
+        const string Select = $"SELECT * FROM {CatalogueDatabaseConstants.Schema}.collections";
+
+        // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
+        var locked = await RelationalQueryableExtensions
+            .FromSqlRaw(
+                db.Collections,
+                Select + " WHERE id = {0} FOR UPDATE",
+                id)
+            .ToListAsync(ct);
+        return locked.SingleOrDefault() ?? throw CatalogueErrors.NotFound("Collection").ToException();
     }
 
     private void Replace(

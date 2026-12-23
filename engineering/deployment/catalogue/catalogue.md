@@ -1,12 +1,24 @@
 # Catalogue deployment
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
 `Dockerfile` builds the single host (SPA in `wwwroot`) from the `engineering/codebase/` context. Wheelhouse deploys it as the `catalogue` service and site of `../deploy.yml`, signed in through Ocharo's Identity (client `catalogue`); the image needs `Identity:Client:*`, `Catalogue:OrganizationId` and `ConnectionStrings:Database` to boot, so it has no stand-alone local compose file. Details: `../deployment.md` § Brand and Catalogue pilots.
 
-Catalogue keeps its state in schema `catalogue` of the product database (`ocharo_{env}`, shared with Desk, Identity and Studio): products and their revisions, collections, media rows with their Files ids, settings, named catalogues, releases and their artifacts, publications, and the Data Protection key ring (`catalogue.data_protection_keys`). BFF sessions live in schema `catalogue_cache`, so a restart or deploy keeps everyone signed in. The deploy's `migrate` item applies the `catalogue` set and the cache's `distributed_cache` set before Catalogue restarts; a deployed boot only verifies their levels. The `catalogue-data` volume stays mounted at `/data`: it holds the blobs stored before WoD Files and, until the move below, the retired SQLite store.
+Catalogue keeps its state in schema `catalogue` of the product database (`ocharo_{env}`, shared with Desk, Identity and Studio): products and their revisions, collections, media rows with their Files ids, settings, product releases, named catalogues, releases and their artifacts, publications, and the Data Protection key ring (`catalogue.data_protection_keys`). BFF sessions live in schema `catalogue_cache`, so a restart or deploy keeps everyone signed in. The deploy's `migrate` item applies the `catalogue` set and the cache's `distributed_cache` set before Catalogue restarts; a deployed boot only verifies their levels. The `catalogue-data` volume stays mounted at `/data`: it holds the blobs stored before WoD Files and, until the move below, the retired SQLite store.
 
 Rules: wow-two-ws/conventions/development/repo/structure/repo-structure.md
+
+## Product releases
+
+The public feed serves product releases since migration `002`. The API and the web app that carry them ship together, in one image: from the first boot on, a save reaches Marketing and the Blog only through the web app's Releases page, so never deploy a build of the API without it.
+
+The deploy needs no operator step: `migrate` adds the tables while the old host keeps serving, and the new host makes release 1 from the products the feed showed, before it answers a request. When that write fails, the boot stops, so the `/health` probe fails the deploy; the next boot starts over. A target without a public product gets no release and answers 503 `no_product_release` until somebody publishes.
+
+- Check after the deploy: `GET /api/public/catalogue?locale=uz` answers 200 with the products it had before.
+- After a rollback and a second deploy, the first boot releases the products as they are saved then, when the rolled-back build saved any; the list names that release as made by the system. Nothing to do. Changes that waited for a publish go public with it, as the rolled-back build already showed them.
+- A release withdrawn before the rollback stays withdrawn after it: an owner publishes from Releases.
+- What each release showed is deleted when it is older than 90 days and not among the newest 20; its row stays. Settings: `ProductReleases:SnapshotRetention`, `ProductReleases:KeptSnapshotCount`, `ProductReleases:SnapshotSweepInterval` ([Product releases](../../codebase/ocharo-catalogue.backend-services/OcharoCatalogue.Infrastructure/Catalogue/ProductReleases/ProductReleases.md)).
+- Products, prices, stock and collections saved from now on reach Marketing and the Blog with the next publish only.
 
 ## PostgreSQL move
 

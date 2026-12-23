@@ -17,10 +17,11 @@ public sealed class SettingsGetQueryHandler(CatalogueSettingsService settings, I
         SettingsGetQuery request,
         CancellationToken ct)
     {
-        var (value, revision) = await settings.GetWithRevisionAsync(ct);
+        var (value, revision, savedBy) = await settings.GetWithRevisionAsync(ct);
         return AppResult<CatalogueSettingsDetail>.Ok(new CatalogueSettingsDetail(
             value,
             revision,
+            savedBy,
             options.Value.SourceRoot));
     }
 }

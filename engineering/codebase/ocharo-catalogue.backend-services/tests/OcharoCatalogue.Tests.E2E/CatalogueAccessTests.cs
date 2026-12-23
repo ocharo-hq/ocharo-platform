@@ -31,6 +31,7 @@ public sealed class CatalogueAccessTests
     public async Task Anonymous_ShouldReadOnlyPublicRoutesAndNeverWrite_WhenNoSessionExists()
     {
         await using var host = CatalogueHost.Create(new Dictionary<string, string?>());
+        await new ReleaseSeeder(host.Factory.Services).PublishProductAsync();
         using var client = CatalogueSignIn.CreateClient(host.Factory, person: null);
 
         foreach (var path in new[] { "/api/public/catalogue", "/api/public/catalogue/editions", "/api/runtime-config", "/api/system/status",
@@ -77,6 +78,7 @@ public sealed class CatalogueAccessTests
     public async Task PrivateRoutes_ShouldAnswer403_WhenPersonIsOutsideTheBoundOrganization(string person)
     {
         await using var host = CatalogueHost.Create(new Dictionary<string, string?>());
+        await new ReleaseSeeder(host.Factory.Services).PublishProductAsync();
         using var client = CatalogueSignIn.CreateClient(host.Factory, person);
 
         (await client.GetAsync("/api/catalogue/products")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -183,6 +185,7 @@ public sealed class CatalogueAccessTests
             (await media.StoreAsync(CatalogueHarness.Png(90), default)).Sha256,
             new string('f', 64)
         };
+        await new ReleaseSeeder(host.Factory.Services).ProductReleases.PublishNowAsync();
         foreach (var suffix in new[] { "", "/preview" })
         {
             var response = await anonymous.GetAsync($"/api/catalogue/media/{publicHash}{suffix}");

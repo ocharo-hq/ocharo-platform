@@ -99,12 +99,13 @@ public sealed class MeteredFiles(TimeProvider? timeProvider = null) : IFileUploa
 
         var bytes = contents[id];
         var file = Tenant.Model(id.ToString());
+        var served = range is { } part ? bytes[(int)part.From..(int)((part.To + 1) ?? bytes.Length)] : bytes;
         return Task.FromResult(Result<FileContent>.Ok(new FileContent(
-            new NetworkLikeStream(bytes),
+            new NetworkLikeStream(served),
             file.ContentType,
+            served.Length,
             bytes.Length,
-            bytes.Length,
-            null)));
+            range)));
     }
 
     public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default)

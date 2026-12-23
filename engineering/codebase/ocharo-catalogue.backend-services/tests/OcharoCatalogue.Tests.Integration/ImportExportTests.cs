@@ -63,7 +63,7 @@ public sealed class ImportExportTests
             ["nimcha-v06", draft.Document.Id], true, 0), CancellationToken.None);
         await collections.SaveAsync(null, new CollectionInput(null, "hidden", new CollectionNames("Yashirin", null, null), null, [], false, 1), CancellationToken.None);
 
-        var feed = await harness.Feed.BuildAsync("ru", CancellationToken.None);
+        var feed = await harness.Feed.PublishAsync("ru", CancellationToken.None);
 
         var product = feed.Products.Should().ContainSingle().Subject;
         product.Id.Should().Be("nimcha-v06");

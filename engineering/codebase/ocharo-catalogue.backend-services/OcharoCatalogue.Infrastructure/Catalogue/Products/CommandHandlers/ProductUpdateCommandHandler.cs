@@ -36,6 +36,12 @@ public sealed class ProductUpdateCommandHandler(
             return AppResult<ProductDetail>.Fail(CatalogueErrors.NotFound("Product"));
         }
 
+        // First of all: what the caller sends was right for the product they read, not for the one saved since.
+        if (record.Revision != expected)
+        {
+            return AppResult<ProductDetail>.Fail(CatalogueErrors.StaleProduct(record.Revision));
+        }
+
         var current = CatalogueJson.Read<ProductDocument>(record.Json);
         var parts = new ProductCurrentParts(
             current.Media,

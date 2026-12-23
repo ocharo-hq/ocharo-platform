@@ -25,6 +25,12 @@ public sealed class ProductStockUpdateCommandHandler(ICatalogueRepository reposi
             return AppResult<StockRow>.Fail(CatalogueErrors.NotFound("Product"));
         }
 
+        // First of all: the sizes sent are the ones the caller read, which a later save may have dropped.
+        if (record.Revision != input.ExpectedRevision)
+        {
+            return AppResult<StockRow>.Fail(CatalogueErrors.StaleProduct(record.Revision));
+        }
+
         var current = CatalogueJson.Read<ProductDocument>(record.Json);
         var next = current with
         {

@@ -1,5 +1,5 @@
 # Models
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
-The product, collection and settings documents and their vocabularies.
+The product, collection and settings documents and their vocabularies, and the person a save names.

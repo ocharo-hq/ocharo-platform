@@ -1,7 +1,8 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Net.Http.Headers;
+using HeaderNames = Microsoft.Net.Http.Headers.HeaderNames;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 
@@ -116,6 +117,30 @@ public sealed class MediaContentRouteTests : IAsyncDisposable
 
         second.StatusCode.Should().Be(HttpStatusCode.NotModified);
         (await second.Content.ReadAsByteArrayAsync()).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("/preview", false)]
+    [InlineData("/content", false)]
+    [InlineData("/content", true)]
+    public async Task ImageRoutes_ShouldAnswerThePartAskedAndTheSizeAlone_WhenAReaderAsks(string suffix, bool onFiles)
+    {
+        var (factory, image, _) = await StartAsync(onFiles);
+        using var member = CatalogueSignIn.CreateClient(factory, CatalogueSignIn.Viewer);
+        var address = $"/api/catalogue/media/{image.Sha256}{suffix}";
+        var whole = await member.GetByteArrayAsync(address);
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.Range = new RangeHeaderValue(20, 59);
+
+        using var part = await member.SendAsync(request);
+        using var head = await member.SendAsync(new HttpRequestMessage(HttpMethod.Head, address));
+
+        part.StatusCode.Should().Be(HttpStatusCode.PartialContent);
+        (await part.Content.ReadAsByteArrayAsync()).Should().Equal(whole[20..60]);
+        head.StatusCode.Should().Be(HttpStatusCode.OK);
+        head.Content.Headers.ContentLength.Should().Be(whole.Length);
+        (await head.Content.ReadAsByteArrayAsync()).Should().BeEmpty();
     }
 
     private static string Content(MediaBlobRecord image)

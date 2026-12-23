@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
@@ -40,9 +41,19 @@ public sealed class ReleasePreparationService(
             return AppResult<PreparationContext>.Fail(CatalogueErrors.NotFound("Catalogue design"));
         }
 
-        if (design.Archived || (expected is not null && design.Revision != expected))
+        if (design.Archived)
         {
-            var error = CatalogueErrors.Conflict("The catalogue changed or was archived. Reload before preparing.");
+            var error = CatalogueErrors.Conflict(
+                "This catalogue is archived. Restore it before preparing.",
+                CatalogueProblemReasons.Archived);
+            return AppResult<PreparationContext>.Fail(error);
+        }
+
+        if (expected is not null && design.Revision != expected)
+        {
+            var error = CatalogueErrors.Conflict(
+                "The catalogue changed. Reload before preparing.",
+                CatalogueProblemReasons.StaleRevision);
             return AppResult<PreparationContext>.Fail(error);
         }
 
@@ -71,7 +82,8 @@ public sealed class ReleasePreparationService(
             products))
         {
             var error = CatalogueErrors.Conflict(
-                "PDF product information is stale. Refresh the products and save the catalogue before preparing.");
+                "PDF product information is stale. Refresh the products and save the catalogue before preparing.",
+                CatalogueProblemReasons.ProductsChanged);
             return AppResult<PreparationContext>.Fail(error);
         }
 
@@ -79,6 +91,12 @@ public sealed class ReleasePreparationService(
             rows,
             await repository.FindSettingsAsync(ct),
             references);
+        if (fingerprint is null)
+        {
+            return AppResult<PreparationContext>.Fail(
+                CatalogueErrors.Invalid("A catalogue product no longer exists."));
+        }
+
         var preparation = new PreparationContext(
             design,
             snapshot,

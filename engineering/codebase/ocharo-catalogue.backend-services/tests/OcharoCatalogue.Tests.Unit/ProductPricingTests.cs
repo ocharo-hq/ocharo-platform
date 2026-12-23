@@ -29,7 +29,6 @@ public sealed class ProductPricingTests
         var pricing = Sheet(new PriceTier(1, 9, 0), new PriceTier(10, 49, 110_000), new PriceTier(50, null, 90_000));
 
         pricing.WholesalePrice.Should().Be(110_000);
-        pricing.LowestPrice.Should().Be(0);
     }
 
     [Fact]
@@ -39,7 +38,6 @@ public sealed class ProductPricingTests
         {
             pricing.RetailPrice.Should().BeNull();
             pricing.WholesalePrice.Should().BeNull();
-            pricing.LowestPrice.Should().BeNull();
         }
     }
 

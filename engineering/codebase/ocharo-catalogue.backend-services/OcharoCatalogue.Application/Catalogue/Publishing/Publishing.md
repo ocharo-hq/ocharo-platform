@@ -1,5 +1,5 @@
 # Publishing
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
-Commands, queries and models for releases: preparation, publication, withdrawal and the public feed.
+Commands, queries and models for the releases of catalogue designs: preparation, review, publication and withdrawal; and the public feed.

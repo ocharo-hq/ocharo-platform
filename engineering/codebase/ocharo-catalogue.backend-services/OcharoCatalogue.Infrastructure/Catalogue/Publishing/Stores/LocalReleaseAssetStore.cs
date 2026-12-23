@@ -31,15 +31,10 @@ public sealed class LocalReleaseAssetStore(IDesignRepository designs) : IRelease
         IReadOnlyCollection<string> hashes,
         CancellationToken ct)
     {
-        var held = await designs.AssetsWithoutFileAsync(ct);
-        var checks = new Dictionary<string, MediaCheck>(StringComparer.Ordinal);
-        foreach (var hash in hashes)
-        {
-            // Only an artifact that also has a file is left out of the held ones, so its row is read on its own.
-            var isHeld = held.ContainsKey(hash) || await designs.AssetAsync(hash, ct) is not null;
-            checks[hash] = isHeld ? MediaCheck.Ok : MediaCheck.Missing;
-        }
-
-        return checks;
+        var held = await designs.HeldAssetsAsync(hashes, ct);
+        return hashes.Distinct(StringComparer.Ordinal).ToDictionary(
+            hash => hash,
+            hash => held.Contains(hash) ? MediaCheck.Ok : MediaCheck.Missing,
+            StringComparer.Ordinal);
     }
 }

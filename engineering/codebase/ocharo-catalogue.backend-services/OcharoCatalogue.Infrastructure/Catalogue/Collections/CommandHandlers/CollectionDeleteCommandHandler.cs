@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Infrastructure.Catalogue.Collections.CommandHandlers;
 
 /// <summary>Handles <see cref="CollectionDeleteCommand"/>.</summary>
-public sealed class CollectionDeleteCommandHandler(ICatalogueRepository repository)
+public sealed class CollectionDeleteCommandHandler(ICatalogueRepository repository, TimeProvider timeProvider)
     : ICommandHandler<CollectionDeleteCommand, AppResult<string>>
 {
     /// <inheritdoc />
@@ -22,6 +22,7 @@ public sealed class CollectionDeleteCommandHandler(ICatalogueRepository reposito
         await repository.DeleteCollectionAsync(
             request.Id,
             expectedRevision,
+            timeProvider.GetUtcNow(),
             ct);
         return AppResult<string>.Ok(request.Id);
     }

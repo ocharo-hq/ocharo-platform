@@ -37,7 +37,10 @@ public sealed class CatalogueReadCostTests : IAsyncDisposable
     [Fact]
     public async Task ImageAccess_ShouldAskOnlyForTheImage_WhenItIsUnknown()
     {
-        var access = new MediaAccessService(Recorded<ICatalogueRepository>(), Recorded<IDesignRepository>());
+        var access = new MediaAccessService(
+            Recorded<ICatalogueRepository>(),
+            Recorded<IProductReleaseRepository>(),
+            Recorded<IDesignRepository>());
 
         var isPublic = await access.IsPublicAsync(new string('0', 64), Ct);
 
@@ -50,7 +53,10 @@ public sealed class CatalogueReadCostTests : IAsyncDisposable
     {
         var shown = await seeder.SeedProductAsync(81);
         await seeder.PublishAsync(await seeder.PrepareAsync((await seeder.SaveDesignAsync()).Id));
-        var access = new MediaAccessService(Recorded<ICatalogueRepository>(), Recorded<IDesignRepository>());
+        var access = new MediaAccessService(
+            Recorded<ICatalogueRepository>(),
+            Recorded<IProductReleaseRepository>(),
+            Recorded<IDesignRepository>());
 
         var isPublic = await access.IsPublicAsync(shown[0].Sha256, Ct);
 
@@ -114,8 +120,12 @@ public sealed class CatalogueReadCostTests : IAsyncDisposable
         }
 
         var products = Recorded<ICatalogueRepository>();
-        var export = await new ExportJsonGetQueryHandler(products, Recorded<IDesignRepository>(), new CatalogueSettingsService(products), TimeProvider.System)
-            .HandleAsync(new ExportJsonGetQuery(), Ct);
+        var export = await new ExportJsonGetQueryHandler(
+            products,
+            Recorded<IDesignRepository>(),
+            Recorded<IProductReleaseRepository>(),
+            new CatalogueSettingsService(products),
+            TimeProvider.System).HandleAsync(new ExportJsonGetQuery(), Ct);
         var bundle = JsonDocument.Parse(export.Match(ok => ok.Data, fail => throw new CatalogueRejection(fail.Error))).RootElement;
 
         calls.Should().OnlyHaveUniqueItems();

@@ -9,4 +9,8 @@ public sealed class ProductRevisionRecord
     public DateTimeOffset SavedAt { get; set; }
     public string Summary { get; set; } = "";
     public string Json { get; set; } = "";
+
+    /// <summary>The person who saved it; null for a row saved before rows named one.</summary>
+    public string? SavedBySubject { get; set; }
+    public string? SavedByName { get; set; }
 }

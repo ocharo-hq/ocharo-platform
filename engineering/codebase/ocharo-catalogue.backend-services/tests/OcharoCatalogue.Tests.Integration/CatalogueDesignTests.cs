@@ -216,7 +216,7 @@ public sealed class CatalogueDesignTests
         uploaded.Should().Be(prepared.Assets.Values.Distinct().Count());
         await rs.PublishAsync(d.Id,prepared.Id,1,Ct);
         var pdfSha=prepared.Assets["catalogue.pdf"];var record=await designs.ReleaseFileAsync(pdfSha,Ct);
-        record.Should().NotBeNull();(await designs.AssetAsync(pdfSha,Ct)).Should().BeNull();(await designs.AssetsWithoutFileAsync(Ct)).Should().BeEmpty();
+        record.Should().NotBeNull();(await designs.OpenAssetAsync(pdfSha,Ct)).Should().BeNull();
         var model=files.Model(record!.FileId);model.Name.Should().Be("ocharo-spring-en.pdf");model.AppId.Should().Be("catalogue");model.ContentType.Should().Be("application/pdf");
         files.ReferencesOf(model.Id).Should().Contain(new FileReference("catalogue.release",pdfSha));
         var served=await rs.PublicAssetAsync("spring","en",prepared.Id,"catalogue.pdf",Ct);

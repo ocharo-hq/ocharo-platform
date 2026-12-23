@@ -28,6 +28,11 @@ public sealed class ProductCopyUpdateCommandHandler(ICatalogueRepository reposit
             return AppResult<ProductCopyRow>.Fail(CatalogueErrors.NotFound("Product"));
         }
 
+        if (record.Revision != input.ExpectedRevision)
+        {
+            return AppResult<ProductCopyRow>.Fail(CatalogueErrors.StaleProduct(record.Revision));
+        }
+
         var current = CatalogueJson.Read<ProductDocument>(record.Json);
         var locales = ProductInputNormalizer.Locales(input.Locales, current.Locales);
         var next = current with { Locales = locales };

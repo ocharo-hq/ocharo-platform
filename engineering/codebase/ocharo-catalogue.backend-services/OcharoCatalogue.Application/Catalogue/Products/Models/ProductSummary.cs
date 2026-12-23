@@ -1,6 +1,7 @@
 namespace OcharoCatalogue.Application.Catalogue.Products.Models;
 
-/// <summary>Represents a product row for grids and pickers.</summary>
+/// <summary>Represents a product row for grids and pickers, the price sheet's too.</summary>
+/// <remarks><paramref name="Names"/> holds the name in every content language that has one, by its code.</remarks>
 public sealed record ProductSummary(
     string Id,
     string GarmentType,
@@ -10,6 +11,7 @@ public sealed record ProductSummary(
     string? NameUz,
     string? NameRu,
     string? NameEn,
+    IReadOnlyDictionary<string, string> Names,
     long? RetailPrice,
     long? WholesalePrice,
     string? PricingStatus,

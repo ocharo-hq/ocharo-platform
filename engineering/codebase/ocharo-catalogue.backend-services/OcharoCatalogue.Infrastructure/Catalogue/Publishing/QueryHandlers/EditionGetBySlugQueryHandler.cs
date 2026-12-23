@@ -43,7 +43,7 @@ public sealed class EditionGetBySlugQueryHandler(IDesignRepository designs)
         var release = CatalogueJson.Read<CataloguePreparedRelease>(record.Json);
         return AppResult<PublishedEdition>.Ok(PublishedEditionMapper.ToEdition(
             release,
-            record.PublishedAtUtc,
+            record.FirstPublishedAtUtc ?? record.PublishedAtUtc,
             available));
     }
 

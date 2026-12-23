@@ -137,7 +137,7 @@ public sealed class FilesMediaStoreTests : IAsyncDisposable
         file?.FileId.Should().Be(moved.Id.ToString());
         file?.ContentType.Should().Be("image/png");
         link.Should().Be(TestFiles.Link(moved.Id, null, FileDisposition.Attachment));
-        (await designs.AssetAsync(sha, default)).Should().NotBeNull();
+        (await designs.HeldAssetsAsync([sha], default)).Should().Equal(sha);
     }
 
     [Fact]

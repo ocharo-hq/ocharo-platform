@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OcharoCatalogue.Application.Catalogue.Core.Constants;
 using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
@@ -81,7 +82,8 @@ public sealed class ReleasePrepareCommandHandler(
         if (preparation.Fingerprint != metadata.Fingerprint)
         {
             var error = CatalogueErrors.Conflict(
-                "Product information changed while rendering. Review and render again.");
+                "Product information changed while rendering. Review and render again.",
+                CatalogueProblemReasons.ProductsChanged);
             return AppResult<CataloguePreparedRelease>.Fail(error);
         }
 
@@ -178,7 +180,8 @@ public sealed class ReleasePrepareCommandHandler(
             publicProducts,
             pages,
             pdf,
-            uploads.Links);
+            uploads.Links,
+            ReleaseSelectionPolicy.Excluded(preparation));
 
         // Files holds its artifacts before the transaction records them; after a refused one they are found again.
         var artifactsToStore = uploads.Stored
@@ -200,6 +203,7 @@ public sealed class ReleasePrepareCommandHandler(
             CreatedAtUtc = release.CreatedAtUtc,
             Fingerprint = preparation.Fingerprint,
             ProductIdsJson = CatalogueJson.Write(preparation.References),
+            ExcludedProductsJson = CatalogueJson.Write(release.ExcludedProducts),
             Json = CatalogueJson.Write(release),
         };
         await designs.PrepareAsync(

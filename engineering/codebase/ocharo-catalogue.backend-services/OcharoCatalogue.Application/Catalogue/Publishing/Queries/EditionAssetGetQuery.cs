@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoCatalogue.Application.Catalogue.Publishing.Queries;
 
 /// <summary>Represents a query to get one artifact of a published release.</summary>
-public sealed record EditionAssetGetQuery : IQuery<AppResult<CataloguePublicAsset>>
+public sealed record EditionAssetGetQuery : IQuery<AppResult<ReleaseAssetDelivery>>
 {
     /// <summary>Gets the catalogue slug.</summary>
     public required string Slug { get; init; }

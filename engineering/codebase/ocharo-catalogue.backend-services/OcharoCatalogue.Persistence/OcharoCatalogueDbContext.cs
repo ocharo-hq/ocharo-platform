@@ -13,6 +13,7 @@ public sealed class OcharoCatalogueDbContext(DbContextOptions<OcharoCatalogueDbC
     public DbSet<ProductRecord> Products => Set<ProductRecord>();
     public DbSet<ProductRevisionRecord> ProductRevisions => Set<ProductRevisionRecord>();
     public DbSet<CollectionRecord> Collections => Set<CollectionRecord>();
+    public DbSet<CollectionDeletionRecord> CollectionDeletions => Set<CollectionDeletionRecord>();
     public DbSet<MediaBlobRecord> MediaBlobs => Set<MediaBlobRecord>();
     public DbSet<SettingsRecord> Settings => Set<SettingsRecord>();
 
@@ -22,6 +23,8 @@ public sealed class OcharoCatalogueDbContext(DbContextOptions<OcharoCatalogueDbC
     public DbSet<CataloguePublicationRecord> CataloguePublications => Set<CataloguePublicationRecord>();
     public DbSet<CatalogueReleaseAssetRecord> CatalogueReleaseAssets => Set<CatalogueReleaseAssetRecord>();
     public DbSet<CatalogueReleaseFileRecord> CatalogueReleaseFiles => Set<CatalogueReleaseFileRecord>();
+    public DbSet<ProductReleaseRecord> ProductReleases => Set<ProductReleaseRecord>();
+    public DbSet<ProductReleaseImageRecord> ProductReleaseImages => Set<ProductReleaseImageRecord>();
 
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -69,6 +72,17 @@ public sealed class OcharoCatalogueDbContext(DbContextOptions<OcharoCatalogueDbC
             e.ToTable("catalogue_release_files");
             e.HasKey(x => x.Sha256);
         });
+        modelBuilder.Entity<ProductReleaseRecord>(e =>
+        {
+            e.ToTable("product_releases");
+            e.HasKey(x => x.Id);
+        });
+        modelBuilder.Entity<ProductReleaseImageRecord>(e =>
+        {
+            e.ToTable("product_release_images");
+            e.HasKey(x => new { x.ReleaseId, x.Sha256 });
+            e.HasOne<ProductReleaseRecord>().WithMany().HasForeignKey(x => x.ReleaseId);
+        });
         modelBuilder.Entity<ProductRecord>(e =>
         {
             e.ToTable("products");
@@ -87,6 +101,11 @@ public sealed class OcharoCatalogueDbContext(DbContextOptions<OcharoCatalogueDbC
             e.ToTable("collections");
             e.HasKey(x => x.Id);
             e.Property(x => x.Revision).IsConcurrencyToken();
+        });
+        modelBuilder.Entity<CollectionDeletionRecord>(e =>
+        {
+            e.ToTable("collection_deletions");
+            e.HasKey(x => x.Id);
         });
         modelBuilder.Entity<MediaBlobRecord>(e =>
         {

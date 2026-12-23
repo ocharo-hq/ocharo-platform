@@ -30,7 +30,7 @@ public sealed class DesignImageMatchTests : IAsyncDisposable
         var saved = await SaveAsync(images.Select(image => image.Sha256));
 
         saved.Should().BeTrue();
-        calls.Should().NotContain(nameof(ICatalogueRepository.GetProductsByMediaHashAsync));
+        calls.Should().NotContain(nameof(ICatalogueRepository.GetProductsAsync));
         calls.Should().OnlyHaveUniqueItems();
     }
 

@@ -27,7 +27,7 @@ public sealed class ReleaseUploadMemoryTests(ITestOutputHelper output) : IAsyncD
     public async Task Prepare_ShouldLeaveTheArtifactsOnDisk_WhenTheyAreLarge()
     {
         // Over a socket, as deployed: the in-memory test server copies every body it passes on.
-        host.Factory.UseKestrel(0);
+        host.Factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         host.Factory.StartServer();
         var seeder = new ReleaseSeeder(host.Factory.Services);
         await seeder.SeedProductAsync(81);

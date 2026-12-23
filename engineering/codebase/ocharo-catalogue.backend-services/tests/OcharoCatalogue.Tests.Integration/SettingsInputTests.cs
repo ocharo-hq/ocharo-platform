@@ -113,7 +113,7 @@ public sealed class SettingsInputTests
         var now = harness.Clock.GetUtcNow();
         await harness.Get<ICatalogueRepository>().InsertProductAsync(ProductProjections.ToRecord(product, 1, now, now), "Seed", Ct);
 
-        var feed = await harness.Feed.BuildAsync(locale, Ct);
+        var feed = await harness.FirstFeedAsync(locale);
 
         feed.Products.Should().ContainSingle().Which.GarmentName.Should().Be("Mantiya");
     }

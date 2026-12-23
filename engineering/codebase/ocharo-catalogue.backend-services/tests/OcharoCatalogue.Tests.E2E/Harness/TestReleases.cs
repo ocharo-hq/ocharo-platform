@@ -22,6 +22,6 @@ public sealed class TestReleases(CatalogueClient client)
     public Task<PublishedEdition> PublicAsync(string slug, string locale, Guid? releaseId, CancellationToken ct) =>
         client.SendAsync(new EditionGetBySlugQuery { Slug = slug, Locale = locale, ReleaseId = releaseId }, ct);
     public Task<IReadOnlyList<PublishedEditionSummary>> PublicListAsync(string locale, CancellationToken ct) => client.SendAsync(new EditionGetAllQuery { Locale = locale }, ct);
-    public Task<CataloguePublicAsset> PublicAssetAsync(string slug, string locale, Guid releaseId, string asset, CancellationToken ct) =>
-        client.SendAsync(new EditionAssetGetQuery { Slug = slug, Locale = locale, ReleaseId = releaseId, Asset = asset }, ct);
+    public Task<DownloadedAsset> PublicAssetAsync(string slug, string locale, Guid releaseId, string asset, CancellationToken ct) =>
+        client.SendAsync(new EditionAssetGetQuery { Slug = slug, Locale = locale, ReleaseId = releaseId, Asset = asset }, DownloadedAsset.ReadAsync, ct);
 }

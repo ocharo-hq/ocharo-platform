@@ -40,7 +40,7 @@ public sealed class PagePreviewRouteTests : IAsyncDisposable
         var previews = host.Factory.Services.GetRequiredService<PagePreviewStore>();
         var finish = new TaskCompletionSource<byte[]?>();
         var busy = Enumerable.Range(0, 34)
-            .Select(number => previews.GetAsync(number.ToString("x64"), _ => finish.Task, CancellationToken.None))
+            .Select(number => previews.OpenAsync(number.ToString("x64"), _ => finish.Task, CancellationToken.None))
             .ToArray();
 
         using var refused = await client.GetAsync(address);

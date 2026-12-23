@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Core.Policies;
 using OcharoCatalogue.Infrastructure.Catalogue.Designs.Mappers;
@@ -33,6 +34,20 @@ public static class ReleaseSelectionPolicy
     {
         return preparation.Products.TryGetValue(id, out var product)
             && ProductPublicationEligibility.Eligible(product, preparation.Design.Locale);
+    }
+
+    /// <summary>Gets the products the design names that its release leaves out, each with why.</summary>
+    /// <param name="preparation">The design read for preparation.</param>
+    public static IReadOnlyList<ExcludedProduct> Excluded(PreparationContext preparation)
+    {
+        // A product that is gone never gets here: without it the design has no fingerprint to prepare against.
+        return preparation.References
+            .Select(id => (Id: id, Reason: ProductPublicationEligibility.ExclusionReason(
+                preparation.Products[id],
+                preparation.Design.Locale)))
+            .Where(product => product.Reason is not null)
+            .Select(product => new ExcludedProduct(product.Id, product.Reason!))
+            .ToArray();
     }
 
     /// <summary>Gets the products a PDF page shows: those it names, else the owners of the images it places.</summary>

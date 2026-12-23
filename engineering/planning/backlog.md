@@ -103,7 +103,6 @@ The reader serves only explicitly published releases; see [catalogue outputs](..
 
 | Item | Type | Notes |
 |---|---|---|
-| Catalogue public request limit | engineering | The published reader and public feed have no per-address limit; Brand's and Desk's public routes have one. |
 | Saved catalogue page titles | fix | Saved page titles keep their old text; reproduce before fixing. |
 | Catalogue test timeouts | engineering | Some Catalogue frontend tests run near Vitest's 5 s default under load; Desk, Events and Trends set 20 s. |
 | Catalogue and Desk ownership | engineering | Reconcile Catalogue and authenticated Desk product and edition ownership through an explicit migration; no cross-store writes or synchronization exist. |

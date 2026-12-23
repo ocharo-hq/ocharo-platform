@@ -11,11 +11,14 @@ Catalogue commands and queries through the host's mediator and stores, below HTT
   (the gallery and editions lists), `StoredDesignTests` (a stored design today's rules refuse), `DesignImageMatchTests`
   (images and their products), `PagePreviewStoreTests` (decodes at once and per page), `FilesReleaseTests` and
   `FilesMediaStoreTests` (the stores on WoD Files).
+- Product releases: `SystemProductReleaseTests` (the first one: made once by several boots, whole or not at all, never
+  empty), `ProductReleaseRetentionTests` (which ones keep their content).
 - Import and export: `ImportExportTests`, `WorkspaceImportRuleTests`, `JsonExportTests`.
 - Storage: `PersistenceContractTests` (range writes, insert if absent, narrowed reads), `ConcurrentWriteTests` (two
-  writes at once), `CatalogueReadCostTests` (which reads a question costs), `CatalogueMigrationSetTests` (the
-  baseline's Apply and Rollback rerun and invert, history bypassed), `LegacySqliteImportTests` (the one-time SQLite
-  copy: verified copy and retire, dry run, refusal on a diverged row, rerun, a store made before Files).
+  writes at once), `CatalogueReadCostTests` (which reads a question costs), `CatalogueMigrationSetTests` (each
+  script's Apply and Rollback rerun and invert over stored rows, and the release before it keeps writing),
+  `LegacySqliteImportTests` (the one-time SQLite copy: verified copy and retire, dry run, refusal on a diverged row,
+  rerun, a store made before Files).
 - `CatalogueLogEventTests`: the publish, withdraw, import and file id events.
 
 Prerequisites: the .NET 11 SDK and Docker. `CatalogueHarness` gives each test a fresh PostgreSQL database (from

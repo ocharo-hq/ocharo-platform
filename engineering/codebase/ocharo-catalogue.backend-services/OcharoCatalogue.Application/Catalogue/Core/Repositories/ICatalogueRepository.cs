@@ -17,12 +17,6 @@ public interface ICatalogueRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<IReadOnlyList<ProductRecord>> GetProductsAsync(ProductCriteria criteria, CancellationToken ct);
 
-    /// <summary>Gets the product rows whose document text holds <paramref name="sha256"/>.</summary>
-    /// <remarks>Read the document to confirm the hash is one of its images.</remarks>
-    /// <param name="sha256">The media SHA-256; a value of another shape matches nothing.</param>
-    /// <param name="ct">The token that cancels the read.</param>
-    Task<IReadOnlyList<ProductRecord>> GetProductsByMediaHashAsync(string sha256, CancellationToken ct);
-
     /// <summary>Gets which of <paramref name="hashes"/> are images of a product, reading each product once.</summary>
     /// <param name="hashes">The media SHA-256 values.</param>
     /// <param name="ct">The token that cancels the read.</param>
@@ -111,15 +105,21 @@ public interface ICatalogueRepository
         int? expectedRevision,
         CancellationToken ct);
 
-    /// <summary>Deletes a collection when its stored revision equals <paramref name="expectedRevision"/>.</summary>
+    /// <summary>Deletes a collection at the revision the caller saw, and records who deleted what.</summary>
     /// <remarks>A missing collection fails as not found, a stale revision as a conflict.</remarks>
     /// <param name="id">The collection id.</param>
     /// <param name="expectedRevision">The revision the caller saw.</param>
+    /// <param name="now">The current time.</param>
     /// <param name="ct">The token that cancels the write.</param>
     Task DeleteCollectionAsync(
         string id,
         int expectedRevision,
+        DateTimeOffset now,
         CancellationToken ct);
+
+    /// <summary>Gets every deleted collection as it was, the latest deletion first.</summary>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlyList<CollectionDeletionRecord>> GetCollectionDeletionsAsync(CancellationToken ct);
 
     /// <summary>Finds a stored file by its SHA-256; null when unknown.</summary>
     /// <param name="sha256">The file's SHA-256.</param>

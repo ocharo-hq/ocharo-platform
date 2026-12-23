@@ -48,7 +48,12 @@ public sealed partial class ReleasePublishCommandHandler(
             published.Id,
             published.DesignId,
             published.Locale);
-        return AppResult<CatalogueReleaseSummary>.Ok(ReleaseSummaries.ToSummary(published));
+
+        // Published just now, it is the current one, and nothing it was prepared from had changed.
+        return AppResult<CatalogueReleaseSummary>.Ok(ReleaseSummaries.ToSummary(
+            published,
+            true,
+            false));
     }
 
     [LoggerMessage(EventId = 8287, Level = LogLevel.Information,

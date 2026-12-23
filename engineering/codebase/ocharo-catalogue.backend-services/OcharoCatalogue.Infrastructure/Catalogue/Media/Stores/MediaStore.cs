@@ -159,7 +159,6 @@ public sealed class MediaStore(
             ? new MediaFile(
                 record.Sha256,
                 record.ContentType,
-                record.ByteLength,
                 stream)
             : null;
     }

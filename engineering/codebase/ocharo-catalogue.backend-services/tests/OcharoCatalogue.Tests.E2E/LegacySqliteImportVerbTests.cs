@@ -68,6 +68,11 @@ public sealed class LegacySqliteImportVerbTests : IAsyncLifetime
         (await asset.Content.ReadAsByteArrayAsync()).Should().Equal(pdf);
         (await owner.GetStringAsync("/api/catalogue/products")).Should().Contain(PublishedEditionFixture.ProductId);
 
+        // The host booted before the copy, so the import makes the first product release.
+        var feed = await anonymous.GetAsync("/api/public/catalogue?locale=en");
+        feed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await feed.Content.ReadAsStringAsync()).Should().Contain(PublishedEditionFixture.ProductId);
+
         var (rerun, current) = await RunAsync(host);
         rerun.Should().Be(0);
         current.GetProperty("status").GetString().Should().Be("current");

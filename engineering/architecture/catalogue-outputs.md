@@ -5,16 +5,16 @@
 > Desk's side of catalogue authoring: Commerce and DesignDocuments. It is not the canonical writer. The Catalogue
 > app is the base of Ocharo's Catalogue service and its one writer (E3, settled with the owner 2026-11-10;
 > [Catalogue architecture](catalogue/architecture.md)). This document stays as the record of what Desk built until
-> both retire, and of the three things the Catalogue service ports from it first: the release gate for the product
-> feed, per-image rights approval, and who saved and who published.
+> both retire, and of the three things the Catalogue service ports from it: the release gate for the product feed
+> and who saved and who published, both ported 2026-12-23, and per-image rights approval.
 
 ## Port to the Catalogue service
 
 | From Desk | Where it lives here | State in the Catalogue app |
 |---|---|---|
-| Release gate for the product feed | [Preparation, release and history](#preparation-release-and-history) | the feed serves the current active, eligible products, with no release in between |
+| Release gate for the product feed | [Preparation, release and history](#preparation-release-and-history) | ported: the feed serves the live product release ([contracts](catalogue/architecture.md#contracts)) |
 | Per-image rights approval | [Copy, prices and media](#copy-prices-and-media): only approved, non-reference media qualifies | images carry no rights state |
-| Who saved and who published | immutable revisions and owner publication | revisions name no author |
+| Who saved and who published | immutable revisions and owner publication | ported: `savedBy`, `preparedBy`, `publishedBy` and `withdrawnBy`; older rows name nobody |
 
 Desk keeps a brand's products in one JSON snapshot rewritten on every save, typed with the Catalogue app's own
 types; nothing in it moves as data. `LegacyCommerceReader` reads only the retired SQLite files.

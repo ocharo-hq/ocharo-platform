@@ -8,10 +8,17 @@ namespace OcharoCatalogue.Tests.Harness;
 /// a failure throws <see cref="CatalogueRejection"/>.</summary>
 public sealed class CatalogueClient(IServiceProvider services)
 {
-    public async Task<T> SendAsync<T>(IRequest<AppResult<T>> request, CancellationToken ct = default) where T : notnull
+    public Task<T> SendAsync<T>(IRequest<AppResult<T>> request, CancellationToken ct = default) where T : notnull
+    {
+        return SendAsync(request, Task.FromResult, ct);
+    }
+
+    /// <summary>Sends a request and reads its answer before the scope ends, as a response body is.</summary>
+    public async Task<TRead> SendAsync<T, TRead>(IRequest<AppResult<T>> request, Func<T, Task<TRead>> read, CancellationToken ct = default)
+        where T : notnull
     {
         await using var scope = services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<ISender>().SendAsync(request, ct);
-        return result.Match(success => success.Data, failure => throw new CatalogueRejection(failure.Error));
+        return await read(result.Match(success => success.Data, failure => throw new CatalogueRejection(failure.Error)));
     }
 }

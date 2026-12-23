@@ -117,16 +117,13 @@ public sealed class PersistenceContractTests
 
         (await products.GetKnownMediaHashesAsync([hash, unknown, hash], Ct)).Should().BeEquivalentTo([hash]);
         (await products.GetKnownMediaHashesAsync([], Ct)).Should().BeEmpty();
-        (await products.GetProductsByMediaHashAsync(hash, Ct)).Should().ContainSingle(product => product.Id == PublishedEditionFixture.ProductId);
-        (await products.GetProductsByMediaHashAsync(unknown, Ct)).Should().BeEmpty();
-        (await products.GetProductsByMediaHashAsync("%", Ct)).Should().BeEmpty();
         (await products.GetProductMediaHashesAsync([unknown, hash, hash], Ct)).Should().BeEquivalentTo([hash]);
         (await products.GetProductMediaHashesAsync([], Ct)).Should().BeEmpty();
         (await designs.PublicReleasesByMediaHashAsync(hash, Ct)).Should().ContainSingle(release => release.Id == releaseId);
         (await designs.PublicReleasesByMediaHashAsync(unknown, Ct)).Should().BeEmpty();
         (await designs.PublicReleasesByMediaHashAsync("%", Ct)).Should().BeEmpty();
         (await designs.PublishedLocalesAsync(PublishedEditionFixture.Slug, Ct)).Should().BeEquivalentTo([PublishedEditionFixture.Locale]);
-        (await designs.ReleasesAsync(designId, Ct)).Should().ContainSingle(release => release.Id == releaseId && release.PublishedAtUtc != null);
+        (await designs.ReleasesAsync(designId, Ct)).Should().ContainSingle(release => release.IsCurrent && release.Record.Id == releaseId && release.Record.PublishedAtUtc != null);
         (await designs.RevisionsAsync(designId, Ct)).Should().ContainSingle(revision => revision.Id == designId && revision.Revision == 1);
 
         await harness.Releases.WithdrawAsync(designId, 1, Ct);
@@ -157,7 +154,7 @@ public sealed class PersistenceContractTests
     {
         await using var harness = await CatalogueHarness.CreateAsync();
         var design = await harness.Designs.SaveAsync(null, new("Spring", Snapshot("spring")), Ct);
-        var fingerprint = DesignFingerprint.Create([], null, []);
+        var fingerprint = DesignFingerprint.Create([], null, [])!;
         var shas = Enumerable.Range(0, 20).Select(number => number.ToString("x64")).ToArray();
 
         foreach (var sha in shas)
@@ -175,7 +172,10 @@ public sealed class PersistenceContractTests
 
         var designs = harness.Get<IDesignRepository>();
         (await designs.ReleasesAsync(design.Id, Ct)).Should().HaveCount(40);
-        (await designs.AssetAsync(shas[0], Ct))!.Bytes.Should().Equal(1, 2, 3);
+        await using var asset = (await designs.OpenAssetAsync(shas[0], Ct))!.Content;
+        var bytes = new byte[asset.Length];
+        await asset.ReadExactlyAsync(bytes, Ct);
+        bytes.Should().Equal(1, 2, 3);
         (await designs.ReleaseFileAsync(shas[0], Ct))!.FileId.Should().Be("file");
     }
 
@@ -188,10 +188,10 @@ public sealed class PersistenceContractTests
         await harness.Collections.SaveAsync(null, input, Ct);
         await harness.Collections.SaveAsync("wave-1", input with { ExpectedRevision = 1 }, Ct);
 
-        var stale = (await FluentActions.Awaiting(() => repository.DeleteCollectionAsync("wave-1", 1, Ct)).Should().ThrowAsync<AppException>()).Which;
+        var stale = (await FluentActions.Awaiting(() => repository.DeleteCollectionAsync("wave-1", 1, harness.Clock.GetUtcNow(), Ct)).Should().ThrowAsync<AppException>()).Which;
         var kept = await repository.FindCollectionAsync("wave-1", Ct);
-        await repository.DeleteCollectionAsync("wave-1", 2, Ct);
-        var gone = (await FluentActions.Awaiting(() => repository.DeleteCollectionAsync("wave-1", 2, Ct)).Should().ThrowAsync<AppException>()).Which;
+        await repository.DeleteCollectionAsync("wave-1", 2, harness.Clock.GetUtcNow(), Ct);
+        var gone = (await FluentActions.Awaiting(() => repository.DeleteCollectionAsync("wave-1", 2, harness.Clock.GetUtcNow(), Ct)).Should().ThrowAsync<AppException>()).Which;
 
         stale.Error.Type.Should().Be(AppErrorType.Conflict);
         kept!.Revision.Should().Be(2);

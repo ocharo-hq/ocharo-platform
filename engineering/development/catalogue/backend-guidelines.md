@@ -5,7 +5,8 @@ commands, queries and models, Infrastructure the handlers, which return `AppResu
 deep validation (product input, design snapshots, artifacts) throws `AppException` and the SDK's exception-to-result
 interceptor returns it as the failure. Repo deltas: revision-checked saves, lazily resolved paths (connection string and
 blob root) so hosts/tests can override them, data-keyed dictionaries serialized with their keys as stored, and the
-public feed's frozen wire shape (`Publishing/Serializers/PublicFeedJson.cs`).
+public feed's own JSON: no envelope, null fields written, only an unset `retail` price left out
+(`Publishing/Serializers/PublicFeedJson.cs`). Marketing and the Blog read it, so a changed field ships with them.
 
 Storage: PostgreSQL schema `catalogue` of the product database (`ConnectionStrings:Database`), shared with Desk,
 Identity and Studio. The bespoke SQL set `OcharoCatalogue.Persistence/Migrations/` owns it; EF Core only maps it, so a

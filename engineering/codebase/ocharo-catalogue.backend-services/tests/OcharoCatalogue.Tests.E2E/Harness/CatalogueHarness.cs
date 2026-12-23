@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Time.Testing;
 using OcharoCatalogue.Api.Configurations;
+using OcharoCatalogue.Application.Catalogue.Publishing.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
 using SkiaSharp;
 
 namespace OcharoCatalogue.Tests.Harness;
@@ -58,8 +60,16 @@ public sealed class CatalogueHarness : IAsyncDisposable
     public TestFeed Feed => new(Client);
     public TestDesigns Designs => new(Client);
     public TestReleases Releases => new(Client);
+    public TestProductReleases ProductReleases => new(Client);
     public TestExports Exports => new(Client);
     public TestImporter Importer => new(Client);
+
+    /// <summary>Makes the first product release as a boot does, reading no image, then reads the feed.</summary>
+    public async Task<PublicCatalogue> FirstFeedAsync(string locale)
+    {
+        await Get<SystemProductReleaseService>().EnsureAsync(CancellationToken.None);
+        return await Feed.BuildAsync(locale, CancellationToken.None);
+    }
 
     public async ValueTask DisposeAsync()
     {

@@ -10,6 +10,7 @@ public sealed record PublicCatalogue(
     string Currency,
     string Locale,
     DateTimeOffset GeneratedAt,
+    PublicProductRelease Release,
     string? PriceNote,
     IReadOnlyList<GarmentTypeDefinition> GarmentTypes,
     IReadOnlyList<PublicCollection> Collections,

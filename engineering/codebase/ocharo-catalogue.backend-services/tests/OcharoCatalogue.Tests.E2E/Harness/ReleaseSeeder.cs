@@ -4,6 +4,7 @@ using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Designs.Models;
 using OcharoCatalogue.Application.Catalogue.Media.Services;
+using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Application.Catalogue.Publishing.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
@@ -24,6 +25,8 @@ public sealed class ReleaseSeeder(IServiceProvider services)
     public TestDesigns Designs => new(client);
 
     public TestReleases Releases => new(client);
+
+    public TestProductReleases ProductReleases => new(client);
 
     /// <summary>Stores one image per shade and an approved product that shows them all.</summary>
     public async Task<IReadOnlyList<MediaBlobRecord>> SeedProductAsync(params byte[] shades)
@@ -65,6 +68,13 @@ public sealed class ReleaseSeeder(IServiceProvider services)
             "Seed",
             CancellationToken.None);
         return images;
+    }
+
+    /// <summary>Stores an approved product and publishes the first product release with it.</summary>
+    public async Task<ProductReleaseSummary> PublishProductAsync(params byte[] shades)
+    {
+        await SeedProductAsync(shades.Length == 0 ? [81] : shades);
+        return await ProductReleases.PublishNowAsync();
     }
 
     /// <summary>Saves a design with one web page and one PDF page.</summary>

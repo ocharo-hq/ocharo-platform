@@ -26,18 +26,18 @@ public sealed partial class PagePreviewStore(
         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
     });
 
-    /// <summary>Gets a page's preview, made from its image on the first call; null when there is no image.</summary>
-    /// <remarks>A call beyond the queue fails as too many requests, naming when to come back.</remarks>
+    /// <summary>Opens a page's preview, made from its image on the first call; null when there is no image.</summary>
+    /// <remarks>Seekable; the caller disposes it. A call beyond the queue is told when to come back.</remarks>
     /// <param name="sha256">The page image's SHA-256.</param>
     /// <param name="readPage">Reads the page image; called only when the preview has to be made.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    public async Task<byte[]?> GetAsync(
+    public async Task<Stream?> OpenAsync(
         string sha256,
         Func<CancellationToken, Task<byte[]?>> readPage,
         CancellationToken ct)
     {
         var path = $"page-previews/{sha256[..2]}/{sha256}-{options.Value.PreviewSize}.webp";
-        if (await ReadAsync(path, ct) is { } stored)
+        if (await blobs.OpenReadAsync(path, ct) is { } stored)
         {
             return stored;
         }
@@ -53,7 +53,7 @@ public sealed partial class PagePreviewStore(
         try
         {
             // A call that waited behind the same page finds its preview made.
-            return await ReadAsync(path, ct) ?? await MakeAsync(
+            return await blobs.OpenReadAsync(path, ct) ?? await MakeAsync(
                 path,
                 readPage,
                 ct);
@@ -71,20 +71,7 @@ public sealed partial class PagePreviewStore(
         turns.Dispose();
     }
 
-    private async Task<byte[]?> ReadAsync(string path, CancellationToken ct)
-    {
-        await using var stream = await blobs.OpenReadAsync(path, ct);
-        if (stream is null)
-        {
-            return null;
-        }
-
-        var bytes = new byte[stream.Length];
-        await stream.ReadExactlyAsync(bytes, ct);
-        return bytes;
-    }
-
-    private async Task<byte[]?> MakeAsync(
+    private async Task<Stream?> MakeAsync(
         string path,
         Func<CancellationToken, Task<byte[]?>> readPage,
         CancellationToken ct)
@@ -109,7 +96,7 @@ public sealed partial class PagePreviewStore(
             LogPreviewNotKept(exception);
         }
 
-        return made;
+        return new MemoryStream(made, false);
     }
 
     [LoggerMessage(EventId = 8290, Level = LogLevel.Warning,

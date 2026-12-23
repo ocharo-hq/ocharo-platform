@@ -71,7 +71,7 @@ public interface IDesignRepository
     /// <summary>Gets the summaries of a design's prepared releases, newest first, without their documents.</summary>
     /// <param name="designId">The design id.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    Task<IReadOnlyList<CatalogueReleaseSummary>> ReleasesAsync(Guid designId, CancellationToken ct);
+    Task<IReadOnlyList<StoredRelease>> ReleasesAsync(Guid designId, CancellationToken ct);
 
     /// <summary>Gets every prepared release of the designs with its document, newest first.</summary>
     /// <param name="designIds">The design ids.</param>
@@ -155,10 +155,16 @@ public interface IDesignRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<IReadOnlyList<CatalogueReleaseRecord>> PublicReleasesByMediaHashAsync(string sha256, CancellationToken ct);
 
-    /// <summary>Finds an artifact whose bytes the database holds; null when unknown.</summary>
+    /// <summary>Opens an artifact whose bytes the database holds; null when it holds none.</summary>
+    /// <remarks>The content is read while this repository lives, one read at a time.</remarks>
     /// <param name="sha256">The artifact's SHA-256.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    Task<CatalogueReleaseAssetRecord?> AssetAsync(string sha256, CancellationToken ct);
+    Task<ReleaseAssetContent?> OpenAssetAsync(string sha256, CancellationToken ct);
+
+    /// <summary>Gets which of <paramref name="hashes"/> name artifacts whose bytes the database holds.</summary>
+    /// <param name="hashes">The SHA-256 of each artifact.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    Task<IReadOnlySet<string>> HeldAssetsAsync(IReadOnlyCollection<string> hashes, CancellationToken ct);
 
     /// <summary>Finds the WoD Files id of a release artifact; null while only the database holds it.</summary>
     /// <param name="sha256">The artifact's SHA-256.</param>
