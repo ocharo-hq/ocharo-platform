@@ -1,6 +1,6 @@
 # Deployment and local runtime
 
-*Last updated: 2026-11-22*
+*Last updated: 2026-12-23*
 
 ## Artifacts and ownership
 
@@ -14,8 +14,8 @@ native dependencies and incompatible native/managed library versions before the 
 
 Compose names the local stack `brand-workspace`. PostgreSQL stores its data in the
 `brand-workspace_postgres-data` volume. A one-shot `migrate` service runs the API's `migrate` verb;
-both ordinary hosts wait for its successful completion. The API also applies pending migrations as it starts
-(nothing is pending by then); the executing worker installs only its own queue schema.
+both ordinary hosts wait for its successful completion. The API, `Production` here, only verifies the schema as it
+starts; the executing worker installs only its own queue schema.
 The API's separate `brand-workspace_data-protection-keys` volume preserves protected sessions across
 process replacement. Its image directory belongs to the unprivileged runtime user.
 
@@ -93,10 +93,9 @@ local container startup.
 
 ## Schema and harmless queue diagnostics
 
-The API applies the schema as it starts, before it listens: embedded SQL migrations through the shared SDK
-runner under a PostgreSQL advisory lock, then the provider-owned Hangfire schema. Readiness therefore never
-precedes them; an unreachable database is retried ten times, two seconds apart, and any other failure aborts
-startup, so a rollout stops on an unmigrated schema. The same steps run explicitly, without serving:
+The `migrate` verb applies the schema, without serving: embedded SQL migrations through the shared SDK runner under a
+PostgreSQL advisory lock. It runs before any restart: `deploy.yml`'s `migrate` items on a target, the one-shot
+`migrate` service in Compose.
 
 ```bash
 dotnet run --project BrandWorkspace.Api --no-launch-profile -- migrate
@@ -105,6 +104,11 @@ dotnet run --project BrandWorkspace.Api --no-launch-profile -- migrate
 That command runs from the backend directory with `ConnectionStrings__Database` configured.
 The access migration includes framework-generated Identity DDL; Identity does not run a second
 migration system. Re-running verifies source integrity.
+
+A deployed host only verifies before it listens and refuses to start on an older schema, so a rollout stops there; a
+local run (`Development` without `DEPLOY_ENVIRONMENT`) applies pending migrations as it starts. Desk tries an
+unreachable database 10 times, 2 seconds apart. The jobs worker applies none of Desk's migrations: it refuses to start
+on a database without Desk's tables, and installs Hangfire's queue schema itself.
 
 Client-only diagnostics run from the worker image without starting a worker server:
 
@@ -134,7 +138,7 @@ organization API boundary and requires current membership.
 | Vue development | HTTPS 8378 |
 | Packaged API and SPA | HTTP 8377; optional HTTPS 8376; loopback only |
 | PostgreSQL | 8270, loopback only |
-| Events smoke (`events-e2e-smoke.sh`): Identity, SCFD, Events, Ocharo Events, PostgreSQL | 18450 to 18454, loopback, only while it runs |
+| Events smoke ([scripts](../scripts/scripts.md#events-end-to-end-smoke)) | 18450 to 18454, loopback, only while it runs |
 | Worker | No HTTP listener |
 
 Use the shared [port ledger](../../../../../../../../../conventions/deployment/hosting/ports.md) when adding services.
@@ -154,14 +158,17 @@ every write answers 403. The snapshot lives in the ignored `.local/events-replay
 
 `publish-docker-image.yml` is the Wheelhouse marker and the only CI file: it calls the shared `delivery.yml` of
 `wod-platform.pipelines`, pinned to `v0.18.0`, with the checks below. A
-docs-only push builds nothing; any other runs the checks whose paths changed (each app's frontend and backend; the image
-worker's tests; the deployment composition) and every check when a shared file changes. A `renovate/**` push, such as
-Renovate's bump of the pinned Identity image's tag, runs the checks and publishes nothing; Renovate fast-forwards `main`
-once they pass. Publication then builds the services in `deploy.yml` that
-changed, as `ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue}`; `identity` is WoD's public
-Identity image, pinned by tag, and builds nothing; CI itself builds no image. Jobs fetch only the LFS files under `engineering/codebase/`. Work happens on `main` and short-lived
-branches only: a `main` build releases `vX.Y.Z` with `ocharo-platform-release.tar.gz` and reaches dev
-automatically; any other branch builds a candidate that reaches dev only by hand.
+docs-only push builds nothing; any other runs the checks whose paths changed, and every check when a shared file
+changes: each app's frontend and backend (Trends included, though `deploy.yml` has no service for it), the image
+worker's tests, the scripts' tests, the descriptor validation and the Compose rendering of the deployment files. Backend
+checks skip the web app build (`BuildSpa=false`). Renovate is not installed on `ocharo-hq`, so version bumps, the
+pinned Identity tag's included, are manual; a `renovate/**` push would run the checks and publish nothing. Publication
+then builds the services in `deploy.yml` that changed, as
+`ghcr.io/ocharo-hq/ocharo-platform/{desk,jobs,image-worker,brand,catalogue,events}`; `identity` is WoD's public Identity
+image, pinned by tag, and builds nothing; CI itself builds no image. Jobs fetch only the LFS files under
+`engineering/codebase/`. Work happens on `main` and short-lived branches only: a `main` build releases `vX.Y.Z` with
+`ocharo-platform-release.tar.gz` and reaches dev automatically; any other branch builds a candidate that reaches dev
+only by hand.
 Wheelhouse deploys that bundle; PostgreSQL, settings and the volumes come from its targets.
 CI restores and image builds read the WoD SDK packages from GitHub Packages with the repository secret
 `WOD_PACKAGES_TOKEN`; an image build, local Compose included, takes it as the BuildKit secret `wod_packages_token`.
@@ -190,7 +197,7 @@ a required key, and Wheelhouse checks each saved value against its type and keep
 | `brand` | `brand`, public | `AllowedHosts`, `Deployment:TrustedProxies` | derived by Wheelhouse |
 | `catalogue` | `catalogue`, public | `AllowedHosts`, `Deployment:TrustedProxies` (1 GB memory) | derived by Wheelhouse |
 | `events` | `events`, signed in | `AllowedHosts`, `Deployment:TrustedProxies` | derived by Wheelhouse |
-| | | `Files:BaseUrl` (`url`), `Files:ApiKey` (secret), both optional | the owner, once the Files `scfd` tenant's read-only key (`files.read`) exists: WoD Files' address and that key serve SCFD's stored copy of an event's image through the service's image route; with either missing, or Files failing, the route answers 302 to the image's own https source link (else 404), so a card keeps its source photo until the copy is served ([events](events/events.md)) |
+| | | `Files:BaseUrl` (`url`), `Files:ApiKey` (secret): optional as a pair | the owner, once the Files `scfd` tenant's read-only key (`files.read`) exists: WoD Files' https address and that key serve SCFD's stored copy of an event's image through the service's image route; one without the other refuses the boot and the config check; with neither, or Files failing, the route answers 302 to the image's own https source link (else 404), so a card keeps its source photo until the copy is served ([events](events/events.md)) |
 | `identity` | `identity`, public | `DatabaseSettings:ConnectionString` | the target's PostgreSQL |
 | | | `Identity:Server:Issuer` | linked to `Sites:identity:Url`, the identity site's origin |
 | | | signing, encryption and Data Protection certificates, the token key, the one-time-code key, the webhook secret and client 0's (`desk`) secret | generated by Wheelhouse on the first deploy |
@@ -199,15 +206,16 @@ a required key, and Wheelhouse checks each saved value against its type and keep
 
 - `AllowedHosts` holds the site's hosts, the service's platform name and `localhost` for health probes.
 - The image worker's pinned U-2-Net model ships in its image, about 176 MB, checksum-checked at build, so no environment
-  provisions a volume. The model loads as the worker starts; a failed load logs an error and `/health/ready` answers 503.
+  provisions a volume. The model loads as the worker starts; one that cannot load logs why, and the process exits with
+  code 3.
 - Desk reaches the image worker over plain HTTP at its platform name (`AllowPrivateNetworkHttp`), the way the ingress
   reaches every service. The bare name `image-worker` isn't used: one `platform` network holds every environment's
   services, so that alias would answer with any of their workers.
 - `DataProtection:KeysPath` is the `keys` volume, `/var/lib/brand-workspace/keys`.
 - `Deployment:TrustedProxies` names the ingress's address on the server's `platform` network. Forwarded headers
   from any other sender are ignored, so without it sign-in fails behind the TLS-terminating ingress.
-- `jobs` declares `dependsOn: [desk]`: it refuses to start before the schema exists, and Desk reports
-  healthy only after migrating.
+- `jobs` declares `dependsOn: [desk]`: it refuses to start on a database without Desk's tables, which Desk's `migrate`
+  item makes before any restart, and it starts after Desk is healthy.
 - `identity` runs WoD's Identity image `0.5.39`, with trusted contacts on. Its `migrate` item (`identity` set, Ocharo's database) runs before it
   restarts, then its `configCheck:` item (`dotnet Identity.Api.dll config check`, Wheelhouse v0.12) checks the settings
   the deploy applies, so a refused or retired key stops the deploy while the running release keeps serving. Wheelhouse
@@ -257,8 +265,8 @@ a required key, and Wheelhouse checks each saved value against its type and keep
   `AllowPrivateNetworkTargets`, and `RequireHttps` off. Desk's token deny list lives in `cache.distributed_cache`.
 - Redirect URIs are owner keys: the descriptor has no URL template, and `Sites:<site>:Url` is the bare origin, which
   Identity registers verbatim and matches exactly against `{origin}/api/identity/callback` and `{origin}/`.
-- Marketing, Editorial and Studio register with their own cutover: their sites live in other repositories, and a `from:`
-  names only a key or a site this descriptor declares (pipelines `v0.15.0`).
+- Marketing, Editorial and Studio are clients 3 to 5, their redirect URIs typed too: their sites live in other
+  repositories, and a `from:` to `{ repository, key }` gives only the bare origin as well.
 - Desk's BFF keeps sign-in sessions in its own database: the be sdk's PostgreSQL `IDistributedCache`, table
   `cache.distributed_cache` from the `distributed_cache` migration set, which Desk applies with its own schema. With
   the key ring on the `keys` volume, a restart or deploy keeps everyone signed in.
@@ -281,8 +289,9 @@ fragment:
 
 - Dev and prod values are each environment's site URL as Wheelhouse binds it, such as Desk's own `app` site for
   `OcharoApps:Desk`.
-- A key left unset keeps the build-time `VITE_OCHARO_*` value, else the local-run `localhost` address, so set every
-  key the menu should link to on a deployed target.
+- A key left unset keeps the build-time `VITE_OCHARO_*` value. With neither, Desk leaves that app out of the menu, and
+  only its development build uses the local-run `localhost` address. Brand, Catalogue and Events still fall back to that
+  address in every build, so on a deployed target set every key a menu should link to.
 - Desk leaves out a malformed value and logs a startup warning naming the setting; the menu omits that app.
 - A changed address takes effect on the next page load; no rebuild or redeploy of the image is needed.
 
@@ -314,55 +323,9 @@ dotnet Events.Api.dll workflow put --owner-org <Ocharo's organization id> --spec
 
 ## Checks
 
-Two local checks need Docker and touch no deployed host. `check.sh` probes the packaged Desk stack
-([above](#start-the-packaged-stack)). `events-e2e-smoke.sh` drives one event through the three services that carry
-Ocharo's events, so a break in any hand-over shows before a deploy (E29).
-
-### Events end-to-end smoke
-
-```bash
-engineering/scripts/events-e2e-smoke.sh
-```
-
-It exits `0` and prints the event's title, start and end dates, city, source link and status, or exits `1` naming the
-step that broke and the last log lines of each service. A run takes about 30 seconds on cached images, several minutes
-after a service's code changed.
-
-- Needs Docker, `python3` (3.9+), `openssl` and `uuidgen`. Every secret and certificate is generated for the run; no real
-  key, token or account is read. The script builds `ocharo-e2e-{harvest,events,ocharo-events}:local` from the working
-  trees of SCFD (`wow-two-sdk-beta.harvest`), WoW2 Events (`wow-two-sdk-beta.events`) and this repository, and starts
-  Ocharo's Identity at the tag `deploy.yml` pins.
-- What runs, as containers named `ocharo-e2e-*` on the network `ocharo-e2e-net`: `db` (PostgreSQL 18, one database each
-  for `identity`, `harvest`, `events`, `ocharo_events`), `identity`, `scfd`, `events` and `ocharo-events`. Each service
-  serves HTTPS on 8443 under its container name, the address Identity registers, validates and issues tokens for; the
-  run's own CA is the only root they trust. Loopback ports: `E2E_PORT_BASE` (default 18450) to +4 for Identity, SCFD,
-  Events, Ocharo Events and PostgreSQL. SCFD's worker is off, so nothing is fetched from the internet.
-- The steps: sign the test owner up at Identity, make the owner the instance admin (`admin create --user-id`) and create
-  Ocharo's organization with a preset id; `ocharo setup --group afisha --group anons --group caex --group uzexpocentre
-  --selector` on SCFD; SCFD starts with `Harvest:ServiceAccess` on, so its API takes Identity's tokens only; Events gets
-  its migration, `catalog ensure ocharo-fashion`, `workflow put --spec -` with `events/ocharo-workflow.json`, and the one
-  intake source `ocharo-events` (`Filter: selector:ocharo-events`, review `auto`), then `intake check`; Ocharo Events
-  starts as Identity client `ocharo-events`.
-- The record: the driver puts one capture of a `www.afisha.uz` page through SCFD's operator capture route
-  (`POST /api/posts/captures`), reads SCFD's selector pull and expects `post.new` with a `match` verdict, polls Events'
-  intake once (`POST /api/events/v1/intake/poll`) as the owner, then signs in to Ocharo Events through Identity's code
-  flow and reads `GET /api/organizations/{id}/events-api/api/events/v1/catalogs/ocharo-fashion/tracking`.
-  Asserted: title, start date (45 days ahead, 19:00 +05:00), city `Tashkent`, source link, status `candidate` (the event is
-  untracked, so it takes the workflow's default stage) and review `published`.
-- Tagging: a post reaches the selector only once it carries model tags (`type:event`, `domain:style-fashion…`, no
-  `timeframe:past`), and a local host has no model provider. The fixture (`events-e2e-fixture.json`) carries the tags,
-  tier `smallModel`, in the envelope it posts to the operator capture route, which is how SCFD's own selector contract
-  test seeds them. The check therefore covers the selector, delivery, Events' intake and mapping and the Ocharo
-  routes, not the tagging model or its prompt.
-- The poll runs as the owner, not as a service: Events polls only the sources whose catalog the caller's organization
-  owns, so a service token polls none. The script redeems the owner's code with client `ocharo-events` and exchanges
-  it for an `events.admin` token, as the app's own client does for a session.
-- Cleanup, also on failure or Ctrl+C: `docker rm -f` of every container by name, the network, the temporary files, then
-  a check that `docker ps -a` lists no `ocharo-e2e-*` and `lsof` shows nothing listening on the five ports; a leftover
-  fails the run. The script starts no process of its own on the Mac.
-- Options: `E2E_SKIP_BUILD=1` reuses the images, `E2E_HARVEST_REPO` and `E2E_EVENTS_REPO` point at other checkouts,
-  `E2E_IDENTITY_IMAGE` at another Identity image, `E2E_FIXTURE` at another fixture, `E2E_KEEP=1` leaves the stack running
-  for inspection (it prints the stop command). Files: `engineering/scripts/events-e2e-{smoke.sh,drive.py,fixture.json}`.
+Two local checks need Docker and touch no deployed host: `check.sh` probes the packaged Desk stack
+([above](#start-the-packaged-stack)), and `events-e2e-smoke.sh` carries one event through SCFD, WoD Events and Ocharo
+Events ([scripts](../scripts/scripts.md#events-end-to-end-smoke)).
 
 ## Convention adoption status
 

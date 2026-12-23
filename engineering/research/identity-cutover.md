@@ -1,6 +1,6 @@
 # Identity cutover
 
-*Last updated: 2026-11-08*
+*Last updated: 2026-12-23*
 
 Ocharo people sign in by Telegram through Ocharo's own WoW2 Identity instance on local, dev and prod, and every
 Ocharo app moves off `Ocharo.Sso`. This is the goal's cross-lane track: vectors, lanes, order, contracts, decisions
@@ -398,4 +398,4 @@ Open, lane-local — each lane asks in its own chat:
 | 30 | Wheelhouse values stored under retired identity keys make a 0.5.x deployed boot refuse | Before a promotion, wheelhouse reads the target's settings for the new release and removes its `extra` identity keys; the config check refuses a deploy still carrying one as an unknown key (proven on dev, 2026-11-02), so no Wheelhouse feature is needed |
 | 31 | Identity behind the ingress without forwarded headers answers `ID2083` | After the first deploy, check `/.well-known/openid-configuration` shows the site origin as issuer |
 | 42 | A safety net marked "not proven live" (#25) is trusted on a first deploy | Prove it on the canary first; Ocharo's first deploy assumed the config check would refuse, and it never ran |
-| 32 | Desk scripts sign in through `/api/auth/login` (`verify-platform.py`, `review-platform.py`) | Update or retire them with #16 |
+| 32 | Desk scripts signed in through `/api/auth/login` (`verify-platform.py`, `review-platform.py`) | Retired: both scripts are deleted |

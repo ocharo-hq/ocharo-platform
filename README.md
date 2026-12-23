@@ -1,6 +1,6 @@
 # Ocharo Platform — Ocharo Desk
 
-*Last updated: 2026-10-19*
+*Last updated: 2026-12-23*
 
 **Ocharo Desk** is the authenticated operator workspace for brand identity, products, media review and
 content preparation. Platform owns canonical Brand/Product facts and immutable releases. Marketing
@@ -47,7 +47,7 @@ Published WoD SDK packages provide shared capabilities. Preserved Brand/Catalogu
 remain separate source inputs; they do not replace the authenticated canonical Commerce module.
 
 Read the [local product review guide](../../docs/review-guide.md) for all running review entrypoints,
-operator access, synthetic fixtures and repeatable startup. The [workspace build record](../../docs/platform-build.md)
+operator access and synthetic fixtures. The [workspace build record](../../docs/platform-build.md)
 and [Platform verification](engineering/research/previous-work/platform-build-verification.md) record executed tests,
 browser checks, integration contracts and remaining delivery inputs. Local verification does not mean
 production deployment, approved business content or an outbound campaign.
@@ -55,8 +55,8 @@ production deployment, approved business content or an outbound campaign.
 ## Prerequisites and local operation
 
 Use .NET 11, the Node version declared by each frontend's `.nvmrc`, pnpm and PostgreSQL according to
-[deployment](engineering/deployment/deployment.md). The workspace review guide describes isolated
-Docker storage and trusted local HTTPS without replacing the earlier Desk runtime.
+[deployment](engineering/deployment/deployment.md), which also covers
+[resuming the local Desk review](engineering/deployment/deployment.md#resume-the-existing-local-review) over HTTPS.
 
 **Git LFS is required for the supplied PNG template assets.** Without Git LFS, a checkout contains LFS
 pointer text instead of usable PNG images. Set up Git LFS before cloning; after cloning or enabling it

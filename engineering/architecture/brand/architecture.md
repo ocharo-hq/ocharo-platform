@@ -1,6 +1,6 @@
 # ventures.ocharo-brand — Architecture
 
-*Last updated: 2026-11-09*
+*Last updated: 2026-12-23*
 
 ```mermaid
 flowchart LR
@@ -16,10 +16,10 @@ flowchart LR
 | Project | Responsibility |
 |---|---|
 | `OcharoBrand.Api` | `BrandsController` and `PublicBrandsController` (dispatch through `ISender`), runtime config and system status, Identity BFF sign-in with sessions in the be sdk PostgreSQL cache and `BrandAccessMiddleware` (bound organization, `brand:edit`, `brand:approve`), response headers (CORS on `/api/public`), SDK problem details with Brand's 413/415/502/503 status mapper, seed-on-empty, the `import-sqlite` verb and the 503 while the retired SQLite store waits for it |
-| `OcharoBrand.Application` | Commands and queries (identity, logo versions, publish, appearances, consumers, public kit, media), their models, the `IBrandRepository`/`IMediaStore` contracts and the `BrandErrors` catalogue |
+| `OcharoBrand.Application` | Commands and queries (identity, logo versions, publish, appearances, consumers, public kit, media), their models, the `IMediaStore` and repository contracts (one per table group) and the `BrandErrors` catalogue |
 | `OcharoBrand.Domain` | `BrandDraft`, `BrandIdentity` (localized text, palette, typography, links), `LogoVersion`, `BrandRelease`, `BrandAppearance`, records |
 | `OcharoBrand.Infrastructure` | Command and query handlers; `BrandDraftService` (draft view, publish diff) and `PublicBrandService` (kit build, logo fallbacks, disclosure, appearance boundaries); `MediaStore` (kit `IBlobRepository`, SkiaSharp WebP previews), `FilesMediaStore`, `BrandSeeder` |
-| `OcharoBrand.Persistence` | EF Core over PostgreSQL schema `brand` (snake_case), owned by the bespoke SQL `brand` migration set (`Migrations/001-baseline`); draft saves check the expected revision and write a snapshot, a write that loses a race answers 409; the Data Protection key ring table; `Import/` copies the retired SQLite store once, verified |
+| `OcharoBrand.Persistence` | EF Core over PostgreSQL schema `brand` (snake_case), owned by the bespoke SQL `brand` migration set (`Migrations/NNN-name/`); draft saves check the expected revision and write a snapshot, a write that loses a race answers 409; the Data Protection key ring table; `Import/` copies the retired SQLite store once, verified |
 
 ## Contracts
 
@@ -34,7 +34,7 @@ flowchart LR
 - Consumers identify themselves with `X-Ocharo-App` or `?app=`; the overview lists them with the release they last read.
 - Editing API under `/api/brand/*` answers `{ data }` and fails with SDK problem details (`brandCode` names a Brand
   refusal). It is revision-checked (`expectedRevision`, 409 on conflict) and needs a signed-in
-  member of `Brand:OrganizationId`: writes `brand:edit`, publish and withdraw `brand:approve`, every unsafe request
+  member of `Brand:OrganizationId`: writes `brand:edit`, publishing, appearances and logo approval `brand:approve`, every unsafe request
   `X-Csrf-Token` (Ocharo's Identity, 2026-11-03).
 - `GET /api/runtime-config` — anonymous, `no-store`: the suite's `OCHARO_*_URL` app links from the optional `OcharoApps:*`
   settings (Desk, Catalogue, Studio, Marketing, Editorial, Brand, Atlas, Wear, Blog). Only absolute HTTPS values without
@@ -48,7 +48,7 @@ flowchart LR
 - One `ocharo_{env}` database per environment, shared with Desk, Identity and Studio; Brand owns schema `brand` (its
   `brand` set, `brand_migration_history`, advisory lock `8262001`) and `brand_cache` (the be sdk's `distributed_cache`
   set). The deploy's `migrate` step applies both; a deployed boot only verifies their levels, a local run applies them.
-- Brand binds one organization by setting and stores no organization or account id, so its set keys into no Identity
+- Brand binds one organization by setting and keeps a person's `sub` and name as plain values: its set keys into no Identity
   table and declares no dependency on it.
 - Documents (draft, revision snapshots, logo versions, releases, appearances) stay text, byte for byte as written;
   instants are `timestamptz` in UTC.

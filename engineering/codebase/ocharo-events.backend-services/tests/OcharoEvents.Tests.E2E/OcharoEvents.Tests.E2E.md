@@ -13,9 +13,10 @@ wiring; 503 in a local run without Events), `AccessTests` (401 without a session
 a member without `events:read` (the freshness and facets reads included), 403 on writes without `events:track`, CSRF, uncached session routes),
 `EventImageRouteTests` (the event image route: 302 to the signed Files URL of the copy the event named, with `private, max-age=60`; the file id from the event, never the browser; 404 for an index out of range and an image with no `fileRef`; 302 to the image's https source link when Files is unconfigured, refuses, is unreachable or times out, and 404 when that link is not https; 401 without a session; 404 for another organization, a member without `events:read` and another catalog; Events' refusal passed on),
 `EventImageCacheTests` (a signed link reused per event and index for 3 minutes; a refusal and a source link never cached; the
-access check still ahead of the cache), `EventsAccessRefusedTests` (an Events 401 or refused exchange answers 502 with one
-warning), `Wire/` (the real Events client against a stubbed Events and token endpoint: every call's method, path, query, body
-and token, one exchange per person, and each upstream status as the page reads it), `SettingsStartupTests` (a broken or
+access check still ahead of the cache), `EventsAccessRefusedTests` (refused access answers 502 with one
+warning per operation), `Wire/` (the real Events client against a stubbed Events and token endpoint: every call's
+method, path, query, body and token, one exchange per person, a refused exchange as 502 and an `invalid_grant` one as
+401, and each upstream status as the page reads it), `SettingsStartupTests` (a broken or
 unknown `Events`, `Files` or `OcharoApps` setting refuses a deployed boot), `DigestDeleteTests`, `EventsFiltersBoundsTests`
 (fifty names at Events' limits), `EventsFiltersMigrationTests` (migration 003 both ways, twice),
 `EventsFiltersRouteTests` (a person's saved Events filters, `…/me/events-filters`: nothing saved reads `{"data":null}`, a save is read back as answered, a missing key and an empty set, a second person sees none and their own save and delete leave the first's row, a second save replaces the whole set, delete of something and of nothing is 204, 401 without a session, 404 for another organization or a member without `events:read`, a viewer saves their own, 400 problems for an unknown key, a wrong type, 51 values, 65 characters, a control character, invalid JSON and a body over the limit sized or chunked with the saved set kept, a missing CSRF token, `no-store` on every answer, and the row in `ocharo_events.user_events_filters` read by a restarted host),

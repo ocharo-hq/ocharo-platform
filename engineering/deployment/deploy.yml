@@ -12,9 +12,9 @@
 # Events keeps no event rows (WoD Events holds them, research/events-app.md #2): only its key ring in schema
 # `ocharo_events` and its sessions in `ocharo_events_cache`, and no volume.
 # Desk and jobs compile only the pilots' Domain projects.
-# dev runs as .NET Development and prod as Production (dotnetEnvironment). Desk's `migrate` item applies its schema before any
-# service restarts; Desk still applies it as it starts and reports ready only afterwards, and jobs refuses to start on a
-# missing schema, so it waits for Desk to be healthy.
+# dev runs as .NET Development and prod as Production (dotnetEnvironment). The `migrate` items apply each schema before
+# any service restarts; Ocharo's own hosts only verify it and refuse to start on an older one. jobs refuses to start
+# without Desk's tables, so it waits for Desk to be healthy.
 descriptor: 2
 product: ocharo
 dotnetEnvironment: true               # dev runs as .NET Development, prod as Production
@@ -322,7 +322,7 @@ services:
         # Identity registers verbatim and matches exactly against the BFF's callback and sign-out URIs. A client
         # registers whole or not at all: an id and a secret without RedirectUris fail Identity's boot ("has no
         # RedirectUris"), so a client joins with its app. Marketing, editorial and studio sites live in other
-        # repositories, and pipelines v0.15.0 `link_sources` accepts a `from` only for a site this descriptor declares.
+        # repositories: a `from` reaches them as `{ repository, key }`, which renders the bare origin too.
         Identity:Server:Clients:0:ClientId: { default: desk }
         Identity:Server:Clients:0:DisplayName: { default: Ocharo Desk }
         Identity:Server:Clients:0:PermissionNamespace: { default: desk }
@@ -533,16 +533,15 @@ services:
         Identity:Server:Resources:4:Name: { default: harvest }
         Identity:Server:Resources:4:Uri: { type: url, required: true }
         Identity:Server:Resources:4:Scopes:0: { default: harvest.tenants-manage }
-        Identity:Server:Resources:4:Scopes:1: { default: harvest.containers-manage }
-        Identity:Server:Resources:4:Scopes:2: { default: harvest.sources-manage }
-        Identity:Server:Resources:4:Scopes:3: { default: harvest.pipelines-read }
-        Identity:Server:Resources:4:Scopes:4: { default: harvest.pipelines-run }
-        Identity:Server:Resources:4:Scopes:5: { default: harvest.pipelines-manage }
-        Identity:Server:Resources:4:Scopes:6: { default: harvest.subscriptions-manage }
-        Identity:Server:Resources:4:Scopes:7: { default: harvest.events-read }
-        Identity:Server:Resources:4:Scopes:8: { default: harvest.links-submit }
-        Identity:Server:Resources:4:Scopes:9: { default: harvest.entries-write }
-        Identity:Server:Resources:4:Scopes:10: { default: harvest.posts-read }
+        Identity:Server:Resources:4:Scopes:1: { default: harvest.sources-manage }
+        Identity:Server:Resources:4:Scopes:2: { default: harvest.pipelines-read }
+        Identity:Server:Resources:4:Scopes:3: { default: harvest.pipelines-run }
+        Identity:Server:Resources:4:Scopes:4: { default: harvest.pipelines-manage }
+        Identity:Server:Resources:4:Scopes:5: { default: harvest.subscriptions-manage }
+        Identity:Server:Resources:4:Scopes:6: { default: harvest.events-read }
+        Identity:Server:Resources:4:Scopes:7: { default: harvest.links-submit }
+        Identity:Server:Resources:4:Scopes:8: { default: harvest.entries-write }
+        Identity:Server:Resources:4:Scopes:9: { default: harvest.posts-read }
         # Identity's own app notices (Identity:Notices:Audience above): typed per environment as the identity site's URL
         # plus `api/identity/`, with the slash (`https://<identity host>/api/identity/`). Only service tokens reach it,
         # so it has no permission namespace and no signal URL.
@@ -686,10 +685,11 @@ services:
         Events:Catalog: { default: ocharo-fashion }
         # SCFD's stored copies of event images: the card shows them through the service's own image route, which asks
         # WoD Files, tenant `scfd`, for a short-lived signed link with a read-only key (`files.read`; SCFD keeps its own
-        # read+write key). Both are optional and typed by the owner, never linked: with either missing, or Files failing,
-        # the route answers 302 to the image's own source link (https only; else 404), so a card keeps its source photo
-        # until the copy is served. They wait for the Files `scfd` tenant's read-only key (SCFD images plan,
-        # events-integration); the secret goes in with `wow2 secret set`, never into a file.
+        # read+write key). Optional as a pair and typed by the owner, never linked: set both or neither, since one alone
+        # refuses the boot and the config check. With neither, or Files failing, the route answers 302 to the image's
+        # own source link (https only; else 404), so a card keeps its source photo until the copy is served. They wait
+        # for the Files `scfd` tenant's read-only key (SCFD images plan, events-integration); the secret goes in with
+        # `wow2 secret set`, never into a file.
         Files:BaseUrl: { type: url }
         Files:ApiKey: { secret: true }
         # The Ocharo app menu, served anonymously at /api/runtime-config; an unset key leaves that app out. Apps whose

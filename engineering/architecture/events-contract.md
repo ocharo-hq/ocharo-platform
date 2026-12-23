@@ -1,12 +1,12 @@
 # Events contract — the Events page on WoD Events
 
-*Last updated: 2026-11-22*
+*Last updated: 2026-12-23*
 
 ## Increment
 
 One feed of every event where Ocharo could show its products — national (Uzbekistan), Central Asia and
 international — with dates, deadlines, how to take part, what it costs, and where Ocharo stands with
-each one. WoW2 Events (`wow-two-sdk-beta.events`) owns the catalog `ocharo-fashion`, the organization's tracking and its
+each one. WoD Events (`wow-two-sdk-beta.events`) owns the catalog `ocharo-fashion`, the organization's tracking and its
 workflow; the Ocharo Events app is their Ocharo face ([events-app.md](../research/events-app.md)). It never applies,
 registers or pays on Ocharo's behalf; Marketing later attaches campaign work to an event reference.
 
@@ -25,7 +25,7 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
 
 | Method | Path | Query / body | Needs |
 |---|---|---|---|
-| GET | `catalogs/{catalog}/tracking` | `stage`, repeated `stages` / `excludeStages`, repeated `countries` / `excludeCountries`, `includeUnknownCountry`, `kind`, repeated `kinds`, `city`, repeated `cities`, repeated `sources` (a source name or `curated`), `status`, `text`, `from`, `to`, `publishedSince`, `priority`, `trackedOnly`, `deadlineBefore`, `includeUndated`, `sort` (`starts`, `added`, `deadline`), `cursor`, `limit` | read |
+| GET | `catalogs/{catalog}/tracking` | `stage`, repeated `stages` / `excludeStages`, repeated `countries` / `excludeCountries`, `includeUnknownCountry`, `kind`, repeated `kinds`, `city`, repeated `cities`, repeated `sources` (a source name or `curated`), `status`, `text`, `from`, `to`, `publishedSince`, `priority`, `trackedOnly`, `deadlineBefore`, `includeUndated`, `sort` (`starts`, `added`, `harvested`, `deadline`), `cursor`, `limit` | read |
 | GET | `catalogs/{catalog}/tracking/facets` | the tracking list's filters; answers `total` and counts per country, city, kind, stage, priority, source and open deadline, each counted without its own selection | read |
 | GET | `catalogs/{catalog}/tracking/summary` | `today`, repeated `deadlineKinds` | read |
 | GET | `catalogs/{catalog}/tracking/{eventId}` | — | read |
@@ -43,6 +43,10 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
   and paged in Events' database.
 - A catalog other than `Events:Catalog` (`ocharo-fashion`) answers 404, an unconfigured Events 503, before any call;
   Events checks the exchanged token's scope and permission again.
+- Events refusing the service (its own 401, or a refused token exchange) answers 502 `ExternalRejected` with one
+  warning, never 401. An exchange refused with `invalid_grant` means the person's session is dead and answers 401.
+- `DELETE` of tracking requires `expectedRevision`: without it the mirror answers 400 before Events.
+- `publishedSince` is an ISO 8601 instant with a `T`, at most 40 characters; anything else answers 400 before Events.
 - The image route reads the event through Events, takes the file id from `facts.images[index].fileRef` (never one the
   browser sends) and asks WoD Files, by a read-only key of SCFD's tenant (`Files:BaseUrl`, `Files:ApiKey`), for a
   5-minute signed link, answered as 302 with `Cache-Control: private, max-age=60`. When Files is unconfigured, fails or
@@ -70,9 +74,12 @@ session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
 | DELETE | `me/events-filters` | — | 204, also when nothing is saved |
 
 - Each of the five keys is a list of strings; a missing key is an empty list, and an all-empty `filters` is stored as given.
-  A list holds at most 50 values, each trimmed, 1 to 64 characters, with no control character; duplicates are dropped in order.
-- An unknown or repeated key, a wrong type, a body over 8 KB or invalid JSON answers 400 as a problem naming the field, and
-  stores nothing. A person reads and writes only their own row; `events:read` is the only permission needed.
+  A list holds at most 50 values, each trimmed, with no control character; duplicates are dropped in order.
+- A value is 1 to 64 characters in `regions`, `kinds` and `stages`, 1 to 200 in `cities` and `sources`, and 1 to 211
+  in a source starting with `@`.
+- An unknown or repeated key, a wrong type, a body over 184,996 bytes or invalid JSON answers 400 as a problem naming
+  the field, and stores nothing. A person reads and writes only their own row; `events:read` is the only permission
+  needed.
 
 ## Ocharo's configuration of the kit
 
