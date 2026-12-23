@@ -18,4 +18,7 @@ public sealed class CollectionRecord
 
     /// <summary>When revision <see cref="SavedByRevision"/> was saved, which no other named save shares.</summary>
     public DateTimeOffset? SavedByAtUtc { get; set; }
+
+    /// <summary>Whether revision <see cref="SavedByRevision"/> was unpublished; null when that was not kept.</summary>
+    public bool? IsHiddenByPerson { get; set; }
 }

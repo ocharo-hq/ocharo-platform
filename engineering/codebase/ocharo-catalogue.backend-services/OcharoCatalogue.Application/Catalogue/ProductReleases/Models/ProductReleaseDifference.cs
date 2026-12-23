@@ -11,8 +11,11 @@ public sealed record ProductReleaseDifference(
     IReadOnlyList<string> Feed,
     IReadOnlyList<string> Removals)
 {
+    /// <summary>Gets how many products, collections and other parts of the feed the publish changes.</summary>
+    public int ChangeCount =>
+        Feed.Count + new[] { Products, Collections }.Sum(items =>
+            items.Added.Count + items.Changed.Count + items.Removed.Count);
+
     /// <summary>Gets whether a reader of the feed would notice the publish.</summary>
-    public bool HasChanges =>
-        Feed.Count > 0 || new[] { Products, Collections }.Any(items =>
-            items.Added.Count + items.Changed.Count + items.Removed.Count > 0);
+    public bool HasChanges => ChangeCount > 0;
 }

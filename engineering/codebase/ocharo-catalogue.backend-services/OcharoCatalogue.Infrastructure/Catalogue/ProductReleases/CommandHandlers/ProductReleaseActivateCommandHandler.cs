@@ -21,10 +21,7 @@ public sealed class ProductReleaseActivateCommandHandler(
         var earlier = await earlierReleases.GetAsync(request.Id, ct);
         return await earlier.Match(
             async found => await publications.PublishAsync(
-                await drafts.BuildAgainAsync(
-                    request.Id,
-                    found.Data,
-                    ct),
+                await drafts.BuildAgainAsync(found.Data, ct),
                 request.Approval,
                 request.Id,
                 ct),

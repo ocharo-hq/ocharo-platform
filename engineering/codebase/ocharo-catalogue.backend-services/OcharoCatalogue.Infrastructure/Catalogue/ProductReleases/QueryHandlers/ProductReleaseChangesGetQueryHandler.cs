@@ -20,7 +20,7 @@ public sealed class ProductReleaseChangesGetQueryHandler(
     {
         var next = request.Id is { } id
             ? await earlierReleases.GetAsync(id, ct)
-            : AppResult<ProductReleaseSnapshot>.Ok((await drafts.BuildAsync(ct)).Snapshot);
+            : AppResult<ProductReleaseSnapshot>.Ok(await drafts.BuildSnapshotAsync(ct));
         return await next.Match(
             async found => AppResult<ProductReleaseChanges>.Ok(await publications.ReviewAsync(found.Data, ct)),
             fail => Task.FromResult(AppResult<ProductReleaseChanges>.Fail(fail.Error)));

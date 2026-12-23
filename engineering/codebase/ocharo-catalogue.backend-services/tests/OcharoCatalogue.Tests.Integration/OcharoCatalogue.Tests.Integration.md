@@ -20,7 +20,7 @@ Catalogue commands and queries through the host's mediator and stores, below HTT
   store filled before them stays),
   `LegacySqliteImportTests` (the one-time SQLite copy: verified copy and retire, dry run, refusal on a diverged row,
   rerun, a store made before Files).
-- `CatalogueLogEventTests`: the publish, withdraw, import and file id events.
+- `CatalogueLogEventTests`: the publish, withdraw, import and file id events, and the count of what a boot left waiting.
 
 Prerequisites: the .NET 11 SDK and Docker. `CatalogueHarness` gives each test a fresh PostgreSQL database (from
 `CatalogueTestDatabase`'s migrated template) and a temp blob folder, wired like the host, with a `FakeTimeProvider` clock;

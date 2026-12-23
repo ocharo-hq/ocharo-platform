@@ -71,8 +71,9 @@ public sealed class ProductReleaseRepository(OcharoCatalogueDbContext db, ICatal
             .Select(release => release.SourcesJson)
             .FirstOrDefaultAsync(ct);
 
-        // A document in an older shape reads without its holds, and then says nothing to rely on.
-        return document is not null && CatalogueJson.Read<ProductReleaseSources>(document) is { Held: not null } sources
+        // A document in an older shape reads without the saves, and then says nothing to rely on.
+        return document is not null
+            && CatalogueJson.Read<ProductReleaseSources>(document) is { PersonSaves: not null } sources
             ? sources
             : null;
     }

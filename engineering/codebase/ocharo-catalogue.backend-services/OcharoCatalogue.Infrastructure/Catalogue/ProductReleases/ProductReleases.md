@@ -25,7 +25,7 @@ prices and active images only.
   `ProductReleasePublicationService`. It makes a new release with the older one's content, whose `sourceReleaseId`
   names it, so the history keeps every step and the newest release is always the live one.
 - The saved products stay as they are: what they changed since waits for the next publish again.
-- What the older release shows otherwise than saved is kept with the new one, so no release the host makes undoes it.
+- After it nothing goes public by itself, so no release the host makes undoes it (below).
 - A withdrawn release never comes back (`release_withdrawn`), and one whose content was deleted cannot
   (`snapshot_deleted`).
 
@@ -42,40 +42,45 @@ prices and active images only.
 
 ## Releases the host makes
 
-`SystemProductReleaseService` runs at every boot, before the first request, and after `import-sqlite`. It makes the
-first release of a store, and one after a rollback, when a build that makes no releases saved something. Its releases
-name nobody, carry `isMadeBySystem` and say why in their note. `EarlierBuildDraftService` builds them by this rule:
+`SystemProductReleaseService` runs at every boot, before the first request, and after `import-sqlite`. Its releases
+name nobody, carry `isMadeBySystem` and say why in their note. The rule (`EarlierBuildDraftService`), in two cases:
 
-1. It starts from the live release, or from an empty one when there is none; after a withdrawal it does nothing.
-2. An item is taken as saved now only when no save of it since the one the release shows names anybody.
-3. Even then a product stays as it is when it would newly show a fact that a save with a name holds.
-4. An item an owner put back stays as it was put back, and all of this lasts until a person publishes.
-5. When the public would see nothing new, no release is made: without a live one the feed keeps answering 503.
+1. No save since the live release (ever, before the first one) names a person: the boot releases all that is saved,
+   whole and unchecked. The first upgrade is this case.
+2. A save since then names a person, or an owner put the live release back: nothing new goes public by itself. The boot
+   only takes off the products and collections that an earlier build hid since, unless a person's save had hidden them.
+3. Everything else in case 2 waits: `GET releases/changes` lists it, the log counts it (8297), and a person publishes.
+4. No difference for the public makes no release, and several hosts at once make at most one.
+5. After a withdrawal a boot makes none. In case 2 without a live release it makes none either: the feed answers 503.
 
-The reason: such a build showed every save to the public at once, so its own saves were public already. A save with a
-name is an edit nobody approved, and the next save of such a build carries that edit inside it.
+The reason: a build that names nobody showed every save at once, so what it saved was public already. Once a person
+saves too, the next save of such a build carries that edit inside it, and nothing tells the two apart for certain. So
+the saved state is released whole or not at all.
 
-What "names nobody" means:
+What names a person:
 
-- A product revision with neither `saved_by_subject` nor `saved_by_name`. Every row from before migration `003` reads so,
-  which is right: the build that saved it showed it. This build writes a person on each save, and `Catalogue` as the name
-  on what the host saves itself, such as the first products of an empty store; those wait for a publish too.
-- A collection or the settings by `saved_by_revision`, the last revision this build saved: an earlier build leaves it
-  behind. A collection made again under an old id starts at revision 1, so `saved_by_at` tells the two saves apart.
-- A collection that is gone without a row in `collection_deletions` was deleted by an earlier build, so it leaves.
+- A product revision with `saved_by_subject` or `saved_by_name`. What the host saves itself, such as the first products
+  of an empty store, carries the name `Catalogue`: no earlier build showed it, so it counts too.
+- A collection by `saved_by_revision` and `saved_by_at`, the settings by `saved_by_revision`. An earlier build leaves
+  them behind. The time is needed because a collection made again under an old id counts from revision 1.
+- A row in `collection_deletions`, which only this build writes.
+
+`ProductReleaseSources`, stored beside each release, keeps the last such save of every item (`PersonSave`), and a boot
+looks for one that is not among them. Any save counts, a private note too. A publish reads the list before the saved
+state and a boot after it, so a save that lands in between counts as made since. A release from before that shape does
+not say, so nothing follows it until a person publishes.
 
 What follows from the rule:
 
-- Fact by fact (line 3): an earlier build can approve a draft or restore a revision a person wrote. Texts, prices, images,
-  sizes, tags and stock are compared; a value that equals one a person saved waits for a publish too.
-- A product a person listed in a collection while it was hidden stays out of that collection: no owner saw it there.
-- A product whose garment type the released settings do not hold waits, and so do settings that drop the type of a
-  released product.
-- `ProductReleaseSources`, stored beside each release, keeps which saves it shows and what an owner put back. A release
-  made before that shape says neither, so nothing is taken after it until a person publishes.
-- Several hosts at once make one release: the write takes an advisory lock and looks again. A stopped run leaves
-  nothing, because the release and its images are one transaction. A failed one stops the boot and the next
-  boot starts over.
+- Hidden is a product that is public in no language, and a collection that is unpublished or gone. A language, price or
+  stock count that an earlier build took back waits with the rest, so the site shows it again until a publish.
+- The last save that names a person since the live release decides who hid an item: the product's revision, and
+  `is_hidden_by_person` for a collection, whose row keeps no history. A row an earlier build deleted keeps nothing, so
+  that collection leaves, whatever a person had saved on it.
+- What an owner put back although it is hidden as saved stays (`ProductReleaseHolds`), also through a release a boot
+  makes. What an earlier build hides after that leaves.
+- The write takes an advisory lock and looks again. A stopped run leaves nothing, because the release and its images are
+  one transaction. A failed one stops the boot and the next boot starts over.
 - A host from before releases neither reads nor writes these tables: running beside the new schema, it keeps serving the
   feed from the saved products. What it saves after a new host booted waits for a publish or the next boot.
 

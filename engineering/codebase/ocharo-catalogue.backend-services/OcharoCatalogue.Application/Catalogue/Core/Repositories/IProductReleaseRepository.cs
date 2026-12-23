@@ -30,7 +30,7 @@ public interface IProductReleaseRepository
     /// <param name="ct">The token that cancels the read.</param>
     Task<ProductReleaseSnapshot?> FindSnapshotAsync(Guid id, CancellationToken ct);
 
-    /// <summary>Finds the saves a release shows; null when it is unknown or does not say.</summary>
+    /// <summary>Finds what a release keeps to tell later saves by; null when it is unknown or does not say.</summary>
     /// <param name="id">The release id.</param>
     /// <param name="ct">The token that cancels the read.</param>
     Task<ProductReleaseSources?> FindSourcesAsync(Guid id, CancellationToken ct);

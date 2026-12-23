@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
+using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.Policies;
 
 namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
 
@@ -8,6 +10,7 @@ namespace OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationSer
 public sealed partial class SystemProductReleaseService(
     IProductReleaseRepository releases,
     LatestProductReleaseService latestReleases,
+    ProductReleaseDraftService savedDrafts,
     EarlierBuildDraftService drafts,
     TimeProvider timeProvider,
     ILogger<SystemProductReleaseService> logger)
@@ -29,35 +32,42 @@ public sealed partial class SystemProductReleaseService(
             return;
         }
 
-        var draft = await drafts.FindAsync(latest, ct);
-        if (draft is null)
+        var saved = await savedDrafts.BuildAsync(ct);
+        var next = await drafts.FindAsync(latest, saved, ct);
+        if (next is not null && ProductReleaseComparison.Compare(latest?.Snapshot, next.Snapshot).HasChanges)
         {
-            if (latest is null)
-            {
-                LogNothingToRelease();
-            }
-
-            return;
+            await AddAsync(next, latest, ct);
+        }
+        else if (latest is null)
+        {
+            LogNothingToRelease();
         }
 
+        var waiting = ProductReleaseComparison.Compare(next?.Snapshot ?? latest?.Snapshot, saved.Snapshot);
+        if (waiting.HasChanges)
+        {
+            LogChangesWaiting(waiting.ChangeCount);
+        }
+    }
+
+    private async Task AddAsync(
+        ProductReleaseDraft draft,
+        LatestProductRelease? latest,
+        CancellationToken ct)
+    {
         var isAdded = await releases.TryAddBySystemAsync(
             draft,
             latest is null ? FirstNote : RollbackNote,
             latest?.Release.Id,
             timeProvider.GetUtcNow(),
             ct);
-        if (!isAdded)
-        {
-            return;
-        }
-
-        if (latest is null)
+        if (isAdded && latest is null)
         {
             LogFirstRelease(draft.Snapshot.Products.Count, draft.Snapshot.Collections.Count);
         }
-        else
+        else if (isAdded)
         {
-            LogReleaseAfterRollback(latest.Release.Revision, draft.Snapshot.Products.Count);
+            LogReleaseAfterRollback(latest!.Release.Revision, draft.Snapshot.Products.Count);
         }
     }
 
@@ -66,10 +76,14 @@ public sealed partial class SystemProductReleaseService(
     private partial void LogFirstRelease(int products, int collections);
 
     [LoggerMessage(EventId = 8292, Level = LogLevel.Warning,
-        Message = "No product was public before releases, so the public feed answers 503 until a person publishes")]
+        Message = "There is no product release, so the public feed answers 503 until a person publishes")]
     private partial void LogNothingToRelease();
 
     [LoggerMessage(EventId = 8295, Level = LogLevel.Warning,
-        Message = "A version without releases saved after release {Revision}; a new one of {Products} products shows it")]
+        Message = "A version without releases saved after release {Revision}; a new one of {Products} products follows it")]
     private partial void LogReleaseAfterRollback(int revision, int products);
+
+    [LoggerMessage(EventId = 8297, Level = LogLevel.Warning,
+        Message = "{Changes} saved changes are not public: they wait for a person to publish them")]
+    private partial void LogChangesWaiting(int changes);
 }

@@ -59,6 +59,24 @@ public sealed class SystemProductReleaseTests
     }
 
     [Fact]
+    public async Task Boot_ShouldReleaseNothingNew_WhenAPersonSavesWhileItReads()
+    {
+        await using var harness = await CatalogueHarness.CreateAsync();
+        await SeedAsync(harness, ProductFixtures.Ready());
+        await EnsureAsync(harness);
+        await harness.Earlier.SavePriceAsync(140_000, "nimcha-v01");
+        var live = await harness.Get<LatestProductReleaseService>().FindAsync(Ct);
+        var saved = await harness.Get<ProductReleaseDraftService>().BuildAsync(Ct);
+
+        var whole = await harness.Get<EarlierBuildDraftService>().FindAsync(live, saved, Ct);
+        await harness.Settings.SaveAsync(CatalogueSettings.Default() with { PriceNote = "Ask us" }, 0, Ct);
+        var kept = await harness.Get<EarlierBuildDraftService>().FindAsync(live, saved, Ct);
+
+        whole!.Snapshot.Products[0].Pricing!.Retail.Should().Be(140_000);
+        kept!.Snapshot.Should().BeEquivalentTo(live!.Snapshot);
+    }
+
+    [Fact]
     public async Task Release_ShouldEqualWhatAPublishWouldMake_WhenNothingWasSavedSince()
     {
         await using var harness = await CatalogueHarness.CreateAsync();

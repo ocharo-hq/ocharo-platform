@@ -20,8 +20,9 @@ Whole HTTP flows through the real host:
   without releases saved), `FeedReleaseTests` (the release the feed names, tied collections),
   `ProductReleaseActivationTests` (an older release put back, one whose content is gone), `ProductReleasePageTests` (the
   history a page at a time), `ProductReleaseExportTests`.
-- Releases the host makes: `SystemReleaseApprovalTests` (what a person saved stays back, whatever an earlier build saved
-  over it), `ReleaseSequenceTests` (saves, publishes, put-backs and restarts in random order; the seed is in the name).
+- Releases the host makes: `SystemReleaseApprovalTests` (all that earlier builds saved, or nothing new once a person
+  saved), `ReleaseSequenceTests` (saves, publishes, put-backs and restarts in random order, held against the rule played
+  by the test; the seed is in the name).
 - Designs and editions: `CatalogueDesignApiTests`, `DesignRequestTests` (requests that must answer plainly),
   `DesignLifecycleTests` (restore, two languages, a lost file), `PublicEditionRouteTests` (own language, previews),
   `PublicationAddressTests` (who holds an address), `PagePreviewRouteTests` (a kept preview, a full queue),

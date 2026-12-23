@@ -15,8 +15,9 @@ public sealed class CatalogueMigrationSetTests
     private const string Authorship = "003-authorship";
     private const string ReleaseHistory = "004-release-history";
     private const string CollectionSaveTime = "005-collection-save-time";
+    private const string CollectionHidden = "006-collection-hidden-by-person";
 
-    // What the release before 002 to 005 writes: its own columns, by name, as EF does.
+    // What the release before 002 to 006 writes: its own columns, by name, as EF does.
     private const string OldWrites =
         """
         INSERT INTO catalogue.products (id, garment_type, status, sort_order, revision, created_at, updated_at, document)
@@ -59,7 +60,9 @@ public sealed class CatalogueMigrationSetTests
         await ApplyTwiceAsync(dataSource, Authorship);
         await ApplyTwiceAsync(dataSource, ReleaseHistory);
         await ApplyTwiceAsync(dataSource, CollectionSaveTime);
+        await ApplyTwiceAsync(dataSource, CollectionHidden);
         var after = await ColumnsAsync(dataSource);
+        await RollBackTwiceAsync(dataSource, CollectionHidden);
         await RollBackTwiceAsync(dataSource, CollectionSaveTime);
         await RollBackTwiceAsync(dataSource, ReleaseHistory);
         await RollBackTwiceAsync(dataSource, Authorship);
@@ -69,9 +72,11 @@ public sealed class CatalogueMigrationSetTests
         await RunAsync(dataSource, Script(Authorship, "Apply.sql"));
         await RunAsync(dataSource, Script(ReleaseHistory, "Apply.sql"));
         await RunAsync(dataSource, Script(CollectionSaveTime, "Apply.sql"));
+        await RunAsync(dataSource, Script(CollectionHidden, "Apply.sql"));
 
         after.Should().Contain(["product_releases.document", "product_release_images.sha256", "settings.saved_by_name",
-            "settings.saved_by_revision", "collection_deletions.deleted_by_subject", "collections.saved_by_at"]);
+            "settings.saved_by_revision", "collection_deletions.deleted_by_subject", "collections.saved_by_at",
+            "collections.is_hidden_by_person"]);
         back.Should().Equal(before);
         (await ColumnsAsync(dataSource)).Should().Equal(after);
         (await CountAsync(dataSource, "SELECT count(*) FROM catalogue.catalogue_releases WHERE prepared_by_subject IS NULL")).Should().Be(1);
@@ -80,7 +85,8 @@ public sealed class CatalogueMigrationSetTests
     [Fact]
     public async Task OldRelease_ShouldKeepWriting_WhenTheNewScriptsAreAppliedAlready()
     {
-        await using var dataSource = await CreateAsync(Baseline, ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime);
+        await using var dataSource = await CreateAsync(
+            Baseline, ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime, CollectionHidden);
 
         await RunAsync(dataSource, OldWrites);
 
@@ -111,7 +117,7 @@ public sealed class CatalogueMigrationSetTests
               INSERT INTO catalogue.settings (id, revision, document)
               VALUES ('{{CatalogueKeys.SettingsId}}', 4, '{{CatalogueJson.Write(CatalogueSettings.Default() with { PriceNote = "Ask us" })}}');
               """);
-        foreach (var script in new[] { ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime })
+        foreach (var script in new[] { ProductReleases, Authorship, ReleaseHistory, CollectionSaveTime, CollectionHidden })
         {
             await RunAsync(dataSource, Script(script, "Apply.sql"));
         }

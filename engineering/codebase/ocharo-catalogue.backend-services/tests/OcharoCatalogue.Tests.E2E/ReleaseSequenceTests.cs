@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,29 +8,35 @@ using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationService
 
 namespace OcharoCatalogue.Tests.E2E;
 
-/// <summary>People, an earlier build and restarts in any order: the feed holds only what was approved.</summary>
-/// <remarks>Every saved value is used once, so a value in the feed tells who saved it.</remarks>
+/// <summary>People, an earlier build, an owner and restarts in any order: the feed is what the rule says.</summary>
+/// <remarks>The test plays the rule itself, on the stored documents it reads after each step.</remarks>
 public sealed class ReleaseSequenceTests
 {
     private const int Steps = 60;
     private const string Releases = "/api/catalogue/releases";
+    private const string Settings = "settings";
 
     private static readonly string[] Locales = ["uz", "ru", "en"];
+    private static readonly string[] FeedLocales = [.. Locales, "fr"];
     private static readonly string[] CollectionIds = ["spring", "summer"];
 
-    // The note of settings nobody saved yet is public with the first release.
-    private readonly HashSet<string> allowed = new([$"settings note {CatalogueSettings.Default().PriceNote}"], StringComparer.Ordinal);
-    private readonly HashSet<string> savedByPeople = new(StringComparer.Ordinal);
-    private readonly HashSet<string> namedProducts = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, bool> isNamedSwitch = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> held = new(StringComparer.Ordinal);
+    // What each release shows, by its id, and what the live one does; null before the first.
+    private readonly Dictionary<string, Dictionary<string, JsonNode>> released = new(StringComparer.Ordinal);
+    private Dictionary<string, JsonNode>? live;
+    private bool isWithdrawn;
+
+    // The rows a person saved since the live release and whether that hid the item, and the rows a person deleted.
+    private readonly Dictionary<string, bool> savedByPeople = new(StringComparer.Ordinal);
+    private readonly HashSet<string> deletedByPeople = new(StringComparer.Ordinal);
+
+    // What the owner put back though it is hidden as saved; null when the live release was not put back.
+    private HashSet<string>? putBack;
     private readonly List<string> log = [];
     private Random random = null!;
     private RestartedStore store = null!;
     private CatalogueHost host = null!;
     private HttpClient owner = null!;
     private int values;
-    private bool isEarlierSaveWaiting = true;
 
     public static TheoryData<int> Seeds()
     {
@@ -40,14 +45,14 @@ public sealed class ReleaseSequenceTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public async Task Feed_ShouldHoldNothingAPersonSavedAndNoOwnerApproved_InAnyOrderOfSteps(int seed)
+    public async Task Feed_ShouldFollowTheRule_InAnyOrderOfSteps(int seed)
     {
         random = new Random(seed);
         store = seed % 4 == 0 ? await RestartedStore.CreateAsync() : await RestartedStore.CreateFromEarlierBuildAsync();
-        Observe(new Dictionary<string, JsonNode>(), await ReadStoreAsync(), isPerson: false);
         await StartAsync();
         try
         {
+            await ExpectBootAsync(releasesBefore: 0);
             await CheckAsync();
             for (var step = 0; step < Steps; step++)
             {
@@ -73,18 +78,37 @@ public sealed class ReleaseSequenceTests
         {
             case 0 or 1 or 2:
                 await PersonSavesAsync(before);
-                Observe(before, await ReadStoreAsync(), isPerson: true);
+                ObservePerson(before, await ReadStoreAsync());
                 break;
             case 3 or 4 or 5:
                 await EarlierBuildSavesAsync(before);
-                Observe(before, await ReadStoreAsync(), isPerson: false);
+
+                // Nothing of a person's save is left in a row that is gone.
+                before.Keys.Except((await ReadStoreAsync()).Keys).ToList().ForEach(item => savedByPeople.Remove(item));
                 break;
             case 6:
-                await OwnerDecidesAsync();
+                await OwnerDecidesAsync(before);
                 break;
             default:
                 await BootAsync();
                 break;
+        }
+    }
+
+    private void ObservePerson(IReadOnlyDictionary<string, JsonNode> before, IReadOnlyDictionary<string, JsonNode> after)
+    {
+        foreach (var (item, document) in after)
+        {
+            if (!before.TryGetValue(item, out var old) || Revision(old) != Revision(document))
+            {
+                savedByPeople[item] = !IsPublic(item, document);
+            }
+        }
+
+        foreach (var item in before.Keys.Except(after.Keys))
+        {
+            savedByPeople.Remove(item);
+            deletedByPeople.Add(item);
         }
     }
 
@@ -154,7 +178,6 @@ public sealed class ReleaseSequenceTests
             return;
         }
 
-        isEarlierSaveWaiting = true;
         var id = Pick(products);
         var collection = Pick(CollectionIds);
         switch (random.Next(8))
@@ -244,7 +267,7 @@ public sealed class ReleaseSequenceTests
         }
     }
 
-    private async Task OwnerDecidesAsync()
+    private async Task OwnerDecidesAsync(IReadOnlyDictionary<string, JsonNode> saved)
     {
         var releases = (await owner.ReleasesAsync()).EnumerateArray().ToArray();
         var older = releases
@@ -256,14 +279,15 @@ public sealed class ReleaseSequenceTests
             case 0 when releases.Length > 0 && releases[0].GetProperty("isLive").GetBoolean():
                 log.Add("the owner withdraws the live release");
                 await owner.DataAsync(HttpMethod.Post, $"{Releases}/{releases[0].Text("id")}/withdraw", new { reason = "Wrong" });
-                held.Clear();
+                isWithdrawn = true;
                 break;
             case 1 or 2 when older.Length > 0:
                 var back = Pick(older);
                 if (await DecideAsync($"{Releases}/{back}/changes", $"{Releases}/{back}/activate"))
                 {
                     log.Add($"the owner puts {back} back");
-                    await HoldAsync();
+                    await SetLiveAsync(released[back]);
+                    putBack = live!.Keys.Except(Public(saved).Keys).ToHashSet(StringComparer.Ordinal);
                 }
 
                 break;
@@ -271,8 +295,8 @@ public sealed class ReleaseSequenceTests
                 if (await DecideAsync($"{Releases}/changes", Releases))
                 {
                     log.Add("the owner publishes");
-                    held.Clear();
-                    allowed.UnionWith(await FactsAsync());
+                    await SetLiveAsync(Public(saved));
+                    putBack = null;
                 }
 
                 break;
@@ -289,34 +313,10 @@ public sealed class ReleaseSequenceTests
 
         var body = new { fingerprint = changes.Text("fingerprint"), note = "Reviewed", allowRemovals = true };
         await owner.DataAsync(HttpMethod.Post, write, body);
-        isEarlierSaveWaiting = false;
+        savedByPeople.Clear();
+        deletedByPeople.Clear();
+        isWithdrawn = false;
         return true;
-    }
-
-    // What the saved state would change now is what the owner put back instead of it.
-    private async Task HoldAsync()
-    {
-        held.Clear();
-        var changes = await owner.DataAsync($"{Releases}/changes");
-        var facts = await FactsAsync();
-        foreach (var kind in new[] { "product", "collection" })
-        {
-            foreach (var list in changes.GetProperty($"{kind}s").EnumerateObject())
-            {
-                // A collection that only lists other products may be the one saved: its products changed, not it.
-                foreach (var change in list.Value.EnumerateArray().Where(change => Fields(change) != "productIds"))
-                {
-                    held[$"{kind} {change.Text("id")}"] = Of(facts, $"{kind} {change.Text("id")}");
-                }
-            }
-        }
-
-        if (changes.GetProperty("feed").EnumerateArray().Any(field => field.GetString() == "priceNote"))
-        {
-            held["settings"] = Of(facts, "settings");
-        }
-
-        static string Fields(JsonElement change) => string.Join(' ', change.GetProperty("fields").EnumerateArray());
     }
 
     private async Task BootAsync()
@@ -334,14 +334,48 @@ public sealed class ReleaseSequenceTests
             await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => Task.Run(EnsureAsync)));
         }
 
-        var made = (await owner.ReleasesAsync()).GetArrayLength() - before;
+        await ExpectBootAsync(before);
+        var made = (await owner.ReleasesAsync()).GetArrayLength();
         await EnsureAsync();
-        var again = (await owner.ReleasesAsync()).GetArrayLength() - before;
+        (await owner.ReleasesAsync()).GetArrayLength().Should().Be(made, "the next boot finds nothing more");
+    }
 
-        made.Should().BeInRange(0, isEarlierSaveWaiting ? 1 : 0, "a host makes one release, and only for an earlier build's save");
-        again.Should().Be(made, "the next boot finds nothing more");
-        await CheckUntouchedProductsAsync();
-        isEarlierSaveWaiting = false;
+    // The rule: all of the saved state while no save names a person, else the live release without what was hidden.
+    private async Task ExpectBootAsync(int releasesBefore)
+    {
+        var saved = await ReadStoreAsync();
+        var isWhole = putBack is null && savedByPeople.Count + deletedByPeople.Count == 0;
+        var next = isWhole
+            ? Public(saved)
+            : live?.Where(item => IsKept(item.Key, saved)).ToDictionary(StringComparer.Ordinal);
+        var isMade = !isWithdrawn && next is not null && (live is null
+            ? next.Keys.Any(item => item.StartsWith("product"))
+            : !Facts(next).SetEquals(Facts(live)));
+        (await owner.ReleasesAsync()).GetArrayLength().Should().Be(releasesBefore + (isMade ? 1 : 0), "the hosts make one release or none");
+        if (isMade)
+        {
+            await SetLiveAsync(next!);
+        }
+
+        if (live is not null && !isWithdrawn && !Facts(Public(saved)).SetEquals(Facts(live)))
+        {
+            (await owner.DataAsync($"{Releases}/changes")).GetProperty("hasChanges").GetBoolean().Should().BeTrue("the rest waits");
+        }
+    }
+
+    private bool IsKept(string item, IReadOnlyDictionary<string, JsonNode> saved)
+    {
+        return item == Settings
+            || putBack?.Contains(item) == true
+            || (saved.TryGetValue(item, out var document)
+                ? IsPublic(item, document) || savedByPeople.GetValueOrDefault(item)
+                : deletedByPeople.Contains(item));
+    }
+
+    private async Task SetLiveAsync(Dictionary<string, JsonNode> items)
+    {
+        live = items;
+        released[(await owner.ReleasesAsync())[0].Text("id")!] = items;
     }
 
     private async Task EnsureAsync()
@@ -352,41 +386,7 @@ public sealed class ReleaseSequenceTests
 
     private async Task CheckAsync()
     {
-        var facts = await FactsAsync();
-        facts.Except(allowed).Should().BeEmpty("a person saved it and no owner approved it");
-        foreach (var (item, shown) in held)
-        {
-            Of(facts, item).Should().Be(shown, "the owner put {0} back", item);
-        }
-
-        var newest = (await owner.ReleasesAsync()).EnumerateArray().FirstOrDefault();
-        if (newest.ValueKind is JsonValueKind.Object && !newest.GetProperty("isLive").GetBoolean())
-        {
-            facts.Should().NotContain(fact => fact.StartsWith("product"), "the owner withdrew it");
-        }
-    }
-
-    // A product no person ever saved is on the site as the earlier build left it.
-    private async Task CheckUntouchedProductsAsync()
-    {
-        var newest = (await owner.ReleasesAsync()).EnumerateArray().FirstOrDefault();
-        if (newest.ValueKind is JsonValueKind.Object && !newest.GetProperty("isLive").GetBoolean())
-        {
-            return;
-        }
-
-        var facts = await FactsAsync();
-        foreach (var (item, product) in await ReadStoreAsync())
-        {
-            if (item.StartsWith("product") && !namedProducts.Contains(item) && !held.ContainsKey(item))
-            {
-                var languages = product["status"]!.GetValue<string>() == "active"
-                    ? Locales.Where(locale => product["locales"]![locale]!["status"]!.GetValue<string>() == "approved")
-                    : [];
-                facts.Where(fact => fact.StartsWith($"{item} is public")).Should()
-                    .BeEquivalentTo(languages.Select(locale => $"{item} is public in {locale}"), "nobody but the earlier build saved it");
-            }
-        }
+        (await FeedAsync()).Should().BeEquivalentTo(live is null ? [] : Facts(isWithdrawn ? OnlySettings(live) : live));
     }
 
     private async Task StartAsync()
@@ -402,16 +402,10 @@ public sealed class ReleaseSequenceTests
         await host.DisposeAsync();
     }
 
-    private static string Of(IEnumerable<string> facts, string item)
-    {
-        // Which products a collection lists also moves with the products themselves.
-        return string.Join('\n', facts.Where(fact => fact.StartsWith($"{item} ") && !fact.Contains(" lists ")).Order());
-    }
-
-    private async Task<HashSet<string>> FactsAsync()
+    private async Task<HashSet<string>> FeedAsync()
     {
         var facts = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var locale in Locales)
+        foreach (var locale in FeedLocales)
         {
             using var response = await owner.GetAsync($"/api/public/catalogue?locale={locale}");
             if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
@@ -419,110 +413,70 @@ public sealed class ReleaseSequenceTests
                 return facts;
             }
 
-            var feed = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
-            facts.Add($"settings note {feed.Text("priceNote")}");
-            foreach (var product in feed.GetProperty("products").EnumerateArray())
-            {
-                var item = $"product {product.Text("id")}";
-                facts.Add($"{item} is public in {locale}");
-                facts.Add($"{item} name {locale} {product.Text("name")}");
-                if (RestartedStore.Price(product) is { } price)
-                {
-                    facts.Add($"{item} price {price}");
-                }
-            }
-
-            foreach (var collection in feed.GetProperty("collections").EnumerateArray())
-            {
-                var item = $"collection {collection.Text("id")}";
-                facts.Add($"{item} is public");
-                facts.Add($"{item} name {collection.GetProperty("names").Text("uz")}");
-                facts.UnionWith(collection.GetProperty("productIds").EnumerateArray().Select(product => $"{item} lists {product}"));
-            }
+            var feed = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+            facts.Add($"note {feed["priceNote"]}");
+            facts.UnionWith(feed["products"]!.AsArray().Select(product =>
+                $"{locale} {product!["id"]} {product["name"]} {product["pricing"]?["tiers"]?.ToJsonString()}"));
+            facts.UnionWith(feed["collections"]!.AsArray().Select(collection =>
+                $"{locale} {collection!["id"]} {collection["names"]!["uz"]} {string.Join(' ', collection["productIds"]!.AsArray())}"));
         }
 
         return facts;
     }
 
-    // The earlier build's own values may be public, all of an item it made, and what it let out itself.
-    private void Observe(
-        IReadOnlyDictionary<string, JsonNode> before,
-        IReadOnlyDictionary<string, JsonNode> after,
-        bool isPerson)
+    // What the feed reads when a release shows these documents.
+    private static HashSet<string> Facts(IReadOnlyDictionary<string, JsonNode> items)
     {
-        foreach (var (item, document) in after)
+        var note = items.TryGetValue(Settings, out var settings) ? $"{settings["priceNote"]}" : CatalogueSettings.Default().PriceNote;
+        var facts = new HashSet<string>([$"note {note}"], StringComparer.Ordinal);
+        foreach (var locale in FeedLocales)
         {
-            var old = before.TryGetValue(item, out var known) ? Parts(item, known) : [];
-            var now = Parts(item, document);
-            if (isPerson && item.StartsWith("product") && document["revision"]!.GetValue<int>() != (known?["revision"]?.GetValue<int>() ?? 0))
-            {
-                namedProducts.Add(item);
-            }
-
-            foreach (var (part, value) in now.Where(part => old.GetValueOrDefault(part.Key) != part.Value))
-            {
-                if (part is "status" or "published" || part.StartsWith("approved") || part.StartsWith("lists"))
-                {
-                    isNamedSwitch[$"{item} {part}"] = isPerson;
-                }
-                else if (isPerson)
-                {
-                    savedByPeople.Add(value);
-                }
-                else if (known is null || !savedByPeople.Contains(value))
-                {
-                    allowed.Add($"{item} {part} {value}");
-                }
-            }
-
-            allowed.UnionWith(Public(item, now));
+            var shown = items
+                .Where(item => item.Key.StartsWith("product") && IsApproved(item.Value, locale))
+                .ToDictionary(item => $"{item.Value["id"]}", item => item.Value);
+            facts.UnionWith(shown.Select(product => $"{locale} {product.Key} {Copy(product.Value, locale)["name"]} {Price(product.Value)}"));
+            facts.UnionWith(items
+                .Where(item => item.Key.StartsWith("collection"))
+                .Select(item => $"{locale} {item.Value["id"]} {item.Value["names"]!["uz"]} "
+                    + string.Join(' ', item.Value["productIds"]!.AsArray().Where(id => shown.ContainsKey($"{id}")))));
         }
+
+        return facts;
+
+        static string? Price(JsonNode product) =>
+            $"{product["pricing"]!["status"]}" == "confirmed" ? product["pricing"]!["tiers"]!.ToJsonString() : null;
     }
 
-    private IEnumerable<string> Public(string item, IReadOnlyDictionary<string, string> parts)
+    private static Dictionary<string, JsonNode> Public(IReadOnlyDictionary<string, JsonNode> saved)
     {
-        bool IsOpen(string part, string value) => parts.GetValueOrDefault(part) == value && !isNamedSwitch.GetValueOrDefault($"{item} {part}");
-        if (item.StartsWith("product"))
-        {
-            return Locales
-                .Where(locale => IsOpen("status", "active") && IsOpen($"approved {locale}", "approved"))
-                .Select(locale => $"{item} is public in {locale}");
-        }
-
-        return parts.Keys
-            .Where(part => part.StartsWith("lists") && IsOpen(part, "yes"))
-            .Select(part => $"{item} {part}")
-            .Concat(IsOpen("published", "true") ? [$"{item} is public"] : []);
+        return saved.Where(item => item.Key == Settings || IsPublic(item.Key, item.Value)).ToDictionary(StringComparer.Ordinal);
     }
 
-    private static Dictionary<string, string> Parts(string item, JsonNode document)
+    private static Dictionary<string, JsonNode> OnlySettings(IReadOnlyDictionary<string, JsonNode> items)
     {
-        var parts = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (item == "settings")
-        {
-            parts["note"] = document["priceNote"]!.GetValue<string>();
-        }
-        else if (item.StartsWith("collection"))
-        {
-            parts["published"] = document["isPublished"]!.GetValue<bool>() ? "true" : "false";
-            parts["name"] = document["names"]!["uz"]!.GetValue<string>();
-            foreach (var product in document["productIds"]!.AsArray())
-            {
-                parts[$"lists {product}"] = "yes";
-            }
-        }
-        else
-        {
-            parts["status"] = document["status"]!.GetValue<string>();
-            parts["price"] = document["pricing"]!["tiers"]![0]!["unitPrice"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture);
-            foreach (var locale in Locales)
-            {
-                parts[$"approved {locale}"] = document["locales"]![locale]!["status"]!.GetValue<string>();
-                parts[$"name {locale}"] = document["locales"]![locale]!["name"]!.GetValue<string>();
-            }
-        }
+        return items.Where(item => item.Key == Settings).ToDictionary(StringComparer.Ordinal);
+    }
 
-        return parts;
+    private static bool IsPublic(string item, JsonNode document)
+    {
+        return item.StartsWith("product")
+            ? $"{document["status"]}" == "active" && FeedLocales.Any(locale => IsApproved(document, locale))
+            : item.StartsWith("collection") && document["isPublished"]!.GetValue<bool>();
+    }
+
+    private static bool IsApproved(JsonNode product, string locale)
+    {
+        return $"{Copy(product, locale)["status"]}" == "approved";
+    }
+
+    private static JsonNode Copy(JsonNode product, string locale)
+    {
+        return (product["locales"]![locale] ?? product["locales"]!["additional"]![locale])!;
+    }
+
+    private static int Revision(JsonNode document)
+    {
+        return document["revision"]!.GetValue<int>();
     }
 
     private async Task<Dictionary<string, JsonNode>> ReadStoreAsync()

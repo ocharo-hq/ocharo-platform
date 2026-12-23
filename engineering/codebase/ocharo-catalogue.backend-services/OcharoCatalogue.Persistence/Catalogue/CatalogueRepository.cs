@@ -5,6 +5,8 @@ using OcharoCatalogue.Application.Catalogue.Core.Errors;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Core.Serializers;
 using OcharoCatalogue.Application.Catalogue.Core.Services;
+using OcharoCatalogue.Application.Catalogue.ProductReleases.Enums;
+using OcharoCatalogue.Application.Catalogue.ProductReleases.Models;
 using OcharoCatalogue.Application.Catalogue.Products.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
 using OcharoCatalogue.Domain.Catalogue.Models;
@@ -240,45 +242,43 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ProductSaves>> GetProductSavesAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<PersonSave>> GetPersonSavesAsync(CancellationToken ct)
     {
-        return await db.ProductRevisions
+        var products = await db.ProductRevisions
+            .Where(revision => revision.SavedBySubject != null || revision.SavedByName != null)
             .GroupBy(revision => revision.ProductId)
-            .Select(saves => new ProductSaves(
+            .Select(saves => new PersonSave(
+                PersonSaveType.Product,
                 saves.Key,
                 saves.Max(revision => revision.Revision),
-                saves.Max(revision => revision.SavedBySubject != null || revision.SavedByName != null
-                    ? revision.Revision
-                    : 0)))
+                null))
             .ToListAsync(ct);
-    }
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ProductRevisionRecord>> GetProductRevisionsAsync(
-        IReadOnlyDictionary<string, int> revisions,
-        CancellationToken ct)
-    {
-        const string Select = $"SELECT saved.* FROM {CatalogueDatabaseConstants.Schema}.product_revisions AS saved";
-
-        // Called by class: the SDK also brings the Cosmos provider, whose FromSqlRaw makes the call ambiguous.
-        return await RelationalQueryableExtensions
-            .FromSqlRaw(
-                db.ProductRevisions,
-                Select + " JOIN unnest({0}, {1}) AS wanted (product_id, revision) USING (product_id, revision)",
-                [revisions.Keys.ToArray(), revisions.Values.ToArray()])
-            .AsNoTracking()
+        // Rows before deletions, so a collection a person deletes meanwhile is found at least once.
+        var collections = await db.Collections
+            .Where(row => row.SavedByRevision != null)
+            .Select(row => new PersonSave(
+                PersonSaveType.Collection,
+                row.Id,
+                row.SavedByRevision!.Value,
+                row.SavedByAtUtc))
             .ToListAsync(ct);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<ProductRevisionRecord>> GetNamedProductRevisionsAsync(
-        IReadOnlyCollection<string> productIds,
-        CancellationToken ct)
-    {
-        return await db.ProductRevisions.AsNoTracking()
-            .Where(revision => productIds.Contains(revision.ProductId)
-                && (revision.SavedBySubject != null || revision.SavedByName != null))
+        var deletions = await db.CollectionDeletions
+            .Select(deletion => new PersonSave(
+                PersonSaveType.CollectionDeletion,
+                deletion.CollectionId,
+                deletion.Revision,
+                deletion.DeletedAtUtc))
             .ToListAsync(ct);
+        var settings = await db.Settings
+            .Where(row => row.SavedByRevision != null)
+            .Select(row => new PersonSave(
+                PersonSaveType.Settings,
+                row.Id,
+                row.SavedByRevision!.Value,
+                null))
+            .ToListAsync(ct);
+        return [.. products, .. collections, .. deletions, .. settings];
     }
 
     /// <inheritdoc />
@@ -310,10 +310,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             }
 
             record.Revision = 1;
-            record.SavedBySubject = caller.Person?.Subject;
-            record.SavedByName = caller.Person?.Name;
-            record.SavedByRevision = record.Revision;
-            record.SavedByAtUtc = record.UpdatedAt;
+            Sign(record);
             db.Collections.Add(record);
             if (!await db.TrySaveChangesUniqueAsync(record, CollectionKeyConstraint, ct))
             {
@@ -334,10 +331,7 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             current.Revision = expectedRevision.Value + 1;
             current.UpdatedAt = record.UpdatedAt;
             current.Json = record.Json;
-            current.SavedBySubject = caller.Person?.Subject;
-            current.SavedByName = caller.Person?.Name;
-            current.SavedByRevision = current.Revision;
-            current.SavedByAtUtc = current.UpdatedAt;
+            Sign(current);
             record = current;
             await db.SaveChangesAsync(ct);
         }
@@ -529,6 +523,16 @@ public sealed class CatalogueRepository(OcharoCatalogueDbContext db, ICatalogueC
             // Never empty beside no person: only a build that names nobody leaves both empty.
             SavedByName = caller.Person is { } person ? person.Name : CatalogueDatabaseConstants.HostName,
         };
+    }
+
+    // An earlier build saves over the row and leaves these behind, so they say what a person last did with it.
+    private void Sign(CollectionRecord collection)
+    {
+        collection.SavedBySubject = caller.Person?.Subject;
+        collection.SavedByName = caller.Person?.Name;
+        collection.SavedByRevision = collection.Revision;
+        collection.SavedByAtUtc = collection.UpdatedAt;
+        collection.IsHiddenByPerson = !CatalogueJson.Read<CollectionDocument>(collection.Json).IsPublished;
     }
 
     private static bool HasNul(string? value)

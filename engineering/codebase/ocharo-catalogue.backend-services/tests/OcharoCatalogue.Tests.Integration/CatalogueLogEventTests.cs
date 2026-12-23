@@ -4,16 +4,19 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using OcharoCatalogue.Application.Catalogue.Collections.Models;
 using OcharoCatalogue.Application.Catalogue.Core.Repositories;
 using OcharoCatalogue.Application.Catalogue.Importing.Commands;
 using OcharoCatalogue.Application.Catalogue.Importing.Models;
 using OcharoCatalogue.Domain.Catalogue.Entities;
+using OcharoCatalogue.Domain.Catalogue.Models;
 using OcharoCatalogue.Infrastructure.Catalogue.Media.FoundationServices;
+using OcharoCatalogue.Infrastructure.Catalogue.ProductReleases.FoundationServices;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoCatalogue.Tests.Integration;
 
-/// <summary>The events that say what became public, what an import did and why file ids stayed empty.</summary>
+/// <summary>The events that say what became public or waits, what an import did, why file ids stayed empty.</summary>
 public sealed class CatalogueLogEventTests : IAsyncDisposable
 {
     private static readonly CancellationToken Ct = CancellationToken.None;
@@ -62,6 +65,22 @@ public sealed class CatalogueLogEventTests : IAsyncDisposable
         published.Level.Should().Be(LogLevel.Information);
         published.Values.Should().Contain("ReleaseId", release.Id).And.Contain("DesignId", release.DesignId).And.Contain("Locale", "en");
         Single(8288).Values.Should().Contain("DesignId", release.DesignId);
+    }
+
+    [Fact]
+    public async Task Boot_ShouldCountWhatWaits_WhenAPersonSavedSinceTheLiveRelease()
+    {
+        var client = new CatalogueClient(factory.Services);
+        await new ReleaseSeeder(factory.Services).PublishProductAsync();
+        await new TestSettings(client).SaveAsync(CatalogueSettings.Default() with { PriceNote = "Ask us", BrandName = "Test" }, 0, Ct);
+        await new TestCollections(client).SaveAsync(null, new CollectionInput(null, null, new("Bahor", null, null), null, [], true, 0), Ct);
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<SystemProductReleaseService>().EnsureAsync(Ct);
+
+        var waiting = Single(8297);
+        waiting.Level.Should().Be(LogLevel.Warning);
+        waiting.Values.Should().Contain("Changes", 3);
     }
 
     [Fact]

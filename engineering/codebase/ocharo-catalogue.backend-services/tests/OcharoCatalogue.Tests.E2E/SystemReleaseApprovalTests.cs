@@ -4,12 +4,13 @@ using System.Text.Json.Nodes;
 
 namespace OcharoCatalogue.Tests.E2E;
 
-/// <summary>A boot shows the public nothing that a person saved and no owner approved.</summary>
+/// <summary>A boot releases what earlier builds saved whole, or, once a person saved something, nothing new.</summary>
 public sealed class SystemReleaseApprovalTests
 {
     private const string First = ReleaseSeeder.ProductId;
     private const string Second = "nimcha-v02";
     private const string Upgraded = $"{First} Vest 250000, spring Bahor [{First}], Ask us";
+    private const string Two = $"{First} Vest 250000, {Second} Vest 250000, spring Bahor [{First}], Ask us";
     private const string Releases = "/api/catalogue/releases";
 
     [Fact]
@@ -55,110 +56,63 @@ public sealed class SystemReleaseApprovalTests
     }
 
     [Fact]
-    public async Task Boot_ShouldKeepAPersonsPriceBack_WhenAnEarlierBuildSavedAnotherProduct()
+    public async Task FirstRelease_ShouldShowTheStoreWhole_WhenTheSettingsLostTheGarmentTypeOfAProduct()
+    {
+        using var store = await RestartedStore.CreateFromEarlierBuildAsync();
+        var coat = new JsonObject { ["key"] = "palto", ["uz"] = "Palto", ["ru"] = "Пальто", ["en"] = "Coat" };
+        await store.Earlier.SaveSettingsAsync(settings => settings["garmentTypes"] = new JsonArray(coat));
+        await store.Earlier.CopyProductAsync(Second, product => product["garmentType"] = "palto");
+        await using var host = store.Boot();
+        using var owner = CatalogueSignIn.CreateClient(host.Factory, CatalogueSignIn.Owner);
+
+        var text = await RestartedStore.FeedAsync(owner);
+        var feed = JsonSerializer.Deserialize<JsonElement>(await owner.GetStringAsync("/api/public/catalogue?locale=en"));
+        var changes = await owner.DataAsync($"{Releases}/changes");
+
+        text.Should().Be(Two);
+        feed.GetProperty("products").EnumerateArray().Select(product => product.Text("garmentName")).Should().Equal("nimcha", "Coat");
+        feed.GetProperty("garmentTypes").EnumerateArray().Select(garment => garment.Text("key")).Should().Equal("palto");
+        changes.GetProperty("hasChanges").GetBoolean().Should().BeFalse("the public sees all that is saved");
+    }
+
+    [Fact]
+    public async Task FirstRelease_ShouldWaitForAPerson_WhenPeopleWorkedBeforeIt()
+    {
+        using var store = await RestartedStore.CreateFromEarlierBuildAsync();
+        await store.Earlier.SaveStatusAsync("draft");
+        await store.OnHostAsync(edits => edits.SaveSettingsAsync(settings => settings["priceNote"] = "Unapproved"));
+        await store.Earlier.CopyProductAsync(Second, product => product["status"] = "active");
+
+        var (feed, releases) = await store.RestartAsync();
+
+        feed.Should().Be("503");
+        releases.GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Boot_ShouldKeepEverySaveBack_WhenAPersonSavedOneOfThem()
     {
         using var store = await UpgradedWithTwoProductsAsync();
         await store.Earlier.SaveNoteAsync("Call the tailor");
         await store.OnHostAsync(edits => edits.PriceAsync(1, Second), CatalogueSignIn.Editor);
-
-        var (feed, releases) = await store.RestartAsync();
-        await store.Earlier.SavePriceAsync(260_000);
-        var (later, after) = await store.RestartAsync();
-
-        feed.Should().StartWith($"{First} Vest 250000, {Second} Vest 250000,");
-        releases.GetArrayLength().Should().Be(1, "a private note changes nothing in public");
-        later.Should().StartWith($"{First} Vest 260000, {Second} Vest 250000,");
-        after.GetArrayLength().Should().Be(2);
-    }
-
-    [Fact]
-    public async Task Boot_ShouldKeepWhatAnOwnerPutBack_WhateverAnEarlierBuildSavedSince()
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.OnHostAsync(async edits =>
-        {
-            await edits.PriceAsync(300, Second);
-            var older = await edits.Client.PublishProductsAsync();
-            await edits.PriceAsync(7, Second);
-            await edits.SaveSettingsAsync(settings => settings["priceNote"] = "Wrong note");
-            await edits.SaveCollectionAsync("spring", "Wrong name", [First], expectedRevision: 1);
-            await edits.SaveCollectionAsync("wrong", "Wrong", [First]);
-            await edits.Client.PublishProductsAsync();
-            await PutBackAsync(edits.Client, older.Text("id")!);
-        });
-        var kept = $"{Second} Vest 300, spring Bahor [{First}], Ask us";
-
-        await store.Earlier.SaveNoteAsync("Call the tailor");
-        var (noted, releases) = await store.RestartAsync();
-        await store.Earlier.SavePriceAsync(260_000);
-        await store.Earlier.SaveNoteAsync("Call the tailor", Second);
-        await store.Earlier.SaveSettingsAsync(settings => settings["contactLines"] = new JsonArray("Ring us"));
-        await store.Earlier.SaveCollectionAsync("spring", collection => collection["description"] = "New");
-        await store.Earlier.SaveCollectionAsync("wrong", collection => collection["description"] = "New");
-        var (priced, made) = await store.RestartAsync();
-        await store.Earlier.SavePriceAsync(8, Second);
-        await store.Earlier.DeleteCollectionAsync("spring");
-        var (last, _) = await store.RestartAsync();
-
-        noted.Should().Be($"{First} Vest 250000, {kept}");
-        releases.GetArrayLength().Should().Be(4, "the deploy after a rollback has nothing to add");
-        priced.Should().Be($"{First} Vest 260000, {kept}");
-        made[0].GetProperty("isMadeBySystem").GetBoolean().Should().BeTrue();
-        last.Should().Be($"{First} Vest 260000, {kept}", "a release the host made keeps what the owner put back too");
-    }
-
-    [Fact]
-    public async Task Boot_ShouldKeepAnEarlierBuildsSaveOffTheSite_WhenAnOwnerPutBackTheReleaseBeforeIt()
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.Earlier.SavePriceAsync(9);
-        await store.Earlier.CopyProductAsync("nimcha-v03");
-        await store.Earlier.CreateCollectionAsync("summer", "Yoz", First);
-        await store.OnHostAsync(async edits =>
-        {
-            var releases = await edits.Client.ReleasesAsync();
-            releases.GetArrayLength().Should().Be(2);
-            await PutBackAsync(edits.Client, releases[1].Text("id")!);
-        });
-        await store.Earlier.SaveNoteAsync("Call the tailor");
-        await store.Earlier.SaveNoteAsync("Call the tailor", "nimcha-v03");
-        await store.Earlier.RenameCollectionAsync("summer", "Kuz");
-
-        var (feed, releases) = await store.RestartAsync();
-
-        feed.Should().Be($"{First} Vest 250000, {Second} Vest 250000, spring Bahor [{First}], Ask us");
-        releases.GetArrayLength().Should().Be(3);
-    }
-
-    [Fact]
-    public async Task Boot_ShouldKeepTheOrderAnOwnerPutBack_AndStillTakeWhatNobodyDecided()
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.Earlier.SaveProductAsync(product => product["sortOrder"] = 9);
-        var (moved, releases) = await store.RestartAsync();
-        await store.OnHostAsync(edits => PutBackAsync(edits.Client, releases[1].Text("id")!));
-        var (kept, _) = await store.RestartAsync();
-        await store.Earlier.SavePriceNoteAsync("Ring us");
-        var (last, _) = await store.RestartAsync();
-
-        moved.Should().StartWith($"{Second} Vest 250000, {First} Vest 250000,");
-        kept.Should().StartWith($"{First} Vest 250000, {Second} Vest 250000,").And.EndWith("Ask us");
-        last.Should().StartWith($"{First} Vest 250000, {Second} Vest 250000,").And.EndWith("Ring us");
-    }
-
-    [Fact]
-    public async Task Boot_ShouldTakeAnEarlierBuildsSave_WhenAnOwnerPutBackOnlyAnotherProduct()
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.Earlier.SaveNoteAsync("Call the tailor");
-        await store.Earlier.SavePriceAsync(9, Second);
-        var (_, releases) = await store.RestartAsync();
-        await store.OnHostAsync(edits => PutBackAsync(edits.Client, releases[1].Text("id")!));
-
-        await store.Earlier.SaveStatusAsync("draft");
         var (feed, _) = await store.RestartAsync();
+        await store.Earlier.SavePriceAsync(260_000);
+        var (later, releases) = await store.RestartAsync();
+        string?[] waiting = [];
+        var published = "";
+        await store.OnHostAsync(async edits =>
+        {
+            var changes = await edits.Client.DataAsync($"{Releases}/changes");
+            waiting = changes.GetProperty("products").GetProperty("changed").EnumerateArray().Select(product => product.Text("id")).ToArray();
+            await edits.Client.PublishProductsAsync();
+            published = await RestartedStore.FeedAsync(edits.Client);
+        });
 
-        feed.Should().Be($"{Second} Vest 250000, spring Bahor [], Ask us", "the owner decided nothing about the first product");
+        feed.Should().Be(Two);
+        later.Should().Be(Two);
+        releases.GetArrayLength().Should().Be(1);
+        waiting.Should().Equal(First, Second);
+        published.Should().StartWith($"{First} Vest 260000, {Second} Vest 1,");
     }
 
     [Theory]
@@ -167,10 +121,11 @@ public sealed class SystemReleaseApprovalTests
     [InlineData("new product")]
     [InlineData("settings")]
     [InlineData("collection")]
+    [InlineData("hidden collection")]
     [InlineData("new collection")]
     [InlineData("deleted collection")]
     [InlineData("collection made again")]
-    public async Task Boot_ShouldLeaveAnItemAsItWas_WhenAnEarlierBuildSavedOverAPersonsEdit(string item)
+    public async Task Boot_ShouldLeaveTheSiteAsItWas_WhenAnEarlierBuildSavedOverAPersonsEdit(string item)
     {
         using var store = await UpgradedWithTwoProductsAsync();
         await store.OnHostAsync(async edits =>
@@ -193,6 +148,9 @@ public sealed class SystemReleaseApprovalTests
                     break;
                 case "collection":
                     await edits.SaveCollectionAsync("spring", "Unapproved", [First, Second], expectedRevision: 1);
+                    break;
+                case "hidden collection":
+                    await edits.SaveCollectionAsync("spring", "Bahor", [First], isPublished: false, expectedRevision: 1);
                     break;
                 case "new collection":
                     await edits.SaveCollectionAsync("summer", "Unapproved", [First]);
@@ -224,164 +182,160 @@ public sealed class SystemReleaseApprovalTests
 
         var (feed, releases) = await store.RestartAsync();
 
-        feed.Should().Be($"{First} Vest 260000, {Second} Vest 250000, spring Bahor [{First}], Ask us");
-        releases[0].GetProperty("isMadeBySystem").GetBoolean().Should().BeTrue("the other product was saved by nobody else");
+        feed.Should().Be(Two);
+        releases.GetArrayLength().Should().Be(item == "collection made again" ? 2 : 1);
+    }
+
+    [Theory]
+    [InlineData("archived product")]
+    [InlineData("product without approved copy")]
+    [InlineData("hidden collection")]
+    [InlineData("deleted collection")]
+    public async Task Boot_ShouldTakeOffWhatAnEarlierBuildTookOff_WhenAPersonsSaveKeptItOnTheSite(string item)
+    {
+        using var store = await UpgradedWithTwoProductsAsync();
+        await store.OnHostAsync(async edits =>
+        {
+            await edits.SaveProductAsync(product => product["notes"] = "Ask about zips", Second);
+            await edits.SaveCollectionAsync("spring", "Unapproved", [First, Second], expectedRevision: 1);
+        });
+        await store.Earlier.SavePriceAsync(260_000);
+        await (item switch
+        {
+            "archived product" => store.Earlier.SaveStatusAsync("archived", Second),
+            "product without approved copy" => store.Earlier.SaveProductAsync(DraftEveryLanguage, Second),
+            "hidden collection" => store.Earlier.SaveCollectionAsync("spring", collection => collection["isPublished"] = false),
+            _ => store.Earlier.DeleteCollectionAsync("spring"),
+        });
+
+        var (feed, releases) = await store.RestartAsync();
+        var (again, _) = await store.RestartAsync();
+
+        feed.Should().Be(item.Contains("product")
+            ? $"{First} Vest 250000, spring Bahor [{First}], Ask us"
+            : $"{First} Vest 250000, {Second} Vest 250000, Ask us");
+        again.Should().Be(feed);
+        releases.GetArrayLength().Should().Be(2);
+        releases[0].GetProperty("isMadeBySystem").GetBoolean().Should().BeTrue();
+        releases[0].Text("note").Should().StartWith("Release after a rollback");
+
+        static void DraftEveryLanguage(JsonNode product)
+        {
+            var copy = product["locales"]!;
+            foreach (var locale in new[] { copy["uz"], copy["ru"], copy["en"], copy["additional"]!["fr"] })
+            {
+                locale!["status"] = "draft";
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("new price", $"{Second} Vest 310, ")]
+    [InlineData("older price", $"{Second} Vest 1, ")]
+    [InlineData("draft copy", $"{Second} Held 300, ")]
+    [InlineData("draft price, then archived", "")]
+    public async Task Boot_ShouldShowAllThatAnEarlierBuildShowed_WhenAnOwnerHadPublishedEverySaveBefore(string what, string shown)
+    {
+        using var store = await UpgradedWithTwoProductsAsync();
+        await store.OnHostAsync(async edits =>
+        {
+            await edits.PriceAsync(1, Second);
+            await edits.SaveProductAsync(
+                product =>
+                {
+                    product["pricing"]!["tiers"] = CatalogueEdits.Bands(300);
+                    product["pricing"]!["status"] = what.StartsWith("draft price") ? "draft" : "confirmed";
+                    product["locales"]!["en"]!["name"] = what == "draft copy" ? "Held" : "Vest";
+                    product["locales"]!["en"]!["status"] = what == "draft copy" ? "draft" : "approved";
+                },
+                Second);
+            await edits.Client.PublishProductsAsync(allowRemovals: true);
+        });
+        switch (what)
+        {
+            case "new price":
+                await store.Earlier.SavePriceAsync(310, Second);
+                break;
+            case "older price":
+                await store.Earlier.RestoreAsync(2, Second);
+                break;
+            case "draft copy":
+                await store.Earlier.SaveProductAsync(product => product["locales"]!["en"]!["status"] = "approved", Second);
+                break;
+            default:
+                await store.Earlier.SaveProductAsync(product => product["pricing"]!["status"] = "confirmed", Second);
+                await store.Earlier.SaveStatusAsync("archived", Second);
+                break;
+        }
+
+        var (feed, releases) = await store.RestartAsync();
+
+        feed.Should().Be($"{First} Vest 250000, {shown}spring Bahor [{First}], Ask us");
+        releases.GetArrayLength().Should().Be(3);
+        releases[0].GetProperty("isMadeBySystem").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
-    public async Task Boot_ShouldShowAnEarlierBuildsSave_WhenAnOwnerPublishedThePersonsBeforeIt()
+    public async Task Boot_ShouldKeepWhatAnOwnerPutBack_WhateverAnEarlierBuildSavedSince()
     {
         using var store = await UpgradedWithTwoProductsAsync();
         await store.OnHostAsync(async edits =>
         {
             await edits.PriceAsync(300, Second);
+            var older = await edits.Client.PublishProductsAsync();
+            await edits.PriceAsync(7, Second);
+            await edits.SaveSettingsAsync(settings => settings["priceNote"] = "Wrong note");
+            await edits.SaveCollectionAsync("spring", "Wrong name", [First], expectedRevision: 1);
+            await edits.SaveCollectionAsync("wrong", "Wrong", [First]);
             await edits.Client.PublishProductsAsync();
-        });
-        await store.Earlier.SavePriceAsync(310, Second);
-
-        var (feed, releases) = await store.RestartAsync();
-
-        feed.Should().StartWith($"{First} Vest 250000, {Second} Vest 310,");
-        releases.GetArrayLength().Should().Be(3);
-        releases[0].Text("note").Should().StartWith("Release after a rollback");
-    }
-
-    [Theory]
-    [InlineData("draft copy")]
-    [InlineData("draft price")]
-    [InlineData("hidden image")]
-    [InlineData("older revision")]
-    public async Task Boot_ShouldKeepAPersonsWorkBack_WhenAnEarlierBuildLetItOut(string what)
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.OnHostAsync(async edits =>
-        {
-            await edits.SaveProductAsync(
-                product =>
-                {
-                    switch (what)
-                    {
-                        case "draft copy":
-                            product["locales"]!["en"] = new JsonObject { ["status"] = "draft", ["name"] = "Unapproved" };
-                            break;
-                        case "draft price":
-                            product["pricing"]!["status"] = "draft";
-                            product["pricing"]!["tiers"] = CatalogueEdits.Bands(1);
-                            break;
-                        case "hidden image":
-                            product["media"]![1]!["isActive"] = false;
-                            break;
-                        default:
-                            product["pricing"]!["tiers"] = CatalogueEdits.Bands(1);
-                            break;
-                    }
-                },
-                Second);
-            if (what == "older revision")
-            {
-                await edits.PriceAsync(300, Second);
-            }
-
-            await edits.Client.PublishProductsAsync(allowRemovals: true);
-        });
-        var (before, _) = await store.RestartAsync();
-        await (what switch
-        {
-            "draft copy" => store.Earlier.SaveProductAsync(product => product["locales"]!["en"]!["status"] = "approved", Second),
-            "draft price" => store.Earlier.SaveProductAsync(product => product["pricing"]!["status"] = "confirmed", Second),
-            "hidden image" => store.Earlier.SaveProductAsync(product => product["media"]![1]!["isActive"] = true, Second),
-            _ => store.Earlier.RestoreAsync(2, Second),
+            await PutBackAsync(edits.Client, older.Text("id")!);
         });
 
-        var (feed, releases) = await store.RestartAsync();
+        await store.Earlier.SaveNoteAsync("Call the tailor");
+        var (noted, _) = await store.RestartAsync();
+        await store.Earlier.SavePriceAsync(260_000);
+        await store.Earlier.SaveSettingsAsync(settings => settings["contactLines"] = new JsonArray("Ring us"));
+        await store.Earlier.SaveCollectionAsync("spring", collection => collection["description"] = "New");
+        var (saved, releases) = await store.RestartAsync();
+        await store.Earlier.DeleteCollectionAsync("spring");
+        var (deleted, made) = await store.RestartAsync();
+        await store.Earlier.SavePriceAsync(8, Second);
+        var (last, _) = await store.RestartAsync();
 
-        feed.Should().Be(before);
-        releases.GetArrayLength().Should().Be(2, "the owner approved the product without it");
+        noted.Should().Be($"{First} Vest 250000, {Second} Vest 300, spring Bahor [{First}], Ask us");
+        saved.Should().Be(noted);
+        releases.GetArrayLength().Should().Be(4, "the boots had nothing to add");
+        deleted.Should().Be($"{First} Vest 250000, {Second} Vest 300, Ask us", "the earlier build took the collection off later");
+        made[0].GetProperty("isMadeBySystem").GetBoolean().Should().BeTrue();
+        last.Should().Be(deleted, "a release the host made keeps what the owner put back too");
     }
 
     [Fact]
-    public async Task Boot_ShouldLeaveAProductOutOfACollection_WhenAPersonListedItWhileItWasHidden()
+    public async Task Boot_ShouldKeepShowingWhatAnOwnerPutBack_WhenAnEarlierBuildHadTakenItOff()
     {
         using var store = await UpgradedWithTwoProductsAsync();
-        await store.Earlier.CopyProductAsync("nimcha-v03", product => product["status"] = "draft");
-        await store.OnHostAsync(async edits =>
-        {
-            await edits.SaveCollectionAsync("spring", "Bahor", [First, "nimcha-v03"], expectedRevision: 1);
-            await edits.PriceAsync(300);
-            await edits.Client.PublishProductsAsync();
-        });
-        await store.Earlier.SaveStatusAsync("active", "nimcha-v03");
-        await store.Earlier.RenameCollectionAsync("spring", "Yoz");
+        await store.Earlier.SaveStatusAsync("archived", Second);
+        await store.Earlier.DeleteCollectionAsync("spring");
+        var (before, releases) = await store.RestartAsync();
+        await store.OnHostAsync(edits => PutBackAsync(edits.Client, releases[1].Text("id")!));
+        var (restarted, _) = await store.RestartAsync();
+        await store.Earlier.SaveNoteAsync("Call the tailor", Second);
+        await store.Earlier.SaveStatusAsync("draft");
 
         var (feed, _) = await store.RestartAsync();
-        await store.Earlier.RenameCollectionAsync("spring", "Kuz");
-        var (later, _) = await store.RestartAsync();
 
-        feed.Should().Contain("nimcha-v03 Vest").And.Contain($"spring Yoz [{First}]");
-        later.Should().Contain($"spring Kuz [{First}]");
-    }
-
-    [Fact]
-    public async Task FirstRelease_ShouldShowOnlyWhatNobodySaved_WhenPeopleWorkedBeforeIt()
-    {
-        using var store = await RestartedStore.CreateFromEarlierBuildAsync();
-        await store.Earlier.SaveStatusAsync("draft");
-        await store.OnHostAsync(async edits =>
-        {
-            await edits.SaveSettingsAsync(settings => settings["priceNote"] = "Unapproved");
-            await edits.SaveCollectionAsync("summer", "Unapproved", [First]);
-            await ActivateAsync(edits, First);
-        });
-        var (before, _) = await store.RestartAsync();
-        await store.Earlier.CopyProductAsync(Second);
-
-        var (feed, releases) = await store.RestartAsync();
-
-        before.Should().Be("503");
-        feed.Should().StartWith($"{Second} Vest 250000, spring Bahor []").And.NotContain("Unapproved");
-        releases.GetArrayLength().Should().Be(1);
-    }
-
-    [Fact]
-    public async Task Boot_ShouldKeepTheGarmentTypeOfWhatItShows_WhenAnEarlierBuildTookItOutOfTheSettings()
-    {
-        using var store = await UpgradedWithTwoProductsAsync();
-        await store.OnHostAsync(edits => edits.SaveProductAsync(product => product["garmentType"] = "baska", Second));
-        await store.Earlier.SaveProductAsync(product => product["garmentType"] = "korset");
-        await store.Earlier.SaveSettingsAsync(settings => RemoveGarment(settings, "nimcha"));
-        await using var host = store.Boot();
-        using var visitor = CatalogueSignIn.CreateClient(host.Factory, null);
-
-        var feed = JsonSerializer.Deserialize<JsonElement>(await visitor.GetStringAsync("/api/public/catalogue?locale=uz"));
-
-        feed.GetProperty("products").EnumerateArray().Select(product => product.Text("garmentName"))
-            .Should().BeEquivalentTo("Korset", "Nimcha");
-        feed.GetProperty("garmentTypes").EnumerateArray().Select(garment => garment.Text("key"))
-            .Should().Contain(["nimcha", "korset"]);
+        before.Should().Be($"{First} Vest 250000, Ask us");
+        restarted.Should().Be(Two);
+        feed.Should().Be($"{Second} Vest 250000, spring Bahor [], Ask us", "only the first product was taken off since");
     }
 
     // Release 1 shows both products, the collection and the note, all from the earlier build.
     private static async Task<RestartedStore> UpgradedWithTwoProductsAsync()
     {
         var store = await RestartedStore.CreateFromEarlierBuildAsync();
-        await store.Earlier.SaveProductAsync(AddHiddenImage);
         await store.Earlier.CopyProductAsync(Second);
         await store.OnHostAsync(_ => Task.CompletedTask);
         return store;
-
-        static void AddHiddenImage(JsonNode product)
-        {
-            var image = product["media"]![0]!.DeepClone();
-            image["id"] = "photo-1";
-            image["alt"] = "Back";
-            product["media"]!.AsArray().Add(image);
-        }
-    }
-
-    private static void RemoveGarment(JsonNode settings, string key)
-    {
-        var types = settings["garmentTypes"]!.AsArray();
-        types.Remove(types.Single(type => type!["key"]!.GetValue<string>() == key));
     }
 
     private static Task ActivateAsync(CatalogueEdits edits, string id)

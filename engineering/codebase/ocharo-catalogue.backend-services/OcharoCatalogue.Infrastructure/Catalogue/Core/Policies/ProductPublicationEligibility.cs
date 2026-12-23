@@ -16,6 +16,13 @@ public static class ProductPublicationEligibility
         return ExclusionReason(product, locale) is null;
     }
 
+    /// <summary>Tells whether <paramref name="product"/> may be published in at least one language.</summary>
+    /// <param name="product">The product.</param>
+    public static bool IsPublic(ProductDocument product)
+    {
+        return CatalogueLocales.All.Any(locale => Eligible(product, locale));
+    }
+
     /// <summary>Gets why a product may not be published in a language; null when it may.</summary>
     /// <param name="product">The product.</param>
     /// <param name="locale">The catalogue language.</param>

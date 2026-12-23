@@ -53,4 +53,4 @@ the images (`api/public/*` and the anonymous `api/catalogue/media/*`). Over the 
 | 8287-8288 | Infrastructure, publishing: a release published, a design withdrawn |
 | 8289 | Infrastructure, importing: a workspace import from the app |
 | 8290 | Infrastructure, publishing: a page preview that could not be kept |
-| 8291-8296 | Infrastructure, product releases: the first one made or left out, one published, one withdrawn, one made after a rollback, old content deleted |
+| 8291-8297 | Infrastructure, product releases: the first one made or left out, one published, one withdrawn, one made after a rollback, old content deleted, changes a boot left waiting |

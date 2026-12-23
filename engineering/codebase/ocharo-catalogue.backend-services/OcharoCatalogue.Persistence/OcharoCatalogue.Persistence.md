@@ -16,6 +16,7 @@ the Data Protection key ring table (`PostgresXmlRepository`) and the one-time im
 | `003-authorship` | nullable person columns, and why a catalogue release left products out | inserts them as null; updates a collection or the settings and leaves the name of the save before |
 | `004-release-history` | the revision a collection's or the settings' name belongs to, deleted collections, an edition's first publication, and who and what made a product release | writes none of it, so its saves are told by the revision |
 | `005-collection-save-time` | when the name of a collection was written | leaves the time of the save before |
+| `006-collection-hidden-by-person` | whether that save left the collection unpublished | leaves the answer of the save before |
 
 `003` holds each table for one short statement, and tells PostgreSQL to keep new release files uncompressed, so a
 download reads any part of one. Files stored before stay as they are and are read the same way.
@@ -33,7 +34,7 @@ download reads any part of one. Files stored before stay as they are and are rea
   name `Catalogue` and no subject, which tells it from a save of an earlier build; reads show no person for it.
 - A collection and the settings keep `saved_by_revision` beside the name. A read shows the name only when that is the
   row's revision, so a row an earlier build saved since names nobody. A collection keeps `saved_by_at` too, since one
-  made again under the same id counts from revision 1.
+  made again under the same id counts from revision 1, and `is_hidden_by_person`, since it has no revision history.
 - A deleted collection moves to `collection_deletions` in one transaction.
 - `product_release_images` refuses to delete an image row that a kept release still names. The host's housekeeping
   empties `document` and frees the images of old releases
