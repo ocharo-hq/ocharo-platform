@@ -28,9 +28,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | O02 Desk's Sourcing slice leaves; every app links Sourcing (R2) | engineering | spec in `tasks-platform.md` |
 | O03 Image service: background-removal relay out of Desk | engineering | spec in `tasks-platform.md` |
 | O05 Brand takes the brands list and business cards | engineering | spec in `tasks-platform.md` |
-| O06 Catalogue: release gate for the public product feed | feature | spec in `tasks-platform.md` |
 | O07 Catalogue: per-image rights approval | feature | spec in `tasks-platform.md` |
-| O08 Catalogue: who saved and who published | feature | spec in `tasks-platform.md` |
 | O09 Catalogue receives Studio's creative imports (E6) | engineering | spec in `tasks-platform.md` |
 | O12 Remove Desk; organization switch moves to the frame | engineering | spec in `tasks-platform.md` |
 | E31 Add a triage view for untracked sourced events | product | spec in `tasks-events-path.md` |
@@ -51,6 +49,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Desk files of refused rows | fix | A brand image, organization image or export whose row is refused stays in Files, still referenced; supplier uploads give theirs back. |
 | Per-address limits behind a proxy | engineering | The public limits trust the ingress alone, so behind a Cloudflare proxy visitors would share addresses: restore each visitor's first. |
 | Image publish per architecture | engineering | Declare `RuntimeIdentifiers` in the backends' `Directory.Build.props`, so a publish takes `-a` instead of pruning other platforms' files afterwards. |
+| Re-pin the WoD packages | engineering | When their publishing resumes (paused on 2026-12-23): fe `0.0.104` tells sign-out from expiry, fe `0.0.114` needs no `AbortSignal.any`, be `11.0.33` brings the PostgreSQL key store, whose keys must be copied once; fe `0.0.119` changed the type of `TextInput`'s number value. |
 | Events smoke in CI | engineering | Run `events-e2e-smoke.sh` on released WoD images as a manual CI job; it needs a repository secret. |
 | Sidebar tooltips | design | The sidebar's rail (collapsed) shows icons with no labels, so each menu item needs the fe sdk's own tooltip with its label and any badge or state; build it once in the SDK's `SidebarMenu` so every Ocharo app gets it, and keep phone navigation unaffected (developer, 2026-11-22). |
 | Remove events without a source link | data cleanup | Queued. `w2 - scfd ig integration` reported its local study complete on 2026-11-23. Recheck published `ocharo-fashion` records across all origins in the owning Events database for a valid external source URL. Hard-delete the matches and their dependent tracking rows and import mappings in one transaction, then verify the remaining records. Preserve original SCFD posts and entities. The replay showed 17 Desk imports and one manually added record without a source URL. Add backend source URL validation. Trace whether Events persists copies of SCFD events and diagram the event, source and entity tables and their foreign keys. |
@@ -112,6 +111,8 @@ The reader serves only explicitly published releases; see [catalogue outputs](..
 | Catalogue designer saves | fix | A design's "Keep mine on the latest" goes over a second later save without saying so; after Undo of a restored design copy the next edit shows the old conflict again with Save off; the edition review closes without a word when a colleague publishes that edition. |
 | Catalogue designer focus and drag | fix | Save moves the focus to "Publication and saved history"; the first drag of an element right after typing into it does nothing. |
 | Catalogue reads that lag | fix | The sign of unpublished changes reads again when its tab is shown, not when two windows stand side by side; the kept prices of an ended session are described by the list read before it ended. |
+| Price saved while leaving Prices | fix | A price saved while leaving the Prices page whose save gets no answer is not kept; only the notice says so. |
+| Withdrawal across a restart | verification | Add a named test for a withdrawal that a restart must not undo. `Boot_ShouldLeaveTheFeedEmpty_WhenTheReleaseWasWithdrawnOnPurpose` and `..._WhenTheReleaseWasWithdrawnBeforeTheRollback` exist, so name the uncovered case first. |
 
 ## Desk sourcing and event integrations
 

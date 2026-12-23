@@ -108,6 +108,9 @@ That command runs from the backend directory with `ConnectionStrings__Database` 
 The access migration includes framework-generated Identity DDL; Identity does not run a second
 migration system. Re-running verifies source integrity.
 
+Desk's migration `016` fills the public address of saved catalogue designs 100 at a time, beside the serving release.
+A stopped run can be started again: it goes on after the last batch it committed.
+
 A deployed host only verifies before it listens and refuses to start on an older schema, so a rollout stops there; a
 local run (`Development` without `DEPLOY_ENVIRONMENT`) applies pending migrations as it starts. Desk tries an
 unreachable database 10 times, 2 seconds apart. The jobs worker applies none of Desk's migrations: it refuses to start

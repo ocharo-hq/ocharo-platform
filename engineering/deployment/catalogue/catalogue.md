@@ -14,7 +14,8 @@ The public feed serves product releases since migration `002`. The API and the w
 
 The deploy needs no operator step: `migrate` adds the tables while the old host keeps serving, and the new host makes release 1 from the products the feed showed, before it answers a request. When that write fails, the boot stops, so the `/health` probe fails the deploy; the next boot starts over. A target without a public product gets no release and answers 503 `no_product_release` until somebody publishes; so does one that has no release yet when anybody saved on this build, or the host itself into an empty store.
 
-- Check after the deploy: `GET /api/public/catalogue?locale=uz` answers 200 with the products it had before.
+- `migrate` runs `002` to `006`, and the old host keeps serving on that schema. No new setting is required: the `ProductReleases` ones have defaults.
+- Check before and after the deploy: `GET /api/public/catalogue?locale=uz` answers 200 with the same products.
 - After a rollback and a second deploy, what the site shows depends on whether anybody saved on this build since the last release ([the rule](../../codebase/ocharo-catalogue.backend-services/OcharoCatalogue.Infrastructure/Catalogue/ProductReleases/ProductReleases.md)):
   - Nobody did: the site shows what the rolled-back build showed. The history on the Releases page has one more release, made by the system. Nothing to do.
   - Somebody did, even a private note, or an owner had put an older release back: the site returns to the release from before the rollback, without the products and collections the rolled-back build took off. Everything else that either build saved waits: new products, prices, texts, languages, stock, collections and settings, also those visitors saw during the rollback. The log says how many (`saved changes are not public`, event 8297).
