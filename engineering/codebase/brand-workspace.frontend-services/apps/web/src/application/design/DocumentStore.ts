@@ -13,6 +13,7 @@ import { isSameDesign, keepUnchangedPages } from '@/domain/design/DesignPages';
 import { useDesignRecovery } from './hooks/UseDesignRecovery';
 import type { DesignRecoverySource } from '@/domain/design/DesignRecovery';
 import { failureMessage, type AccessControls } from '../common/hooks/UseAccess';
+import { handOverTyping } from '../common/hooks/UseTypingHandover';
 
 /** How many edits can be undone. */
 const HistoryLimit = 50;
@@ -199,12 +200,17 @@ export function useDesignDocument(
           error.value = 'This design belongs in the other editor.';
           return;
         }
+        // Saved again before this read: what was typed stays on this save, so the next one is refused.
+        const isOvertaken = current.value.revision > result.value.revision;
+        if (isOvertaken) handOverTyping();
+        const isEdited = title.value.trim() !== input.title || !isSameDesign(snapshot.value!, sent);
+        const server = isOvertaken && isEdited ? result.value : current.value;
         changing = true;
         recoveryOrigin = null;
-        record.value = current.value;
-        receipt.value = { id: current.value.id, revision: current.value.revision };
-        saved.value = settle(current.value, { title: input.title, snapshot: sent });
-        status.value = t('Saved revision {revision}', { revision: current.value.revision });
+        record.value = server;
+        receipt.value = { id: server.id, revision: server.revision };
+        saved.value = settle(server, { title: input.title, snapshot: sent });
+        status.value = t('Saved revision {revision}', { revision: server.revision });
         changing = false;
         if (dirty.value) recovery.capture();
         else recovery.saved();

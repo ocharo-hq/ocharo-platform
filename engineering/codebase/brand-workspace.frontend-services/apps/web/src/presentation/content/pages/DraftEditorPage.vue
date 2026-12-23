@@ -69,6 +69,10 @@ function inputOf(draft: Draft | null): DraftInput {
         mediaIds: [],
       };
 }
+/** What the form holds now: its fields stay open while a revision is read. */
+function typedNow(): DraftInput {
+  return { ...form.values };
+}
 const form = useAppForm<DraftInput>(() => ({
   defaultValues: inputOf(saved.value),
   isDisabled: locked.value,
@@ -76,12 +80,16 @@ const form = useAppForm<DraftInput>(() => ({
     actionError.value = '';
     conflicted.value = false;
     const id = saved.value?.id;
+    let sent = values;
     const result = await saveOver({
       revision: revision.value,
-      send: (named) => props.workspace.saveDraft(values, id ? { id, revision: named ?? 0 } : null, signal),
+      send: (named) => {
+        sent = typedNow();
+        return props.workspace.saveDraft(sent, id ? { id, revision: named ?? 0 } : null, signal);
+      },
       readNewest: () => props.workspace.reloadDraft(id!, signal),
-      differences: (newest) => draftDifferences(values, inputOf(newest), newest.status),
-      isUntouched: isSameJson(values, inputOf(saved.value)),
+      differences: (newest) => draftDifferences(typedNow(), inputOf(newest), newest.status),
+      isUntouched: () => isSameJson(typedNow(), inputOf(saved.value)),
     });
     if (!result) {
       // A no keeps the text on screen, over the revision it was typed over.
@@ -89,12 +97,19 @@ const form = useAppForm<DraftInput>(() => ({
       return ResultExtensions.fail(AppErrorFactory.cancelled());
     }
     if (result.ok) {
+      // What was typed since the text went out stays on top of the answer, unsaved.
+      const now = typedNow();
+      const typedSince = (Object.keys(now) as (keyof DraftInput)[]).filter(
+        (part) => !isSameJson(now[part], sent[part]),
+      );
       settle();
       saved.value = result.value;
       form.reset(inputOf(result.value));
+      for (const part of typedSince) form.setValue(part, now[part]);
       prepared.value = null;
       exportKey.value = null;
-      if (!props.workspace.draft.value) {
+      // A new draft moves to its own address once leaving loses nothing.
+      if (!props.workspace.draft.value && !typedSince.length) {
         props.access.setDirty(false);
         props.access.navigate(`/organizations/${orgId}/drafts/${result.value.id}`);
       }

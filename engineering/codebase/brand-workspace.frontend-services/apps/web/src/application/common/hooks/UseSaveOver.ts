@@ -7,6 +7,7 @@ import type { TextDifference } from '@/domain/common/TextDifferences';
 
 import type { AccessControls } from './UseAccess';
 import { requestConfirmation } from './UseFeedback';
+import { handOverTyping } from './UseTypingHandover';
 import { useUiLocale } from './UseUiLocale';
 
 /** One save of a text over a record that others save too. */
@@ -19,7 +20,7 @@ export interface TextSave<T> {
   /** What saving the text changes in the newest revision. */
   readonly differences: (newest: T) => readonly TextDifference[];
   /** Nothing was changed in the text since its revision was read. */
-  readonly isUntouched?: boolean;
+  readonly isUntouched?: () => boolean;
   /** The text was discarded while the save waited, so it is neither asked about nor saved. */
   readonly isDiscarded?: () => boolean;
 }
@@ -109,10 +110,12 @@ export function useSaveOver(access: AccessControls) {
       const newest = await save.readNewest();
       if (save.isDiscarded?.()) return null;
       if (!newest.ok) return newest;
+      // Words a field still holds are part of the text asked about.
+      handOverTyping();
       const differences = save.differences(newest.value);
       // A save whose answer was lost: the newest revision holds this very text.
       if (!differences.length) return newest;
-      if (!(await ask(newer, differences, { isUntouched: save.isUntouched ?? false, isAskedAgain }))) return null;
+      if (!(await ask(newer, differences, { isUntouched: save.isUntouched?.() ?? false, isAskedAgain }))) return null;
       isAskedAgain = true;
       revision = newer.currentRevision;
     }
