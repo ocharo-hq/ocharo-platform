@@ -1,11 +1,12 @@
-using OcharoBrand.Domain.Brand;
+using OcharoBrand.Application.Brand.Models;
+using OcharoBrand.Domain.Brand.Enums;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Application.Brand.Commands;
 
 /// <summary>Represents a command to upload a logo file as a new version of a slot.</summary>
-public sealed record LogoUploadCommand : ICommand<AppResult<LogoVersion>>
+public sealed record LogoUploadCommand : ICommand<AppResult<LogoVersionModel>>
 {
     /// <summary>Gets the slot the file is for.</summary>
     public required string Slot { get; init; }
@@ -23,5 +24,5 @@ public sealed record LogoUploadCommand : ICommand<AppResult<LogoVersion>>
     public string? SourcePath { get; init; }
 
     /// <summary>Gets the status the new version starts in.</summary>
-    public string Status { get; init; } = LogoStatus.Draft;
+    public LogoStatus Status { get; init; } = LogoStatus.Draft;
 }

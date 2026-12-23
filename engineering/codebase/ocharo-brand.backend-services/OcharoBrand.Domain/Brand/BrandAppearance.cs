@@ -1,3 +1,5 @@
+using OcharoBrand.Domain.Brand.Enums;
+
 namespace OcharoBrand.Domain.Brand;
 
 /// <summary>
@@ -10,7 +12,7 @@ public sealed record BrandAppearance
     public required string Name { get; init; }
     public DateTimeOffset StartsAt { get; init; }
     public DateTimeOffset EndsAt { get; init; }
-    public string Status { get; init; } = AppearanceStatus.Scheduled;
+    public AppearanceStatus Status { get; init; } = AppearanceStatus.Scheduled;
 
     /// <summary>Slot key → logo version id used during the window.</summary>
     public IReadOnlyDictionary<string, string> Overrides { get; init; } = new Dictionary<string, string>();

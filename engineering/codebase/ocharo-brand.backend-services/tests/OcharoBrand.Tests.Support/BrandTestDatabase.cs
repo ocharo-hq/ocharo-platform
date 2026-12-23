@@ -25,14 +25,19 @@ public static class BrandTestDatabase
     private static PostgreSqlContainer? _container;
 
     /// <summary>Creates an empty product database from the template and returns its connection string.</summary>
-    public static async Task<string> CreateAsync()
+    public static Task<string> CreateAsync() => CreateAsync(Template);
+
+    /// <summary>Creates a database with no schema at all, as a first local run or a migration test finds it.</summary>
+    public static Task<string> CreateUnmigratedAsync() => CreateAsync("template0");
+
+    private static async Task<string> CreateAsync(string template)
     {
         var admin = await EnsureTemplateAsync();
         var name = "brand_" + Guid.NewGuid().ToString("N");
         await using (var connection = new NpgsqlConnection(admin))
         {
             await connection.OpenAsync();
-            await using var create = new NpgsqlCommand($"CREATE DATABASE {name} TEMPLATE {Template}", connection);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name} TEMPLATE {template}", connection);
             await create.ExecuteNonQueryAsync();
         }
 

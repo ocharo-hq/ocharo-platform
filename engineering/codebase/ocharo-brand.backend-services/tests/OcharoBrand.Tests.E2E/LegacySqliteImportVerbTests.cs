@@ -11,13 +11,15 @@ namespace OcharoBrand.Tests.E2E;
 /// <summary>A Brand deployed beside its retired SQLite store answers every brand route 503 and seeds nothing until
 /// <c>import-sqlite</c> runs over the host's own services; then it serves release 1 and the draft exactly as the SQLite
 /// release did, every logo still on its WoD Files file id.</summary>
-public sealed class LegacySqliteImportVerbTests : IAsyncDisposable
+public sealed class LegacySqliteImportVerbTests : IAsyncLifetime
 {
     private readonly FilesWorkspace source = new();
     private readonly FilesWorkspace target = new();
     private readonly TestFiles files = new();
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         await source.DisposeAsync();
         SqliteConnection.ClearAllPools();

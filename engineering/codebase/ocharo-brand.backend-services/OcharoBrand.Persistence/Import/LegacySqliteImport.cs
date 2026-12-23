@@ -70,6 +70,7 @@ public sealed partial class LegacySqliteImport(
         await using (var transaction = await connection.BeginTransactionAsync(ct))
         {
             copied = await InsertRowsAsync(connection, transaction, legacy, ct);
+            await DiscloseAsync(connection, transaction, ct);
             keysCopied = await InsertKeysAsync(connection, transaction, keys, ct);
             await transaction.CommitAsync(ct);
         }
@@ -230,6 +231,36 @@ public sealed partial class LegacySqliteImport(
         }
 
         return copied;
+    }
+
+    /// <summary>Discloses the images of the copied releases and started appearances, as migration 002 does.</summary>
+    private async Task DiscloseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct)
+    {
+        await using var disclose = new NpgsqlCommand(
+            """
+            UPDATE brand.media_blobs media
+            SET disclosed_at = shown.first_at
+            FROM (
+                SELECT files.sha256, min(files.shown_at) AS first_at
+                FROM (
+                    SELECT logo.value ->> 'sha256' AS sha256, r.published_at AS shown_at
+                    FROM brand.releases r
+                    CROSS JOIN LATERAL jsonb_each(
+                        CASE WHEN jsonb_typeof(r.json::jsonb -> 'logos') = 'object' THEN r.json::jsonb -> 'logos' ELSE '{}'::jsonb END) AS logo
+                    UNION ALL
+                    SELECT v.sha256, a.starts_at
+                    FROM brand.appearances a
+                    CROSS JOIN LATERAL jsonb_each_text(
+                        CASE WHEN jsonb_typeof(a.json::jsonb -> 'overrides') = 'object' THEN a.json::jsonb -> 'overrides' ELSE '{}'::jsonb END) AS chosen
+                    JOIN brand.logo_versions v ON v.id = chosen.value
+                    WHERE a.status = 'scheduled' AND a.starts_at <= $1
+                ) files
+                GROUP BY files.sha256
+            ) shown
+            WHERE media.sha256 = shown.sha256 AND media.disclosed_at IS NULL
+            """, connection, transaction);
+        disclose.Parameters.AddWithValue(time.GetUtcNow());
+        await disclose.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<int> InsertKeysAsync(

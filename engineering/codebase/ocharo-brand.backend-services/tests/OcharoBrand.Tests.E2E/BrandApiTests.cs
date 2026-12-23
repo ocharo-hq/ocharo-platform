@@ -14,7 +14,7 @@ namespace OcharoBrand.Tests.E2E;
 /// <summary>Full HTTP pipeline over a fresh product database, seeded from generated stand-ins for the approved logo files,
 /// as the organization's owner (<see cref="BrandTestIdentity.Owner"/>) with the session's CSRF token. The host's clock
 /// stands still (<see cref="FakeTimeProvider"/>), so appearance boundaries and cache lifetimes are exact.</summary>
-public sealed class BrandApiTests : IAsyncDisposable
+public sealed class BrandApiTests : IAsyncLifetime
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "ocharo-brand-tests", Guid.NewGuid().ToString("N"));
     private readonly FakeTimeProvider time = new(DateTimeOffset.UtcNow);
@@ -40,7 +40,9 @@ public sealed class BrandApiTests : IAsyncDisposable
         });
     }
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         await factory.DisposeAsync();
         try { Directory.Delete(root, true); } catch (IOException) { }
@@ -140,7 +142,7 @@ public sealed class BrandApiTests : IAsyncDisposable
         var startedArtwork = await client.GetAsync($"/api/public/brand/media/{TestArtwork.Sha(TestArtwork.Png(240))}");
         var kit = await client.GetFromJsonAsync<JsonElement>("/api/public/brand");
         var tokens = await client.GetStringAsync("/api/public/brand/tokens.css");
-        await client.PostAsJsonAsync($"/api/brand/appearances/{appearance.GetProperty("id").GetString()}/cancel", new { });
+        await client.PostAsJsonAsync($"/api/brand/appearances/{appearance.GetProperty("id").GetString()}/cancel", new { expectedRevision = 1 });
         var after = TestArtwork.Sha(await client.GetByteArrayAsync("/api/public/brand/logo/on-light"));
 
         saved.StatusCode.Should().Be(HttpStatusCode.OK);

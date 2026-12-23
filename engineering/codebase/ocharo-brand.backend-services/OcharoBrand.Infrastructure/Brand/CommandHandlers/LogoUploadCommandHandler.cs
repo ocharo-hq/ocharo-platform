@@ -1,10 +1,12 @@
 using OcharoBrand.Application.Brand.Commands;
-using OcharoBrand.Application.Brand.Errors;
+using OcharoBrand.Application.Brand.Constants;
+using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Domain.Brand;
-using OcharoBrand.Infrastructure.Brand.Serializers;
-using OcharoBrand.Infrastructure.Brand.Validators;
+using OcharoBrand.Domain.Brand.Enums;
+using OcharoBrand.Infrastructure.Brand.Extensions;
+using OcharoBrand.Infrastructure.Brand.Mappers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -12,39 +14,32 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoBrand.Infrastructure.Brand.CommandHandlers;
 
 /// <summary>Handles <see cref="LogoUploadCommand"/>.</summary>
-public sealed class LogoUploadCommandHandler(IBrandRepository repository, IMediaStore media, TimeProvider time)
-    : ICommandHandler<LogoUploadCommand, AppResult<LogoVersion>>
+public sealed class LogoUploadCommandHandler(ILogoVersionRepository logoVersions, IMediaStore media, TimeProvider time)
+    : ICommandHandler<LogoUploadCommand, AppResult<LogoVersionModel>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<LogoVersion>> HandleAsync(LogoUploadCommand request, CancellationToken ct)
+    public async ValueTask<AppResult<LogoVersionModel>> HandleAsync(LogoUploadCommand request, CancellationToken ct)
     {
-        if (!LogoSlots.All.Contains(request.Slot))
-            return AppResult<LogoVersion>.Fail(BrandErrors.Invalid($"Unknown logo slot '{request.Slot}'."));
         if ((await media.StoreAsync(request.Bytes, ct)).IsFailure(out var refused, out var stored))
-            return AppResult<LogoVersion>.Fail(refused);
+            return AppResult<LogoVersionModel>.Fail(refused);
         // The same file uploaded to the same slot again is the version it already is.
-        var existing = (await repository.GetLogoVersionsAsync(ct)).Select(r => BrandJson.Read<LogoVersion>(r.Json))
-            .FirstOrDefault(v => v.Slot == request.Slot && v.Sha256 == stored.Sha256);
-        if (existing is not null)
-            return AppResult<LogoVersion>.Ok(existing);
-        if (!BrandInputValidator.TryClean(request.Note, 500, out var note))
-            return AppResult<LogoVersion>.Fail(BrandErrors.TextTooLong(500));
+        if (await logoVersions.GetByFileAsync(request.Slot, stored.Sha256, ct) is { } existing)
+            return AppResult<LogoVersionModel>.Ok(existing.ToModel());
 
+        var now = time.GetUtcNow();
         var version = new LogoVersion(Guid.NewGuid().ToString("N")[..12], request.Slot, stored.Sha256, SafeName(request.FileName), stored.ContentType,
             stored.ByteLength, stored.Width, stored.Height,
             // A file in WoD Files always has its preview: Files makes it as a variant.
-            stored.PreviewPath is not null || stored.FileId is not null, request.Status, note, request.SourcePath, time.GetUtcNow());
-        await repository.SaveLogoVersionAsync(new LogoVersionRecord
-        {
-            Id = version.Id, Slot = version.Slot, Sha256 = version.Sha256, UploadedAt = version.UploadedAt, Json = BrandJson.Write(version),
-        }, ct);
-        return AppResult<LogoVersion>.Ok(version);
+            stored.PreviewPath is not null || stored.FileId is not null, request.Status.ToDocument(), request.Note.ToCleanText(), request.SourcePath, now);
+        var entity = version.ToEntity(request.Status == LogoStatus.Approved ? now : null, approvedBy: null);
+        await logoVersions.CreateAsync(entity, ct);
+        return AppResult<LogoVersionModel>.Ok(entity.ToModel());
     }
 
-    /// <summary>The file name without any folder, or <c>logo</c> when nothing usable is left.</summary>
+    /// <summary>The file name without any folder, or a plain one when nothing usable is left.</summary>
     private static string SafeName(string fileName)
     {
         var name = Path.GetFileName(fileName.Replace('\\', '/'));
-        return string.IsNullOrWhiteSpace(name) || name.Length > 150 ? "logo" : name;
+        return string.IsNullOrWhiteSpace(name) || name.Length > LogoConstants.MaxFileNameLength ? LogoConstants.FallbackFileName : name;
     }
 }

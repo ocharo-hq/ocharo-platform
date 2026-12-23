@@ -1,14 +1,5 @@
 namespace OcharoBrand.Persistence.Import;
 
-/// <summary>How an import ended: <c>imported</c>, <c>current</c> and <c>planned</c> exit 0, <c>refused</c> exits 1.</summary>
-public enum LegacySqliteImportStatus
-{
-    Imported,
-    Current,
-    Planned,
-    Refused,
-}
-
 /// <summary>What one run of the import read, wrote and verified; it carries counts and digests, never documents, ids or
 /// keys.</summary>
 public sealed record LegacySqliteImportReport
@@ -63,23 +54,4 @@ public sealed record LegacySqliteImportReport
 
     /// <summary>Where the SQLite file was moved once verified, relative to its folder.</summary>
     public string? RetiredTo { get; init; }
-}
-
-/// <summary>One table's count and digests: <see cref="Sha256"/> over the SQLite rows and <see cref="PostgresSha256"/> over
-/// the same keys read back from PostgreSQL, equal once the table is imported.</summary>
-public sealed record LegacySqliteTableReport
-{
-    public required string Name { get; init; }
-
-    public int Rows { get; init; }
-
-    public int Copied { get; init; }
-
-    public int Diverged { get; init; }
-
-    /// <summary>SHA-256 over every SQLite row's canonical content, in key order.</summary>
-    public required string Sha256 { get; init; }
-
-    /// <summary>The same digest over the PostgreSQL rows of the same keys; null on a dry run.</summary>
-    public string? PostgresSha256 { get; init; }
 }

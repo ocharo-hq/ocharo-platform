@@ -13,4 +13,7 @@ public sealed record IdentitySaveCommand : ICommand<AppResult<DraftView>>
 
     /// <summary>Gets the edited identity, normalized before it is stored.</summary>
     public required BrandIdentity Identity { get; init; }
+
+    /// <summary>Gets the person who asked for the change; none for the seed.</summary>
+    public BrandActor? Actor { get; init; }
 }

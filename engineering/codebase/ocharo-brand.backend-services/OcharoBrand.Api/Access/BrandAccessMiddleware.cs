@@ -6,14 +6,7 @@ using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 
 namespace OcharoBrand.Api.Access;
 
-/// <summary>
-/// Admits a session to the private API only as a member of the bound organization (<c>Brand:OrganizationId</c>): the
-/// session's active organization must be it and carry a role there. Reads need the membership, unsafe methods
-/// <see cref="BrandAccess.EditPermission"/>, publication <see cref="BrandAccess.ApprovePermission"/> too. Runs after
-/// <c>UseIdentityBff</c>, which answers 401 without a session and checks the session's <c>X-Csrf-Token</c>; public
-/// requests and the session routes pass untouched. Another organization's session answers 403, as does a missing
-/// permission; each refusal names itself in the problem's <c>brandCode</c>.
-/// </summary>
+/// <summary>Admits to the private API only the bound organization's members, each write by its permission.</summary>
 public sealed class BrandAccessMiddleware(RequestDelegate next, IOptions<BrandAccessOptions> options)
 {
     public Task InvokeAsync(HttpContext http)
@@ -28,9 +21,12 @@ public sealed class BrandAccessMiddleware(RequestDelegate next, IOptions<BrandAc
         if (!Guid.TryParse(user.FindFirstValue(OrganizationClaimTypeConstants.Id), out var active) || active != organization
             || user.GetOrganizationRole(organization) is null)
             return http.WriteProblemAsync(BrandErrors.OrganizationAccessRequired());
-        if (BrandAccess.IsUnsafe(http.Request.Method) && !user.HasOrganizationPermission(organization, BrandAccess.EditPermission))
+        if (!BrandAccess.IsUnsafe(http.Request.Method))
+            return next(http);
+        if (!user.HasOrganizationPermission(organization, BrandPermissionConstants.Edit))
             return http.WriteProblemAsync(BrandErrors.EditPermissionRequired());
-        if (BrandAccess.IsPublication(http.Request) && !user.HasOrganizationPermission(organization, BrandAccess.ApprovePermission))
+        var required = http.GetEndpoint()?.Metadata.GetMetadata<RequiresBrandPermissionAttribute>()?.Permission ?? BrandPermissionConstants.Approve;
+        if (!user.HasOrganizationPermission(organization, required))
             return http.WriteProblemAsync(BrandErrors.ApprovalPermissionRequired());
         return next(http);
     }

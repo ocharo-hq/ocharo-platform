@@ -1,14 +1,8 @@
 namespace OcharoBrand.Api.Access;
 
-/// <summary>Which requests Brand answers without a session, and the permissions its private API checks.</summary>
+/// <summary>Provides which requests Brand answers without a session, and which may change state.</summary>
 public static class BrandAccess
 {
-    /// <summary>The permission unsafe requests of the private API need.</summary>
-    public const string EditPermission = "brand:edit";
-
-    /// <summary>The permission publication (<c>…/publish</c>, <c>…/withdraw</c>) needs, beside <see cref="EditPermission"/>.</summary>
-    public const string ApprovePermission = "brand:approve";
-
     /// <summary>
     /// Whether a request is public: a read (GET, HEAD) of the kit every Ocharo app consumes (<c>/api/public</c>), the
     /// runtime config or the status route. Static files, <c>/health</c> and the SPA fallback are anonymous endpoints of
@@ -19,14 +13,6 @@ public static class BrandAccess
         if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method)) return false;
         var path = http.Request.Path;
         return path.StartsWithSegments("/api/public") || path == "/api/system/status" || path == "/api/runtime-config";
-    }
-
-    /// <summary>Whether a request publishes or withdraws, so it needs <see cref="ApprovePermission"/>.</summary>
-    public static bool IsPublication(HttpRequest request)
-    {
-        var path = (request.Path.Value ?? "").TrimEnd('/');
-        return HttpMethods.IsPost(request.Method)
-            && (path.EndsWith("/publish", StringComparison.OrdinalIgnoreCase) || path.EndsWith("/withdraw", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Whether a method may change state.</summary>

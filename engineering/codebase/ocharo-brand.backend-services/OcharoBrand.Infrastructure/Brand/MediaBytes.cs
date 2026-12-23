@@ -1,18 +1,30 @@
 using OcharoBrand.Application.Brand.Errors;
 using SkiaSharp;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Media.BackgroundRemoval;
 
 namespace OcharoBrand.Infrastructure.Brand;
 
 /// <summary>The checks every stored image passes, whichever store keeps it.</summary>
 internal static class MediaBytes
 {
-    /// <summary>Returns the image's type, or refuses an empty, oversized or non-image upload.</summary>
+    /// <summary>Returns the image's type, or refuses an empty, oversized, foreign or damaged upload.</summary>
     public static Result<string> Check(byte[] bytes, long maximumBytes)
     {
         if (bytes.Length == 0 || bytes.LongLength > maximumBytes)
             return Result<string>.Fail(BrandErrors.ImageTooLarge(maximumBytes));
-        return DetectType(bytes) is { } type ? Result<string>.Ok(type) : Result<string>.Fail(BrandErrors.ImageTypeUnsupported());
+        if (DetectType(bytes) is not { } type)
+            return Result<string>.Fail(BrandErrors.ImageTypeUnsupported());
+        try
+        {
+            RasterImageGuard.Validate(bytes, (int)Math.Min(maximumBytes, int.MaxValue));
+        }
+        catch (BackgroundRemovalException)
+        {
+            return Result<string>.Fail(BrandErrors.ImageInvalid());
+        }
+
+        return Result<string>.Ok(type);
     }
 
     /// <summary>Tells whether a route value is a lowercase SHA-256, the only key a stored file has.</summary>

@@ -81,6 +81,21 @@ public sealed class LegacySqliteImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RunAsync_ShouldDiscloseTheImagesOfCopiedReleases()
+    {
+        WriteLegacy(withFileId: true);
+        LegacyBrandStore.Insert(DatabasePath, "releases", new Dictionary<string, object?>
+        {
+            ["Version"] = 2, ["PublishedAt"] = Published.AddDays(1), ["Json"] = $$"""{ "version": 2, "logos": { "master": { "id": "logo-1", "sha256": "{{LogoSha}}" } } }""",
+        });
+
+        var report = await Import().RunAsync(dryRun: false, CancellationToken.None);
+
+        report.Status.Should().Be(LegacySqliteImportStatus.Imported, report.Summary);
+        (await ScalarAsync<DateTimeOffset>("SELECT disclosed_at FROM brand.media_blobs WHERE sha256 = $1", LogoSha)).Should().Be(Published.AddDays(1));
+    }
+
+    [Fact]
     public async Task RunAsync_ShouldRetireAfterARerun_WhenTheRowsAreAlreadyIdentical()
     {
         WriteLegacy(withFileId: true);

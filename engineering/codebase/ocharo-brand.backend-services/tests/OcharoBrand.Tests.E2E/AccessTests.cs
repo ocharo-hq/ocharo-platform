@@ -109,9 +109,12 @@ public sealed class AccessTests
         (await BrandCodeAsync(viewerWrite)).Should().Be("edit_permission_required");
         (await viewer.PostAsJsonAsync("/api/brand/publish", new { })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        // An editor writes, so the request reaches the command, which refuses the empty appearance on its merits.
-        (await editor.PostAsJsonAsync("/api/brand/appearances", new { name = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        foreach (var path in new[] { "/api/brand/publish", "/api/brand/publish/", "/api/brand/PUBLISH/", "/api/brand/drafts/1/withdraw" })
+        // An editor writes the draft, so the request reaches the command, which refuses the empty identity on its merits.
+        (await editor.PutAsJsonAsync("/api/brand/identity", new { identity = new { name = "" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        foreach (var path in new[]
+        {
+            "/api/brand/publish", "/api/brand/publish/", "/api/brand/PUBLISH/", "/api/brand/appearances", "/api/brand/drafts/1/withdraw",
+        })
         {
             var denied = await editor.PostAsJsonAsync(path, new { });
             denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);

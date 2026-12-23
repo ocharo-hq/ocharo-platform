@@ -2,120 +2,153 @@ using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Domain.Brand;
-using OcharoBrand.Infrastructure.Brand.Serializers;
+using OcharoBrand.Domain.Brand.Entities;
+using OcharoBrand.Infrastructure.Brand.Caching;
+using OcharoBrand.Infrastructure.Brand.Mappers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Infrastructure.Brand.FoundationServices;
 
-/// <summary>
-/// What every Ocharo app reads: the latest release with the active appearance applied. Stable logo URLs resolve
-/// here, so one publish (or one scheduled appearance) changes the logo everywhere those URLs are embedded.
-/// </summary>
-public sealed class PublicBrandService(IBrandRepository repository, TimeProvider time)
+/// <summary>Provides what every Ocharo app reads: the latest release with the active appearance applied.</summary>
+/// <remarks>The latest kit is cached in <see cref="PublicKitCache"/>; this replica's writes clear it.</remarks>
+public sealed class PublicBrandService(
+    IReleaseRepository releases,
+    IAppearanceRepository appearances,
+    ILogoVersionRepository logoVersions,
+    IMediaBlobRepository media,
+    PublicKitCache cache,
+    TimeProvider time)
 {
-    /// <summary>The latest release; none before the first publish.</summary>
-    public async Task<BrandRelease?> LatestAsync(CancellationToken ct)
-    {
-        return await repository.FindLatestReleaseAsync(ct) is { } record ? BrandJson.Read<BrandRelease>(record.Json) : null;
-    }
+    /// <summary>The longest another replica may serve a kit from before a publish.</summary>
+    private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromSeconds(30);
 
-    /// <summary>The scheduled appearance whose window holds now; the latest-starting one when several do.</summary>
-    public async Task<BrandAppearance?> ActiveAppearanceAsync(CancellationToken ct)
+    /// <summary>The slots a slot without its own file borrows from, in order, so more apps get an image.</summary>
+    private static readonly Dictionary<string, string[]> Fallbacks = new(StringComparer.Ordinal)
     {
-        var now = time.GetUtcNow();
-        return (await repository.GetAppearancesAsync(ct)).Select(r => BrandJson.Read<BrandAppearance>(r.Json))
-            .Where(a => a.IsActive(now)).OrderByDescending(a => a.StartsAt).FirstOrDefault();
+        [LogoSlots.OnLight] = [LogoSlots.Master],
+        [LogoSlots.Social] = [LogoSlots.Master],
+        [LogoSlots.Favicon] = [LogoSlots.Avatar, LogoSlots.OnLight],
+    };
+
+    /// <summary>The latest kit right now; none before the first publish.</summary>
+    public Task<PublicKitSnapshot?> GetSnapshotAsync(CancellationToken ct)
+    {
+        return cache.GetAsync(LoadAsync, ct);
     }
 
     /// <summary>The kit of the latest release with today's appearance, or of the pinned <paramref name="version"/>.</summary>
     public async Task<Result<PublicBrand>> BuildAsync(string locale, int? version, CancellationToken ct)
     {
-        BrandRelease release;
-        if (version is { } pinnedVersion)
-        {
-            if (await repository.FindReleaseAsync(pinnedVersion, ct) is not { } pinned)
-                return Result<PublicBrand>.Fail(BrandErrors.NotFound("Release"));
-            release = BrandJson.Read<BrandRelease>(pinned.Json);
-        }
-        else
-        {
-            if (await LatestAsync(ct) is not { } latest)
-                return Result<PublicBrand>.Fail(BrandErrors.NotFound("Published brand"));
-            release = latest;
-        }
+        if (version is null)
+            return await GetSnapshotAsync(ct) is { } latest
+                ? Result<PublicBrand>.Ok(ToBrand(latest.Release, latest.Palette, latest.Logos, latest.Appearance, locale))
+                : Result<PublicBrand>.Fail(BrandErrors.NotFound("Published brand"));
 
         // Pinned releases are exact snapshots; only "latest" carries today's appearance.
-        var appearance = version is null ? await ActiveAppearanceAsync(ct) : null;
-        var logos = new Dictionary<string, PublicLogo>();
-        var fileIds = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var slot in LogoSlots.All)
-        {
-            var (logo, fromAppearance) = await ResolveAsync(release, appearance, slot, ct);
-            if (logo is null) continue;
-            if (!fileIds.TryGetValue(logo.Sha256, out var fileId))
-                fileIds[logo.Sha256] = fileId = (await repository.FindMediaAsync(logo.Sha256, ct))?.FileId;
-            logos[slot] = new PublicLogo(BrandUrls.Logo(slot), BrandUrls.Media(logo.Sha256), logo.HasPreview ? BrandUrls.Media(logo.Sha256) + "/preview" : null,
-                logo.ContentType, logo.Width, logo.Height, logo.Sha256, fromAppearance, fileId);
-        }
-
-        var palette = appearance?.AccentHex is { } accent
-            ? release.Identity.Palette.Select(c => c.Key == "accent" ? c with { Hex = accent } : c).ToList()
-            : release.Identity.Palette;
-        return Result<PublicBrand>.Ok(new PublicBrand(release.Identity.Name, release.Identity.SpellingRule, release.Version, release.PublishedAt, locale,
-            release.Identity.Descriptor.For(locale), release.Identity.Tagline.For(locale), release.Identity.Location.For(locale), release.Identity.Descriptor,
-            palette, release.Identity.Typography, release.Identity.Links, logos,
-            appearance is null ? null : new PublicAppearance(appearance.Id, appearance.Name, appearance.StartsAt, appearance.EndsAt, appearance.AccentHex,
-                appearance.LinkLabel, appearance.LinkUrl),
-            time.GetUtcNow()));
+        if (await releases.GetByVersionAsync(version.Value, ct) is not { } entity)
+            return Result<PublicBrand>.Fail(BrandErrors.NotFound("Release"));
+        var release = entity.ToRelease();
+        var resolved = Resolve(release, overrides: new Dictionary<string, LogoVersion>());
+        var logos = WithFileIds(resolved, await GetImagesAsync(resolved, ct));
+        return Result<PublicBrand>.Ok(ToBrand(release, release.Identity.Palette, logos, appearance: null, locale));
     }
 
-    /// <summary>The logo a stable URL serves right now: an active appearance override, else the released file.</summary>
-    public async Task<LogoVersion?> EffectiveLogoAsync(string slot, CancellationToken ct)
-    {
-        var release = await LatestAsync(ct);
-        if (release is null) return null;
-        return (await ResolveAsync(release, await ActiveAppearanceAsync(ct), slot, ct)).Logo;
-    }
-
-    /// <summary>
-    /// Public media is only what has been disclosed: files of a published release, or of an appearance that has
-    /// started. Draft uploads and future appearance artwork stay behind the admin API — a hash is not confidentiality.
-    /// </summary>
+    /// <summary>Tells whether an image is public: a release or a started appearance has shown it.</summary>
+    /// <remarks>A public image stays public, since apps keep its address; a hash alone is no secret.</remarks>
     public async Task<bool> IsDisclosedAsync(string sha256, CancellationToken ct)
     {
-        foreach (var record in await repository.GetReleasesAsync(ct))
-            if (BrandJson.Read<BrandRelease>(record.Json).Logos.Values.Any(l => l.Sha256 == sha256)) return true;
-        var now = time.GetUtcNow();
-        var started = (await repository.GetAppearancesAsync(ct)).Select(r => BrandJson.Read<BrandAppearance>(r.Json))
-            .Where(a => a.Status == AppearanceStatus.Scheduled && a.StartsAt <= now);
-        foreach (var id in started.SelectMany(a => a.Overrides.Values).Distinct())
-            if (await repository.FindLogoVersionAsync(id, ct) is { } version && BrandJson.Read<LogoVersion>(version.Json).Sha256 == sha256) return true;
-        return false;
+        if (!MediaBytes.IsSha256(sha256)) return false;
+        if ((await GetSnapshotAsync(ct))?.Logos.Values.Any(logo => logo.Version.Sha256 == sha256) == true) return true;
+        return (await media.GetByShaAsync(sha256, ct))?.DisclosedAt is not null;
     }
 
-    /// <summary>Seconds until the kit changes on its own (an appearance starts or ends); caps public cache lifetimes.</summary>
+    /// <summary>Seconds until an appearance starts or ends and changes the kit; caps public cache lifetimes.</summary>
     public async Task<int?> SecondsToNextBoundaryAsync(CancellationToken ct)
     {
-        var now = time.GetUtcNow();
-        var next = (await repository.GetAppearancesAsync(ct)).Select(r => BrandJson.Read<BrandAppearance>(r.Json))
-            .Where(a => a.Status == AppearanceStatus.Scheduled)
-            .SelectMany(a => new[] { a.StartsAt, a.EndsAt })
-            .Where(t => t > now).Order().Cast<DateTimeOffset?>().FirstOrDefault();
-        return next is { } at ? (int)Math.Ceiling((at - now).TotalSeconds) : null;
+        return (await GetSnapshotAsync(ct))?.NextBoundaryAt is { } at ? (int)Math.Ceiling((at - time.GetUtcNow()).TotalSeconds) : null;
     }
 
-    private async Task<(LogoVersion? Logo, bool FromAppearance)> ResolveAsync(BrandRelease release, BrandAppearance? appearance, string slot, CancellationToken ct)
+    private async Task<PublicKitSnapshot?> LoadAsync(CancellationToken ct)
     {
-        if (appearance?.Overrides.GetValueOrDefault(slot) is { } overrideId && await repository.FindLogoVersionAsync(overrideId, ct) is { } record)
-            return (BrandJson.Read<LogoVersion>(record.Json), true);
-        var released = release.Logos.GetValueOrDefault(slot);
-        // Slots without their own file fall back sensibly so every app gets an image.
-        released ??= slot switch
+        var now = time.GetUtcNow();
+        if (await releases.GetLatestAsync(ct) is not { } entity) return null;
+        var release = entity.ToRelease();
+        var upcoming = (await appearances.GetUpcomingAsync(now, ct)).Select(appearance => appearance.ToAppearance()).ToList();
+        var active = upcoming.Where(appearance => appearance.IsActive(now)).MaxBy(appearance => appearance.StartsAt);
+        var resolved = Resolve(release, await GetOverridesAsync(active, ct));
+        var images = await GetImagesAsync(resolved, ct);
+        await media.DiscloseRangeAsync(images.Where(image => image.DisclosedAt is null).Select(image => image.Sha256).ToList(), now, ct);
+
+        var boundary = upcoming.SelectMany(appearance => new[] { appearance.StartsAt, appearance.EndsAt })
+            .Where(at => at > now).Order().Cast<DateTimeOffset?>().FirstOrDefault();
+        var expiry = now + SnapshotLifetime;
+        return new PublicKitSnapshot
         {
-            LogoSlots.OnLight or LogoSlots.Social => release.Logos.GetValueOrDefault(LogoSlots.Master),
-            LogoSlots.Favicon => release.Logos.GetValueOrDefault(LogoSlots.Avatar) ?? release.Logos.GetValueOrDefault(LogoSlots.OnLight),
-            _ => null,
+            Release = release,
+            Appearance = active,
+            Palette = active?.AccentHex is { } accent
+                ? release.Identity.Palette.Select(color => color.Key == "accent" ? color with { Hex = accent } : color).ToList()
+                : release.Identity.Palette,
+            Logos = WithFileIds(resolved, images),
+            NextBoundaryAt = boundary,
+            ExpiresAt = boundary < expiry ? boundary.Value : expiry,
         };
-        return (released, false);
+    }
+
+    /// <summary>The files the active appearance puts into its slots, by slot.</summary>
+    private async Task<IReadOnlyDictionary<string, LogoVersion>> GetOverridesAsync(BrandAppearance? active, CancellationToken ct)
+    {
+        if (active is null || active.Overrides.Count == 0) return new Dictionary<string, LogoVersion>();
+        var versions = (await logoVersions.GetByIdsAsync(active.Overrides.Values.Distinct().ToList(), ct)).ToDictionary(version => version.Id);
+        return active.Overrides.Where(chosen => versions.ContainsKey(chosen.Value))
+            .ToDictionary(chosen => chosen.Key, chosen => versions[chosen.Value].ToLogoVersion());
+    }
+
+    /// <summary>The file each slot shows: own, else fallback; the event's file comes before the release's.</summary>
+    private static Dictionary<string, PublicKitLogo> Resolve(BrandRelease release, IReadOnlyDictionary<string, LogoVersion> overrides)
+    {
+        var logos = new Dictionary<string, PublicKitLogo>(StringComparer.Ordinal);
+        foreach (var slot in LogoSlots.All)
+        {
+            foreach (var source in Fallbacks.GetValueOrDefault(slot, []).Prepend(slot))
+            {
+                if (overrides.TryGetValue(source, out var chosen)) logos[slot] = new PublicKitLogo(chosen, true, null);
+                else if (release.Logos.TryGetValue(source, out var released)) logos[slot] = new PublicKitLogo(released, false, null);
+                else continue;
+                break;
+            }
+        }
+
+        return logos;
+    }
+
+    private Task<IReadOnlyList<MediaBlobEntity>> GetImagesAsync(Dictionary<string, PublicKitLogo> logos, CancellationToken ct)
+    {
+        return media.GetByShasAsync(logos.Values.Select(logo => logo.Version.Sha256).Distinct().ToList(), ct);
+    }
+
+    private static Dictionary<string, PublicKitLogo> WithFileIds(Dictionary<string, PublicKitLogo> logos, IReadOnlyList<MediaBlobEntity> images)
+    {
+        var fileIds = images.ToDictionary(image => image.Sha256, image => image.FileId);
+        return logos.ToDictionary(slot => slot.Key, slot => slot.Value with { FileId = fileIds.GetValueOrDefault(slot.Value.Version.Sha256) });
+    }
+
+    private PublicBrand ToBrand(
+        BrandRelease release, IReadOnlyList<BrandColor> palette, IReadOnlyDictionary<string, PublicKitLogo> logos, BrandAppearance? appearance, string locale)
+    {
+        var identity = release.Identity;
+        return new PublicBrand(identity.Name, identity.SpellingRule, release.Version, release.PublishedAt, locale,
+            identity.Descriptor.For(locale), identity.Tagline.For(locale), identity.Location.For(locale), identity.Descriptor,
+            palette, identity.Typography, identity.Links, logos.ToDictionary(slot => slot.Key, slot => ToLogo(slot.Key, slot.Value)),
+            appearance is null ? null : new PublicAppearance(appearance.Id, appearance.Name, appearance.StartsAt, appearance.EndsAt, appearance.AccentHex,
+                appearance.LinkLabel, appearance.LinkUrl),
+            time.GetUtcNow());
+    }
+
+    private static PublicLogo ToLogo(string slot, PublicKitLogo logo)
+    {
+        var version = logo.Version;
+        return new PublicLogo(BrandUrls.Logo(slot), BrandUrls.Media(version.Sha256), version.HasPreview ? BrandUrls.Media(version.Sha256) + "/preview" : null,
+            version.ContentType, version.Width, version.Height, version.Sha256, logo.FromAppearance, logo.FileId);
     }
 }

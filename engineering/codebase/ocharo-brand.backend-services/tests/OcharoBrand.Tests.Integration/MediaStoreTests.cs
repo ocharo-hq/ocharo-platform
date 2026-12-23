@@ -6,11 +6,13 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 namespace OcharoBrand.Tests.Integration;
 
 /// <summary>The media store over a real SQLite store and an in-memory Files tenant (<see cref="TestFiles"/>).</summary>
-public sealed class MediaStoreTests : IAsyncDisposable
+public sealed class MediaStoreTests : IAsyncLifetime
 {
     private readonly FilesWorkspace workspace = new();
 
-    public async ValueTask DisposeAsync() => await workspace.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await workspace.DisposeAsync();
 
     [Fact]
     public async Task StoreAsync_ShouldRestoreOrReuploadLogo_WhenItsFileWasDeletedInFiles()

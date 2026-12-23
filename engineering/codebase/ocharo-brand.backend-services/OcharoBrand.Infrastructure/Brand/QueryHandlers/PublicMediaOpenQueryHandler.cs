@@ -1,7 +1,6 @@
 using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Queries;
-using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Infrastructure.Brand.Extensions;
 using OcharoBrand.Infrastructure.Brand.FoundationServices;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
@@ -10,7 +9,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace OcharoBrand.Infrastructure.Brand.QueryHandlers;
 
 /// <summary>Handles <see cref="PublicMediaOpenQuery"/>; an undisclosed file is not found, like a missing one.</summary>
-public sealed class PublicMediaOpenQueryHandler(PublicBrandService kit, IMediaStore media)
+public sealed class PublicMediaOpenQueryHandler(PublicBrandService kit, PublicMediaService media)
     : IQueryHandler<PublicMediaOpenQuery, AppResult<MediaContent>>
 {
     /// <inheritdoc />

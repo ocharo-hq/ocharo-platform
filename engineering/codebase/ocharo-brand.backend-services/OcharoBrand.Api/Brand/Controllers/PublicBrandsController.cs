@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
+using OcharoBrand.Api.Configurations;
 using OcharoBrand.Application.Brand.Commands;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Queries;
@@ -10,22 +13,15 @@ using WoD.Sdk.Beta.Be.Web.SecureHeaders;
 
 namespace OcharoBrand.Api.Brand.Controllers;
 
-/// <summary>Exposes the published brand kits over HTTP.</summary>
-/// <remarks>
-/// Send <c>X-Ocharo-App: catalogue</c> (or <c>?app=</c>) to appear on the Brand "consumers" panel. Stable logo URLs follow
-/// publishes and appearances; media URLs are immutable. Other origins embed its logos, media and tokens without CORS (an
-/// image, a stylesheet, a social card), so every route allows it. The kit travels bare, outside the API's
-/// <c>{ data }</c> envelope, since other Ocharo apps read it as it is.
-/// </remarks>
+/// <summary>Exposes the published brand kits over HTTP to anyone, from any origin.</summary>
+/// <remarks>The kit travels bare, without the <c>{ data }</c> envelope: other Ocharo apps read it as it is.</remarks>
 [ApiController]
 [AllowAnonymous]
 [AllowCrossOriginEmbedding]
+[EnableRateLimiting(HostConfiguration.PublicKitRateLimit)]
 [Route("api/public/brand")]
 public sealed class PublicBrandsController(ISender sender) : ControllerBase
 {
-    /// <summary>The header a reading app names itself in.</summary>
-    private const string AppHeader = "X-Ocharo-App";
-
     /// <summary>Gets the latest kit with today's appearance (60-second cache).</summary>
     [HttpGet]
     public async Task<IActionResult> Get(
@@ -42,7 +38,7 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
             failure => Task.FromResult<IActionResult>(this.ToProblem(failure.Error)));
     }
 
-    /// <summary>Gets a pinned release, exactly as published (cached a year).</summary>
+    /// <summary>Gets a pinned release as published (one-hour cache: a logo's file id may still change).</summary>
     [HttpGet("releases/{version:int}")]
     public async Task<IActionResult> Release(
         int version,
@@ -56,7 +52,7 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
         return result.Match<IActionResult>(
             success =>
             {
-                Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                Response.Headers.CacheControl = "public, max-age=3600";
                 return Ok(success.Data);
             },
             failure => this.ToProblem(failure.Error));
@@ -114,10 +110,9 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
     /// <summary>Records the reading app against <paramref name="release"/>, then answers with a capped cache lifetime.</summary>
     private async Task<IActionResult> ReadAsync(string? app, string path, int release, int seconds, Func<IActionResult> respond, CancellationToken ct)
     {
-        var command = new ConsumerTouchCommand { App = app ?? Request.Headers[AppHeader].ToString(), Path = path, Release = release };
-        var touched = await sender.SendAsync(command, ct);
-        if (touched is AppResult<Unit>.Failure failure)
-            return this.ToProblem(failure.Error);
+        var command = new ConsumerTouchCommand { App = app ?? Request.Headers[BrandResponseHeadersMiddleware.AppHeader].ToString(), Path = path, Release = release };
+        // The read already succeeded, so a record that could not be kept never turns it into an error.
+        _ = await sender.SendAsync(command, ct);
         return await CachedAsync(seconds, respond, ct);
     }
 
@@ -140,8 +135,8 @@ public sealed class PublicBrandsController(ISender sender) : ControllerBase
     {
         if (logo.Media.Location is { } location)
             return Redirect(location.AbsoluteUri);
-        Response.Headers.ETag = $"\"{logo.Logo.Sha256}{(preview ? "-p" : "")}\"";
-        return File(logo.Media.Content!, logo.Media.ContentType);
+        var entityTag = new EntityTagHeaderValue($"\"{logo.Logo.Sha256}{(preview ? "-p" : "")}\"");
+        return File(logo.Media.Content!, logo.Media.ContentType, lastModified: null, entityTag);
     }
 
     /// <summary>Serves a disclosed file: a Files link expires, so only local bytes keep the immutable year; a redirect lives 5 minutes.</summary>

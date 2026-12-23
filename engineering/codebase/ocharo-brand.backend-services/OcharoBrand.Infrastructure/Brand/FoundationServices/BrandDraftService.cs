@@ -1,45 +1,33 @@
-using OcharoBrand.Application.Brand.Constants;
 using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Domain.Brand;
-using OcharoBrand.Infrastructure.Brand.Serializers;
+using OcharoBrand.Infrastructure.Brand.Mappers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoBrand.Infrastructure.Brand.FoundationServices;
 
-/// <summary>
-/// Reads the single revision-checked draft the way every editing handler answers it — its logo versions and what the next
-/// release would change — and builds the row a draft save writes.
-/// </summary>
-public sealed class BrandDraftService(IBrandRepository repository, TimeProvider time)
+/// <summary>Provides the draft as every editing handler answers it, and what the next release changes.</summary>
+public sealed class BrandDraftService(IDraftRepository drafts, ILogoVersionRepository logoVersions, IReleaseRepository releases)
 {
+    private static readonly List<string> SlotOrder = [.. LogoSlots.All];
+
     /// <summary>The draft with its logo versions (slot order, newest first) and its unpublished changes.</summary>
     public async Task<Result<DraftView>> GetViewAsync(CancellationToken ct)
     {
-        var record = await repository.FindDraftAsync(ct);
-        if (record is null)
+        var entity = await drafts.GetAsync(ct);
+        if (entity is null)
             return Result<DraftView>.Fail(BrandErrors.NotFound("Brand draft"));
-        var draft = BrandJson.Read<BrandDraft>(record.Json);
-        var logos = (await LogoVersionsAsync(ct))
-            .OrderBy(v => LogoSlots.All.ToList().IndexOf(v.Slot)).ThenByDescending(v => v.UploadedAt).ToList();
-        var latest = await repository.FindLatestReleaseAsync(ct);
+        var draft = entity.ToDraft();
+        var logos = (await logoVersions.GetAllAsync(ct))
+            .OrderBy(version => SlotOrder.IndexOf(version.Slot)).ThenByDescending(version => version.UploadedAt).ToList();
+        var latest = await releases.GetLatestAsync(ct);
         var changes = latest is null
             ? ["Not published yet"]
-            : Differences(BrandJson.Read<BrandRelease>(latest.Json), draft, logos);
-        return Result<DraftView>.Ok(new DraftView(draft, record.Revision, record.UpdatedAt, logos, latest?.Version, changes));
-    }
-
-    /// <summary>Every uploaded logo version.</summary>
-    public async Task<IReadOnlyList<LogoVersion>> LogoVersionsAsync(CancellationToken ct)
-    {
-        return (await repository.GetLogoVersionsAsync(ct)).Select(r => BrandJson.Read<LogoVersion>(r.Json)).ToList();
-    }
-
-    /// <summary>The row that stores <paramref name="draft"/> as <paramref name="revision"/>, stamped now.</summary>
-    public DraftRecord Record(BrandDraft draft, int revision)
-    {
-        return new DraftRecord { Id = BrandDraftConstants.DraftId, Revision = revision, UpdatedAt = time.GetUtcNow(), Json = BrandJson.Write(draft) };
+            : Differences(latest.ToRelease(), draft, logos.Select(version => version.ToLogoVersion()).ToList());
+        return Result<DraftView>.Ok(new DraftView(
+            draft, entity.Revision, entity.UpdatedAt, BrandDocumentMapper.ToActor(entity.UpdatedBySubject, entity.UpdatedByName),
+            logos.Select(version => version.ToModel()).ToList(), latest?.Version, changes));
     }
 
     /// <summary>Human-readable differences between a release and the draft (English labels for the operator).</summary>

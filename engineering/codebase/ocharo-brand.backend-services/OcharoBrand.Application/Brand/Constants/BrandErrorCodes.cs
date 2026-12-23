@@ -24,7 +24,7 @@ public static class BrandErrorCodes
     /// <summary>An unsafe request without <c>brand:edit</c>.</summary>
     public const string EditPermissionRequired = "edit_permission_required";
 
-    /// <summary>A publication without <c>brand:approve</c>.</summary>
+    /// <summary>A change that can reach consumers without <c>brand:approve</c>.</summary>
     public const string ApprovalPermissionRequired = "approval_permission_required";
 
     /// <summary>A session route reached over plain HTTP.</summary>

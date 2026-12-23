@@ -4,7 +4,7 @@ using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
-using OcharoBrand.Domain.Brand;
+using OcharoBrand.Domain.Brand.Entities;
 using SkiaSharp;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Storage.Core;
@@ -14,15 +14,15 @@ namespace OcharoBrand.Infrastructure.Brand;
 /// <summary>Stores originals once per SHA-256 and a WebP preview (alpha preserved) for fast grids, in the local blob
 /// folder. It serves a run with no WoD Files (<c>Files:BaseUrl</c> unset), and <see cref="FilesMediaStore"/> reads
 /// through it the files stored before Files until the migration fills their ids (research/files-adoption.md #23).</summary>
-public sealed class MediaStore(IBrandRepository repository, IBlobRepository blobs, IOptions<BrandOptions> options, TimeProvider time) : IMediaStore
+public sealed class MediaStore(IMediaBlobRepository images, IBlobRepository blobs, IOptions<BrandOptions> options, TimeProvider time) : IMediaStore
 {
-    public async Task<Result<MediaBlobRecord>> StoreAsync(byte[] bytes, CancellationToken ct)
+    public async Task<Result<MediaBlobEntity>> StoreAsync(byte[] bytes, CancellationToken ct)
     {
         if (MediaBytes.Check(bytes, options.Value.MaximumImageBytes).IsFailure(out var refused, out var contentType))
-            return Result<MediaBlobRecord>.Fail(refused);
+            return Result<MediaBlobEntity>.Fail(refused);
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        var existing = await repository.FindMediaAsync(sha, ct);
-        if (existing is not null) return Result<MediaBlobRecord>.Ok(existing);
+        var existing = await images.GetByShaAsync(sha, ct);
+        if (existing is not null) return Result<MediaBlobEntity>.Ok(existing);
 
         var path = $"media/{sha[..2]}/{sha}";
         await using (var input = new MemoryStream(bytes, false))
@@ -46,7 +46,7 @@ public sealed class MediaStore(IBrandRepository repository, IBlobRepository blob
             }
         }
 
-        var record = new MediaBlobRecord
+        var record = new MediaBlobEntity
         {
             Sha256 = sha,
             ContentType = contentType,
@@ -57,19 +57,19 @@ public sealed class MediaStore(IBrandRepository repository, IBlobRepository blob
             Height = height,
             StoredAt = time.GetUtcNow(),
         };
-        await repository.SaveMediaAsync(record, ct);
-        return Result<MediaBlobRecord>.Ok(record);
+        await images.AddIfAbsentAsync(record, ct);
+        return Result<MediaBlobEntity>.Ok(record);
     }
 
     public async Task<Result<MediaContent>> OpenAsync(string sha256, bool preview, CancellationToken ct)
     {
-        var record = MediaBytes.IsSha256(sha256) ? await repository.FindMediaAsync(sha256, ct) : null;
+        var record = MediaBytes.IsSha256(sha256) ? await images.GetByShaAsync(sha256, ct) : null;
         var content = record is null ? null : await OpenLocalAsync(record, preview, ct);
         return content is null ? Result<MediaContent>.Fail(BrandErrors.NotFound("Media")) : Result<MediaContent>.Ok(content);
     }
 
     /// <summary>Opens a stored file's bytes from the local blob folder; none once they are gone from it.</summary>
-    internal async Task<MediaContent?> OpenLocalAsync(MediaBlobRecord record, bool preview, CancellationToken ct)
+    internal async Task<MediaContent?> OpenLocalAsync(MediaBlobEntity record, bool preview, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(record.BlobPath)) return null;
         var fromPreview = preview && record.PreviewPath is not null;

@@ -10,11 +10,13 @@ namespace OcharoBrand.Tests.E2E;
 
 /// <summary>Sign-in sessions and the key ring that encrypts their cookies live in the product database, so a restarted or
 /// replaced Brand reads what the one before it wrote and nobody is signed out.</summary>
-public sealed class SessionStoreTests : IAsyncDisposable
+public sealed class SessionStoreTests : IAsyncLifetime
 {
     private readonly FilesWorkspace workspace = new();
 
-    public async ValueTask DisposeAsync() => await workspace.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await workspace.DisposeAsync();
 
     [Fact]
     public async Task SessionsAndKeyRing_ShouldSurviveARestart_WhenBothLiveInPostgreSql()

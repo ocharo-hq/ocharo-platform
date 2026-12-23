@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OcharoBrand.Application.Brand.Errors;
+using OcharoBrand.Persistence.Brand.Extensions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoBrand.Persistence.Brand.Mappers;
@@ -13,16 +14,10 @@ public sealed class PostgresBusyExceptionMappingRule : IExceptionMappingRule
     /// <inheritdoc />
     public AppError? TryMap(Exception exception)
     {
-        return exception switch
-        {
-            DbUpdateConcurrencyException => BrandErrors.Busy(),
-            DbUpdateException { InnerException: PostgresException inner } when IsBusy(inner) => BrandErrors.Busy(),
-            PostgresException postgres when IsBusy(postgres) => BrandErrors.Busy(),
-            _ => null,
-        };
+        return exception is DbUpdateConcurrencyException || IsBusy(exception.GetSqlState()) ? BrandErrors.Busy() : null;
     }
 
-    private static bool IsBusy(PostgresException exception) => exception.SqlState is
+    private static bool IsBusy(string? sqlState) => sqlState is
         PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected
         or PostgresErrorCodes.LockNotAvailable;
 }

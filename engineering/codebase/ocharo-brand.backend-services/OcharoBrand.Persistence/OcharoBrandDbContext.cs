@@ -1,36 +1,45 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using OcharoBrand.Domain.Brand;
+using OcharoBrand.Domain.Brand.Entities;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore;
 
 namespace OcharoBrand.Persistence;
 
 /// <summary>EF Core context over schema <c>brand</c> of the product database (PostgreSQL), mapped onto the tables the
 /// <c>brand</c> migration set creates; the host registers it with snake_case names.</summary>
-public sealed class OcharoBrandDbContext(DbContextOptions<OcharoBrandDbContext> options) : DbContext(options)
+public sealed class OcharoBrandDbContext(DbContextOptions<OcharoBrandDbContext> options) : AppDbContextBase(options)
 {
-    public DbSet<DraftRecord> Drafts => Set<DraftRecord>();
-    public DbSet<DraftRevisionRecord> DraftRevisions => Set<DraftRevisionRecord>();
-    public DbSet<LogoVersionRecord> LogoVersions => Set<LogoVersionRecord>();
-    public DbSet<ReleaseRecord> Releases => Set<ReleaseRecord>();
-    public DbSet<AppearanceRecord> Appearances => Set<AppearanceRecord>();
-    public DbSet<MediaBlobRecord> MediaBlobs => Set<MediaBlobRecord>();
-    public DbSet<ConsumerRecord> Consumers => Set<ConsumerRecord>();
+    /// <summary>Gets the single-row draft.</summary>
+    public DbSet<DraftEntity> Drafts => Set<DraftEntity>();
+
+    /// <summary>Gets the draft's saved revisions.</summary>
+    public DbSet<DraftRevisionEntity> DraftRevisions => Set<DraftRevisionEntity>();
+
+    /// <summary>Gets the stored images.</summary>
+    public DbSet<MediaBlobEntity> MediaBlobs => Set<MediaBlobEntity>();
+
+    /// <summary>Gets the uploaded logo versions.</summary>
+    public DbSet<LogoVersionEntity> LogoVersions => Set<LogoVersionEntity>();
+
+    /// <summary>Gets the published releases.</summary>
+    public DbSet<ReleaseEntity> Releases => Set<ReleaseEntity>();
+
+    /// <summary>Gets the scheduled and cancelled appearances.</summary>
+    public DbSet<AppearanceEntity> Appearances => Set<AppearanceEntity>();
+
+    /// <summary>Gets the apps that read the public kit.</summary>
+    public DbSet<ConsumerEntity> Consumers => Set<ConsumerEntity>();
 
     /// <summary>Stores every instant as UTC: <c>timestamptz</c> keeps the instant, never the offset, and Npgsql refuses any
     /// other offset.</summary>
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+    protected override void ConfigureConventionsCore(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
 
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(BrandDatabaseConstants.Schema);
-        modelBuilder.Entity<DraftRecord>(e => { e.ToTable("drafts"); e.HasKey(x => x.Id); e.Property(x => x.Revision).IsConcurrencyToken(); });
-        modelBuilder.Entity<DraftRevisionRecord>(e => { e.ToTable("draft_revisions"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever(); });
-        modelBuilder.Entity<LogoVersionRecord>(e => { e.ToTable("logo_versions"); e.HasKey(x => x.Id); });
-        modelBuilder.Entity<ReleaseRecord>(e => { e.ToTable("releases"); e.HasKey(x => x.Version); e.Property(x => x.Version).ValueGeneratedNever(); });
-        modelBuilder.Entity<AppearanceRecord>(e => { e.ToTable("appearances"); e.HasKey(x => x.Id); });
-        modelBuilder.Entity<MediaBlobRecord>(e => { e.ToTable("media_blobs"); e.HasKey(x => x.Sha256); });
-        modelBuilder.Entity<ConsumerRecord>(e => { e.ToTable("consumers"); e.HasKey(x => x.App); });
+        base.OnModelCreating(modelBuilder);
     }
 
     /// <summary>Converts an instant to UTC on its way into the store.</summary>

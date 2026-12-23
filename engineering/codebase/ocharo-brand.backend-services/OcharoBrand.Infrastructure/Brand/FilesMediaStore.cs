@@ -4,7 +4,7 @@ using OcharoBrand.Application.Brand.Errors;
 using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
-using OcharoBrand.Domain.Brand;
+using OcharoBrand.Domain.Brand.Entities;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Files;
@@ -21,7 +21,7 @@ namespace OcharoBrand.Infrastructure.Brand;
 /// <remarks>A person's request calls Files with their exchanged token, any other call with Brand's own; the Files
 /// client picks by whether the request has a signed-in session.</remarks>
 public sealed class FilesMediaStore(
-    IBrandRepository repository,
+    IMediaBlobRepository images,
     IFileUploadsBroker uploads,
     IFileReferencesBroker references,
     IFileUrlsBroker urls,
@@ -30,23 +30,23 @@ public sealed class FilesMediaStore(
     IOptions<BrandOptions> options,
     TimeProvider time) : IMediaStore
 {
-    public async Task<Result<MediaBlobRecord>> StoreAsync(byte[] bytes, CancellationToken ct)
+    public async Task<Result<MediaBlobEntity>> StoreAsync(byte[] bytes, CancellationToken ct)
     {
         if (MediaBytes.Check(bytes, options.Value.MaximumImageBytes).IsFailure(out var refused, out var contentType))
-            return Result<MediaBlobRecord>.Fail(refused);
+            return Result<MediaBlobEntity>.Fail(refused);
         var sha = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        var existing = await repository.FindMediaAsync(sha, ct);
+        var existing = await images.GetByShaAsync(sha, ct);
         string? lost = null;
         if (existing is { FileId: not null } && FileId.TryParse(existing.FileId, out var known))
         {
             // A file deleted in Files (its API or console) is restored while its retention lasts; one already purged, or
             // past restoring, is uploaded anew under a key of its own, since the first key still names the lost file.
             var current = await store.GetAsync(known, ct);
-            if (current is Result<FileModel>.Success { Value.DeletedAtUtc: null }) return Result<MediaBlobRecord>.Ok(existing);
+            if (current is Result<FileModel>.Success { Value.DeletedAtUtc: null }) return Result<MediaBlobEntity>.Ok(existing);
             if (current is Result<FileModel>.Failure { Error.Type: not AppErrorType.NotFound } failure)
-                return Result<MediaBlobRecord>.Fail(Refusal(failure.Error));
+                return Result<MediaBlobEntity>.Fail(Refusal(failure.Error));
             if (current is Result<FileModel>.Success && await store.RestoreAsync(known, ct) is Result<FileModel>.Success)
-                return Result<MediaBlobRecord>.Ok(existing);
+                return Result<MediaBlobEntity>.Ok(existing);
             lost = existing.FileId;
         }
 
@@ -61,21 +61,21 @@ public sealed class FilesMediaStore(
                 IdempotencyKey = lost is null ? $"{BrandFiles.MediaReference}:{sha}" : $"{BrandFiles.MediaReference}:{sha}:{lost}",
             };
             if ((await uploads.UploadAsync(content, spec, ct)).IsFailure(out var uploadError, out var uploaded))
-                return Result<MediaBlobRecord>.Fail(Refusal(uploadError));
+                return Result<MediaBlobEntity>.Fail(Refusal(uploadError));
             file = uploaded;
         }
         if (await references.AttachAsync(file.Id, new FileReference(BrandFiles.MediaReference, sha), ct) is Result.Failure attachFailure)
-            return Result<MediaBlobRecord>.Fail(Refusal(attachFailure.Error));
+            return Result<MediaBlobEntity>.Fail(Refusal(attachFailure.Error));
 
         if (existing is not null)
         {
-            await repository.SetMediaFileAsync(sha, file.Id.ToString(), ct);
+            await images.UpdateFileAsync(sha, file.Id.ToString(), ct);
             existing.FileId = file.Id.ToString();
-            return Result<MediaBlobRecord>.Ok(existing);
+            return Result<MediaBlobEntity>.Ok(existing);
         }
 
         var (width, height) = MediaBytes.Dimensions(bytes);
-        var record = new MediaBlobRecord
+        var record = new MediaBlobEntity
         {
             Sha256 = sha,
             ContentType = contentType,
@@ -85,13 +85,13 @@ public sealed class FilesMediaStore(
             Height = height,
             StoredAt = time.GetUtcNow(),
         };
-        await repository.SaveMediaAsync(record, ct);
-        return Result<MediaBlobRecord>.Ok(record);
+        await images.AddIfAbsentAsync(record, ct);
+        return Result<MediaBlobEntity>.Ok(record);
     }
 
     public async Task<Result<MediaContent>> OpenAsync(string sha256, bool preview, CancellationToken ct)
     {
-        var record = MediaBytes.IsSha256(sha256) ? await repository.FindMediaAsync(sha256, ct) : null;
+        var record = MediaBytes.IsSha256(sha256) ? await images.GetByShaAsync(sha256, ct) : null;
         if (record is null)
             return Result<MediaContent>.Fail(BrandErrors.NotFound("Media"));
         if (record.FileId is null || !FileId.TryParse(record.FileId, out var id))

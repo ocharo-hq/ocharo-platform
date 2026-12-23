@@ -79,7 +79,7 @@ public static class LegacyBrandStore
         await using var dataSource = NpgsqlDataSource.Create(connectionString);
         foreach (var (table, columns) in Tables)
         {
-            await using var command = dataSource.CreateCommand($"SELECT {string.Join(", ", columns.Select(column => column.Postgres))} FROM brand.{table}");
+            await using var command = dataSource.CreateCommand($"SELECT {string.Join(", ", columns.Select(column => column.Postgres == "status" ? "status::text" : column.Postgres))} FROM brand.{table}");
             await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {

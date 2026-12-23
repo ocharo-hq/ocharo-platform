@@ -13,11 +13,13 @@ namespace OcharoBrand.Tests.E2E;
 /// <summary>Brand on WoD Files (<c>Files:BaseUrl</c> set): the seed and uploads land in Files, every media route redirects
 /// to a short-lived Files link, and a file stored before Files reads its local bytes until the migration fills its id.
 /// Files itself is <see cref="TestFiles"/>, an in-memory broker set; the HTTP client is the be sdk's.</summary>
-public sealed class FilesMediaTests : IAsyncDisposable
+public sealed class FilesMediaTests : IAsyncLifetime
 {
     private readonly FilesWorkspace workspace = new();
 
-    public async ValueTask DisposeAsync() => await workspace.DisposeAsync();
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await workspace.DisposeAsync();
 
     [Fact]
     public async Task Upload_ShouldAnswer502Or503_WhenFilesRefusesOrIsUnreachable()

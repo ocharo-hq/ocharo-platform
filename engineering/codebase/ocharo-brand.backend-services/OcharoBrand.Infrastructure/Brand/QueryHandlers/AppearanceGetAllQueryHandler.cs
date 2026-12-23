@@ -1,21 +1,20 @@
+using OcharoBrand.Application.Brand.Models;
 using OcharoBrand.Application.Brand.Queries;
 using OcharoBrand.Application.Brand.Repositories;
-using OcharoBrand.Domain.Brand;
-using OcharoBrand.Infrastructure.Brand.Serializers;
+using OcharoBrand.Infrastructure.Brand.Mappers;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoBrand.Infrastructure.Brand.QueryHandlers;
 
 /// <summary>Handles <see cref="AppearanceGetAllQuery"/>.</summary>
-public sealed class AppearanceGetAllQueryHandler(IBrandRepository repository)
-    : IQueryHandler<AppearanceGetAllQuery, AppResult<IReadOnlyList<BrandAppearance>>>
+public sealed class AppearanceGetAllQueryHandler(IAppearanceRepository appearances)
+    : IQueryHandler<AppearanceGetAllQuery, AppResult<IReadOnlyList<AppearanceModel>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<BrandAppearance>>> HandleAsync(AppearanceGetAllQuery request, CancellationToken ct)
+    public async ValueTask<AppResult<IReadOnlyList<AppearanceModel>>> HandleAsync(AppearanceGetAllQuery request, CancellationToken ct)
     {
-        var appearances = (await repository.GetAppearancesAsync(ct)).Select(r => BrandJson.Read<BrandAppearance>(r.Json))
-            .OrderByDescending(a => a.StartsAt).ToList();
-        return AppResult<IReadOnlyList<BrandAppearance>>.Ok(appearances);
+        var models = (await appearances.GetAllAsync(ct)).Select(appearance => appearance.ToModel()).ToList();
+        return AppResult<IReadOnlyList<AppearanceModel>>.Ok(models);
     }
 }

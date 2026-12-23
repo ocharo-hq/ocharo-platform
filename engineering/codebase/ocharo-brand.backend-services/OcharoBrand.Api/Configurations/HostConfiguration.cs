@@ -15,6 +15,7 @@ public static partial class HostConfiguration
         {
             options.ServiceName = "ocharo-brand";
             options.EnableOtlpExporters = false;
+            // No limit on the whole host: only the anonymous public kit has one (AddPublicKitRateLimit).
             options.EnableRateLimiting = false;
             options.EnableOutputCache = false;
             // Other Ocharo origins embed the public kit's logos and media, so no cross-origin embedder policy.

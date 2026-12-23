@@ -8,10 +8,11 @@ using OcharoBrand.Application.Brand.Repositories;
 using OcharoBrand.Application.Brand.Services;
 using OcharoBrand.Infrastructure;
 using OcharoBrand.Infrastructure.Brand;
+using OcharoBrand.Infrastructure.Brand.Caching;
 using OcharoBrand.Infrastructure.Brand.FoundationServices;
 using OcharoBrand.Persistence;
-using OcharoBrand.Persistence.Brand;
 using OcharoBrand.Persistence.Brand.Mappers;
+using OcharoBrand.Persistence.Brand.Repositories;
 using OcharoBrand.Persistence.Import;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore;
@@ -27,6 +28,7 @@ using WoD.Sdk.Beta.Be.Storage.Core;
 using WoD.Sdk.Beta.Be.Storage.FileSystem;
 using WoD.Sdk.Beta.Be.Web.Json;
 using WoD.Sdk.Beta.Be.Web.ProblemDetails;
+using WoD.Sdk.Beta.Be.Web.RateLimit;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 using WoD.Sdk.Beta.Be.Files.Client;
 using WoD.Sdk.Beta.Be.Meta;
@@ -35,10 +37,8 @@ namespace OcharoBrand.Api.Configurations;
 
 public static partial class HostConfiguration
 {
-    /// <summary>Registers Brand's PostgreSQL storage in the product database (<c>ConnectionStrings:Database</c>, filled per
-    /// target by Wheelhouse): the <c>brand</c> migration set in schema <c>brand</c>, the context over it with snake_case
-    /// names, its readiness check on the bundle's <c>/health</c>, and the import of the retired SQLite store.</summary>
-    /// <remarks>Brand stores no organization or account id, so its set keys into no Identity table and depends on none.</remarks>
+    /// <summary>Registers Brand's PostgreSQL store, its migration set, readiness check and SQLite import.</summary>
+    /// <remarks>No key reaches an Identity table: a person's <c>sub</c> and name are plain values.</remarks>
     private static WebApplicationBuilder AddPostgresDatabase(this WebApplicationBuilder builder)
     {
         // The configured string, not the data source's: a data source drops the password from its own copy.
@@ -104,9 +104,16 @@ public static partial class HostConfiguration
     /// a save that loses to a concurrent one answers a conflict.</summary>
     private static WebApplicationBuilder AddBrand(this WebApplicationBuilder builder)
     {
-        builder.Services.AddScoped<IBrandRepository, BrandRepository>();
+        builder.Services.AddScoped<IDraftRepository, PostgresDraftRepository>();
+        builder.Services.AddScoped<ILogoVersionRepository, PostgresLogoVersionRepository>();
+        builder.Services.AddScoped<IReleaseRepository, PostgresReleaseRepository>();
+        builder.Services.AddScoped<IAppearanceRepository, PostgresAppearanceRepository>();
+        builder.Services.AddScoped<IMediaBlobRepository, PostgresMediaBlobRepository>();
+        builder.Services.AddScoped<IConsumerRepository, PostgresConsumerRepository>();
         builder.Services.AddExceptionMappingRule<PostgresBusyExceptionMappingRule>();
-        builder.Services.AddOptions<BrandOptions>().Bind(builder.Configuration.GetSection(BrandOptions.Section));
+        builder.Services.AddOptions<BrandOptions>().Bind(builder.Configuration.GetSection(BrandOptions.Section))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         // Resolve final options after host/test overrides; retain the host content-root anchor.
         var contentRoot = builder.Environment.ContentRootPath;
         builder.Services.AddSingleton<IBlobRepository>(provider =>
@@ -117,7 +124,11 @@ public static partial class HostConfiguration
         });
         builder.AddBrandFiles();
         builder.Services.AddScoped<BrandDraftService>();
+        builder.Services.AddSingleton<PublicKitCache>();
+        builder.Services.AddSingleton<PublicMediaLinkCache>();
+        builder.Services.AddSingleton<ConsumerTouchTracker>();
         builder.Services.AddScoped<PublicBrandService>();
+        builder.Services.AddScoped<PublicMediaService>();
         builder.Services.AddScoped<BrandSeeder>();
         // The SDK registration converts a handler's thrown failure into its AppResult, outermost.
         var handlers = typeof(InfrastructureAssembly).Assembly;
@@ -129,21 +140,20 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Holds the root URL of the WoD Files instance Brand stores its media in; unset, media stay in the local
-    /// blob folder.</summary>
-    private const string FilesBaseUrlKey = "Files:BaseUrl";
-
-    /// <summary>Registers the media store: WoD Files over HTTP when <see cref="FilesBaseUrlKey"/> is set, by tokens of
-    /// Brand's own Identity client (a person's exchanged within their session, Brand's own otherwise), else the local blob
-    /// folder. Both read at resolve time, so a test host's settings decide (research/files-adoption.md #23).</summary>
+    /// <summary>Registers the media store: WoD Files when <c>Files:BaseUrl</c> is set, else local blobs.</summary>
+    /// <remarks>Read at resolve time, so a test host's settings decide; a non-web address stops the boot.</remarks>
     private static WebApplicationBuilder AddBrandFiles(this WebApplicationBuilder builder)
     {
+        builder.Services.AddValidatedSettings<BrandFilesSettings>(builder.Configuration, BrandFilesSettings.SectionName, rules => rules
+            .ValidateSetting(nameof(BrandFilesSettings.BaseUrl), "url",
+                settings => string.IsNullOrEmpty(settings.BaseUrl) || settings.BaseAddress is not null,
+                "Files:BaseUrl must be an absolute http or https address."));
         builder.Services.AddFilesClient(_ => { });
-        builder.Services.AddOptions<FilesClientOptions>().Configure<IConfiguration>((files, configuration) =>
+        builder.Services.AddOptions<FilesClientOptions>().Configure<IConfiguration, BrandFilesSettings>((files, configuration, settings) =>
         {
-            if (configuration[FilesBaseUrlKey] is not { Length: > 0 } url)
+            if (settings.BaseAddress is not { } address)
                 return;
-            files.BaseAddress = new Uri(url);
+            files.BaseAddress = address;
             if (!Uri.TryCreate(configuration["Identity:Client:Authority"], UriKind.Absolute, out var authority))
                 return;
             files.Identity = new FilesClientIdentityOptions
@@ -164,7 +174,7 @@ public static partial class HostConfiguration
 
     /// <summary>Tells whether this run stores media in WoD Files.</summary>
     private static bool UsesFiles(IServiceProvider provider) =>
-        provider.GetRequiredService<IConfiguration>()[FilesBaseUrlKey] is { Length: > 0 };
+        provider.GetRequiredService<BrandFilesSettings>().BaseAddress is not null;
 
     /// <summary>Registers the public runtime settings the SPA reads at startup: the Ocharo app and site addresses.</summary>
     private static WebApplicationBuilder AddRuntimeConfig(this WebApplicationBuilder builder)
@@ -179,17 +189,29 @@ public static partial class HostConfiguration
     {
         var rejected = app.Services.GetRequiredService<OcharoAppsSettings>().RejectedSettings();
         if (rejected.Count > 0)
-            app.Logger.LogWarning("Runtime config leaves out {Settings}: each must be a plain HTTPS address.", string.Join(", ", rejected));
+            LogRuntimeConfigRejected(app.Logger, string.Join(", ", rejected));
     }
 
-    /// <summary>Registers controller delivery on the SDK wire contract and SDK problem details for the HTTP surface, whatever
-    /// the client accepts, with Brand's statuses for the failures no SDK kind carries; the boot floor holds forwarded headers
-    /// (loopback and <c>Deployment:TrustedProxies</c>) and OpenAPI.</summary>
+    /// <summary>The rate-limit policy of the anonymous public kit.</summary>
+    public const string PublicKitRateLimit = "public-kit";
+
+    /// <summary>Requests an address may make to the public kit a minute, unless configuration says otherwise.</summary>
+    private const int PublicKitRequestsPerMinute = 600;
+
+    /// <summary>Registers the public kit's rate limit, wide enough for an app that reads it for its visitors.</summary>
+    private static WebApplicationBuilder AddPublicKitRateLimit(this WebApplicationBuilder builder)
+    {
+        builder.Services.PostConfigure<RateLimitSettings>(settings =>
+            settings.Policies.TryAdd(PublicKitRateLimit, new RateLimitPolicySettings { PermitLimit = PublicKitRequestsPerMinute }));
+        return builder;
+    }
+
+    /// <summary>Registers controller delivery, SDK problem details and the public kit's rate limit.</summary>
     private static WebApplicationBuilder AddHttpSurface(this WebApplicationBuilder builder)
     {
         builder.Services.AddHttpProblemDetails();
         builder.Services.AddControllersWithSdkJson();
-        return builder;
+        return builder.AddPublicKitRateLimit();
     }
 
     /// <summary>Configures the SDK pipeline — secure headers, compression, the operator SPA, <c>/health</c> and the SPA
@@ -203,6 +225,7 @@ public static partial class HostConfiguration
         {
             pipeline.UseHttpProblemDetails();
             pipeline.UseMiddleware<BrandResponseHeadersMiddleware>();
+            pipeline.UseMiddleware<BrandVisitorNetworkMiddleware>();
             pipeline.UseAccess();
             pipeline.UseMiddleware<BrandStorageMovingMiddleware>();
         });
@@ -218,7 +241,7 @@ public static partial class HostConfiguration
     {
         if (app.Services.GetRequiredService<LegacySqliteSettings>().Waiting)
         {
-            app.Logger.LogWarning("Brand's SQLite store waits for `import-sqlite`; brand routes answer 503 until it is copied.");
+            LogStorageWaits(app.Logger);
             return app;
         }
 
@@ -238,7 +261,16 @@ public static partial class HostConfiguration
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
-            logger.LogWarning(exception, "Brand's file ids stay unfilled: WoD Files could not be reached at boot.");
+            LogFilesUnreachable(logger, exception);
         }
     }
+
+    [LoggerMessage(EventId = 8278, Level = LogLevel.Warning, Message = "Runtime config leaves out {Settings}: each must be a plain HTTPS address.")]
+    private static partial void LogRuntimeConfigRejected(ILogger logger, string settings);
+
+    [LoggerMessage(EventId = 8279, Level = LogLevel.Warning, Message = "Brand's SQLite store waits for `import-sqlite`; brand routes answer 503 until it is copied.")]
+    private static partial void LogStorageWaits(ILogger logger);
+
+    [LoggerMessage(EventId = 8280, Level = LogLevel.Warning, Message = "Brand's file ids stay unfilled: WoD Files could not be reached at boot.")]
+    private static partial void LogFilesUnreachable(ILogger logger, Exception exception);
 }
