@@ -40,7 +40,7 @@ const id = useId();
               : t('typed over revision {revision}', { revision: copy.revision })
           }}
           <span v-if="copy.revision !== savedRevision" class="block text-muted-foreground">{{
-            t('The record was saved again since, so compare before you save.')
+            t('The record was saved again since. Saving this text asks before it replaces that.')
           }}</span>
         </p>
         <div class="flex flex-wrap gap-3">

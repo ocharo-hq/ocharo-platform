@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using BrandWorkspace.Application.Foundation.Constants;
+using BrandWorkspace.Application.Foundation.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Factories;
 
@@ -74,6 +75,23 @@ public static class DeskErrors
             [AppErrorProblemDetailsFactory.ExtensionsMetadataKey] = extensions,
         };
         return AppError.Of(AppErrorType.Conflict, message, metadata, member, file, line);
+    }
+
+    /// <summary>A save over an older revision; its problem names the current one and who saved since.</summary>
+    public static AppError StaleRevision(
+        string message,
+        int currentRevision,
+        IReadOnlyList<RevisionAuthor> savedSince,
+        [CallerMemberName] string member = "",
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
+    {
+        var members = new Dictionary<string, object?>
+        {
+            ["currentRevision"] = currentRevision,
+            ["savedSince"] = savedSince,
+        };
+        return ReasonedConflict(message, ProblemReasonConstants.RevisionStale, members, member, file, line);
     }
 
     /// <summary>An action the caller's organization role does not permit.</summary>

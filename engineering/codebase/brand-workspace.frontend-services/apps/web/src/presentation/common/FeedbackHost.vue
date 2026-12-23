@@ -29,14 +29,18 @@ onScopeDispose(() => resolveConfirmation(false));
       <section v-for="list in confirmation.lists" :key="list.label" class="mt-4 text-sm leading-6" data-question-list>
         <h3 class="font-semibold">{{ list.label }}</h3>
         <ul class="mt-1 list-disc space-y-1 pl-5">
-          <li v-for="item in list.items.slice(0, ShownListItems)" :key="item" class="break-words">{{ item }}</li>
+          <li v-for="(item, index) in list.items.slice(0, ShownListItems)" :key="index" class="break-words">
+            {{ item }}
+          </li>
         </ul>
         <p v-if="list.items.length > ShownListItems" class="mt-1 pl-5 text-muted-foreground">
           {{ t('and {count} more', { count: list.items.length - ShownListItems }) }}
         </p>
       </section>
       <div class="mt-6 flex flex-wrap justify-end gap-3">
-        <Button variant="outline" autofocus @click="resolveConfirmation(false)">{{ t('Cancel') }}</Button>
+        <Button variant="outline" autofocus @click="resolveConfirmation(false)">{{
+          t(confirmation.cancelLabel)
+        }}</Button>
         <Button v-if="confirmation.alternativeLabel" variant="outline" @click="resolveConfirmation('alternative')">{{
           t(confirmation.alternativeLabel)
         }}</Button>

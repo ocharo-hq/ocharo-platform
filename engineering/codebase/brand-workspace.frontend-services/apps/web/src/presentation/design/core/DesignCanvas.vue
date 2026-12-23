@@ -102,6 +102,10 @@ function loaded(event: Event, source?: string): void {
   if (source && image.naturalWidth)
     dimensions.value[source] = { width: image.naturalWidth, height: image.naturalHeight };
 }
+/** Takes the focus before a press selects anything, so the field being left tells its words for its own element. */
+function takeFocus(): void {
+  if (props.editable) surface.value?.focus({ preventScroll: true });
+}
 function start(event: PointerEvent, element: DesignElement, mode: 'move' | 'resize' = 'move'): void {
   if (!props.editable || event.button !== 0) return;
   event.stopPropagation();
@@ -121,7 +125,6 @@ function start(event: PointerEvent, element: DesignElement, mode: 'move' | 'resi
   };
   draft.value = props.page.elements.map((item) => ({ ...item }));
   surface.value.setPointerCapture(event.pointerId);
-  surface.value.focus({ preventScroll: true });
 }
 function move(event: PointerEvent): void {
   if (!gesture || gesture.pointer !== event.pointerId || !draft.value) return;
@@ -194,6 +197,7 @@ function keyboard(event: KeyboardEvent): void {
     :tabindex="editable ? 0 : -1"
     role="group"
     :aria-label="t('{title} design canvas', { title: page.title })"
+    @pointerdown.capture="takeFocus"
     @pointerdown.self="emit('select', null)"
     @pointermove="move"
     @pointerup="finish($event)"

@@ -16,19 +16,25 @@ export const wordNumber = (number: number): string => `word-no-${number}.`;
 /** The words of a text, each once. */
 export const wordsOf = (text: string): string[] => [...new Set(text.match(/word-no-\d+\./g) ?? [])];
 
+/** The person who saves beside whoever drives the page. */
+export const Colleague = '66666666-6666-4666-8666-666666666666';
+
 /** The API's side of the records a walk edits: every revision stays, and a save names the one it was typed over. */
 export class SavedRecords {
   /** The texts of each record, a revision each. */
   readonly records = new Map<string, string[]>();
+  /** Who saved each revision; the first ones were there before. */
+  private readonly authors = new Map<string, string[]>();
   /** Accepted saves that wrote over a revision whose words they do not hold. */
   readonly reverted: string[] = [];
   readonly all = () => [...this.records.values()].flat();
   revisionOf = (id: string) => this.records.get(id)!.length;
   textOf = (id: string) => this.records.get(id)!.at(-1)!;
   /** Saves over the expected revision, or refuses; `false` is the API's 409. */
-  save(id: string, expected: number, text: string): boolean {
+  save(id: string, expected: number, text: string, person = Colleague): boolean {
     const texts = this.records.get(id) ?? [];
     if (texts.length !== expected) return false;
+    this.authors.set(id, [...(this.authors.get(id) ?? texts.map(() => Colleague)), person]);
     const missing = wordsOf(texts.at(-1) ?? '').filter((word) => !wordsOf(text).includes(word));
     if (missing.length) this.reverted.push(`${id} ${expected}: ${missing.join()}`);
     this.records.set(id, [...texts, text]);
@@ -37,6 +43,19 @@ export class SavedRecords {
   /** Somebody else reads the record as it is now and saves a word more. */
   saveElsewhere(id: string, word: string): void {
     this.save(id, this.revisionOf(id), `${this.textOf(id)} ${word}`);
+  }
+  /** The API's refusal of a save over an older revision: the newest one, and who saved since. */
+  refusal(id: string, expected: number): Response {
+    const authors = this.authors.get(id) ?? [];
+    const savedSince = [...new Set(authors.slice(expected).reverse())].map((personId) => ({
+      personId,
+      person: personId === Colleague ? 'Bek' : 'Operator',
+      revisions: authors.slice(expected).filter((author) => author === personId).length,
+      lastRevision: authors.lastIndexOf(personId) + 1,
+      lastSavedAtUtc: '2026-12-23T09:05:00Z',
+    }));
+    const problem = { status: 409, code: 'Conflict', detail: 'The draft changed.', reason: 'revision_stale' };
+    return Response.json({ ...problem, currentRevision: this.revisionOf(id), savedSince }, { status: 409 });
   }
 }
 
@@ -51,15 +70,20 @@ export interface KeptSurface {
   read(desk: Desk): string;
   /** Replaces the text; the field keeps the focus, so no field is left. */
   type(desk: Desk, text: string): Promise<void>;
+  /** Saves the text; a question about a newer revision is left open. */
   save(desk: Desk): Promise<void>;
-  /** Takes the way out of a refused save that drops what is on screen. */
+  /** Drops what is on screen, or puts it elsewhere, once a save of it was refused. */
   giveUp(desk: Desk): Promise<void>;
 }
 
 const button = (desk: Desk, label: string) => desk.wrapper.findAll('button').find((item) => item.text() === label);
-async function press(desk: Desk, label: string): Promise<void> {
+async function click(desk: Desk, label: string): Promise<void> {
   await button(desk, label)?.trigger('click');
   await flushPromises();
+}
+/** Presses a button and agrees to what it asks. */
+async function press(desk: Desk, label: string): Promise<void> {
+  await click(desk, label);
   if (confirmation.value) resolveConfirmation(true);
   await flushPromises();
 }
@@ -86,7 +110,8 @@ export const draftSurface: KeptSurface = {
         if (request.path.endsWith('/brands')) return Response.json({ data: [Brand] });
         if (!request.path.endsWith(`/drafts/${DraftId}`)) return undefined;
         const { expectedRevision, caption } = (request.body ?? {}) as { expectedRevision: number; caption: string };
-        if (isWrite(request) && !server.save(DraftId, expectedRevision, caption)) return conflict();
+        if (isWrite(request) && !server.save(DraftId, expectedRevision, caption, person))
+          return server.refusal(DraftId, expectedRevision);
         return Response.json({ data: draft() });
       },
       person,
@@ -124,7 +149,8 @@ export const productSurface: KeptSurface = {
           expectedRevision: number;
           snapshot: { identity: { name: string } };
         };
-        if (isWrite(request) && !server.save('brand', expectedRevision, snapshot.identity.name)) return conflict();
+        if (isWrite(request) && !server.save('brand', expectedRevision, snapshot.identity.name, person))
+          return server.refusal('brand', expectedRevision);
         return Response.json({ data: draft() });
       },
       person,
@@ -135,7 +161,7 @@ export const productSurface: KeptSurface = {
   },
   read: (desk) => fieldValue(desk.wrapper, 'Brand name'),
   type: (desk, text) => typeInto(desk.wrapper, 'Brand name', text),
-  save: (desk) => press(desk, 'Save draft'),
+  save: (desk) => click(desk, 'Save draft'),
   giveUp: (desk) => press(desk, 'Discard changes'),
 };
 

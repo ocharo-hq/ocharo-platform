@@ -2,7 +2,7 @@
 import DeskSelect from '@/presentation/common/DeskSelect.vue';
 import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { onScopeDispose, ref, watch } from 'vue';
+import { onScopeDispose, ref, useId, watch } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
@@ -44,6 +44,7 @@ const {
   () => props.document,
   () => props.disabled || props.dirty,
 );
+const noteId = useId();
 const note = ref(''),
   confirmed = ref(false);
 watch(busy, (value) => emit('busy', value), { flush: 'sync' });
@@ -117,11 +118,13 @@ watch(
         }}<textarea
           v-model="note"
           :aria-label="t('Catalogue publication note')"
+          :aria-describedby="noteId"
           rows="2"
           maxlength="1000"
           :disabled="blocked"
         />
       </label>
+      <p :id="noteId" class="edition-notice">{{ t('This note is not kept when your session ends.') }}</p>
       <Button :is-disabled="blocked || !confirmed || !note.trim()" @click="publish(note.trim())">{{
         t('Publish buyer edition')
       }}</Button>

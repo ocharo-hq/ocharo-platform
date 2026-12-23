@@ -163,6 +163,12 @@ describe('exact edition preparation and owner approval', () => {
     );
     expect(wrapper.text()).toContain('published in release7'.replace('release7', 'release 7'));
   });
+  it('says beside its note that a session that ends takes it away', async () => {
+    setup();
+    await flushPromises();
+    const id = wrapper.get('textarea').attributes('aria-describedby')!;
+    expect(wrapper.get(`[id="${id}"]`).text()).toBe('This note is not kept when your session ends.');
+  });
   it('never renders or uploads when page review is cancelled', async () => {
     mock.check.mockResolvedValue(false);
     setup();

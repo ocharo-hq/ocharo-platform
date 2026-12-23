@@ -162,7 +162,9 @@ whole list; designs, suppliers and supplier media take `limit` and `offset`, and
 text, in any case and up to 160 characters; its `X-Total-Count` counts what it found. A design in the list carries
 `cover { background, brandId, imageSha256 }` from its first active page. A publish that would take something off the
 public site answers 409 with `reason: "publication_would_remove"`
-([catalogue outputs](../../architecture/catalogue-outputs.md#preparation-release-and-history)).
+([catalogue outputs](../../architecture/catalogue-outputs.md#preparation-release-and-history)). A save of a draft or of products over an older
+revision answers 409 with `reason: "revision_stale"`, `currentRevision` and `savedSince`: each person who saved since, with
+their count, last revision and time.
 Commerce's stored snapshots keep their own JSON (`CommerceJson`: nulls written). Below the handlers, validators and repositories raise catalog errors
 (`DeskErrors`) that the mediator's exception-mapping interceptor returns as failures.
 
@@ -247,8 +249,9 @@ migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives 
 - the commerce attach references the preparation image's file instead of copying its bytes.
 - a supplier upload checks its supplier before Files takes the bytes. The same bytes again answer the stored row, even
   while Files is down: its reference is taken again when Files answers within ten seconds, else at the next upload.
-- once Files takes an upload or an export ZIP, the work ends without its caller: the row is written though they left. A
-  supplier upload whose row is refused gives the reference back, unless another upload of the same bytes was stored.
+- once Files takes an upload, an export ZIP, a buyer edition or a brand's image, the work ends without its caller: the rows
+  are written though they left. A supplier upload whose row is refused gives the reference back, unless another upload of
+  the same bytes was stored; a refused brand row leaves its file, and the next attempt reuses it.
 - after the start, a background run fills file ids for rows stored before Files: a `desk` file in Files with the row's
   SHA-256 and its own reference. It stops after `Files:BackfillTimeout`; until filled, a row reads its PostgreSQL bytes,
   and an unreachable Files never holds the start back.

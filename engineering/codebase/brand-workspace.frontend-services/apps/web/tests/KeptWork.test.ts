@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resolveConfirmation } from '@/application/common/hooks/UseFeedback';
+import { confirmation, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 
 import { Operator, Org, type DeskAnswer } from './helpers/DeskShell';
 import {
@@ -31,6 +31,8 @@ const signedIn = (sub: string) => ({
 type Step =
   | 'type'
   | 'save'
+  | 'save over'
+  | 'give up'
   | 'restore'
   | 'discard'
   | 'end'
@@ -69,7 +71,8 @@ class Walk {
   possible(): Step[] {
     const around: Step[] = ['saved elsewhere', this.endRefusal ? 'storage takes' : 'storage refuses'];
     if (!this.person) return ['operator', 'operator', 'somebody', ...around];
-    return ['type', 'type', 'type', 'save', 'restore', 'restore', 'discard', 'end', 'end', 'end', ...around];
+    const own: Step[] = ['save', 'save over', 'give up', 'restore', 'restore', 'discard', 'end', 'end', 'end'];
+    return ['type', 'type', 'type', ...own, ...around];
   }
   async take(step: Step): Promise<void> {
     this.steps.push(step);
@@ -91,7 +94,11 @@ class Walk {
         return this.surface.type(this.desk!, `${this.screen()} ${word}`);
       }
       case 'save':
-        return this.save();
+        return this.save(false);
+      case 'save over':
+        return this.save(true);
+      case 'give up':
+        return this.giveUp(() => this.surface.giveUp(this.desk!));
       case 'restore':
         await this.buttons(this.surface.restoreLabel).at(-1)?.trigger('click');
         await flushPromises();
@@ -120,12 +127,29 @@ class Walk {
     await answer();
     for (const word of this.missing()) this.followed.delete(word);
   }
-  private async save(): Promise<void> {
+  /** Saves; a page that asks about a newer revision is told yes or no, and a design goes on as a copy. */
+  private async save(isOver: boolean): Promise<void> {
     const before = this.server.all().length;
-    const isUnsaved = this.unsaved().length > 0;
+    const typed = this.unsaved();
     await this.surface.save(this.desk!);
-    // Refused: the text is still here, and the person takes the way out the page offers.
-    if (!isUnsaved || this.server.all().length > before) return;
+    if (confirmation.value) {
+      const newest = `revision ${this.server.revisionOf(this.surface.record)}?`;
+      expect(confirmation.value.message, this.trail()).toContain(newest);
+      this.hold('while the page asks,');
+      resolveConfirmation(isOver);
+      await flushPromises();
+      expect(confirmation.value, this.trail()).toBeNull();
+      expect(this.server.all().length, this.trail()).toBe(before + (isOver ? 1 : 0));
+      // What a yes writes over is agreed to; a no leaves every word on screen.
+      if (isOver) this.server.reverted.length = 0;
+      else
+        expect(
+          typed.filter((word) => !this.unsaved().includes(word)),
+          this.trail(),
+        ).toEqual([]);
+      return;
+    }
+    if (!typed.length || this.server.all().length > before) return;
     this.hold('after a refused save');
     await this.giveUp(() => this.surface.giveUp(this.desk!));
   }
@@ -252,6 +276,9 @@ describe.each(Object.entries(surfaces))('what is typed over %s', (_name, surface
     'operator, type, end, operator, storage refuses, type, restore, end, storage takes',
     'operator, type, end, operator, restore, storage refuses, end, storage takes, operator, restore, save',
     'operator, type, end, operator, type, end, operator, discard, end',
+    'operator, type, end, operator, type, end, operator, type, end, operator, restore, save, restore, save over, restore, save over',
+    'operator, type, end, operator, type, end, saved elsewhere, operator, restore, save, end, operator, restore, save over',
+    'operator, type, saved elsewhere, save, save over, type, save',
   ])('is on screen, offered or saved: %s', async (steps) => {
     walk = new Walk(surface);
     for (const step of steps.split(', ') as Step[]) {

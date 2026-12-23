@@ -10,15 +10,18 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 
 import { formatBytes } from '@wod-sdk-beta/fe/foundation/formatters';
+import { AppErrorFactory, ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useAppForm } from '@wod-sdk-beta/fe/forms-engine/house';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { Field, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
+import { useSaveOver } from '@/application/common/hooks/UseSaveOver';
 import { useTypedCopy } from '@/application/common/hooks/UseTypedCopy';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { isDraftInput, type Draft, type DraftInput, type ManualExport } from '@/domain/common/models/Workspace';
+import { draftDifferences } from '@/domain/common/TextDifferences';
 import { isRecord } from '@/domain/common/WireGuards';
 
 const { t, uiLocale } = useUiLocale();
@@ -30,6 +33,7 @@ const saved = shallowRef<Draft | null>(props.workspace.draft.value ?? null);
 const actionError = ref<string | null>(null);
 useErrorToast(actionError);
 const actionName = ref('');
+/** Somebody saved meanwhile; the newest revision is offered in place of what is on screen. */
 const conflicted = ref(false);
 const reloading = ref(false);
 const revokeReason = ref('');
@@ -37,6 +41,7 @@ const revoking = ref(false);
 const prepared = shallowRef<ManualExport | null>(null);
 const exportKey = ref<string | null>(null);
 const controller = new AbortController();
+const { saveOver } = useSaveOver(props.access);
 const orgId = props.workspace.organization.value!.id;
 /** Edits wait while a write or a reload runs, and stay closed to a viewer. */
 const locked = computed(() => props.access.busy.value || reloading.value || !props.workspace.canEdit.value);
@@ -69,8 +74,18 @@ const form = useAppForm<DraftInput>(() => ({
   onSubmit: async (values, { signal }) => {
     actionError.value = '';
     conflicted.value = false;
-    const base = saved.value && { id: saved.value.id, revision: revision.value ?? 0 };
-    const result = await props.workspace.saveDraft(values, base, signal);
+    const id = saved.value?.id;
+    const result = await saveOver({
+      revision: revision.value,
+      send: (named) => props.workspace.saveDraft(values, id ? { id, revision: named ?? 0 } : null, signal),
+      readNewest: () => props.workspace.reloadDraft(id!, signal),
+      differences: (newest) => draftDifferences(values, inputOf(newest)),
+    });
+    if (!result) {
+      // A no keeps the text on screen, over the revision it was typed over.
+      conflicted.value = true;
+      return ResultExtensions.fail(AppErrorFactory.cancelled());
+    }
     if (result.ok) {
       settle();
       saved.value = result.value;
@@ -150,7 +165,7 @@ const downloadUrl = computed(() => {
 watch(
   () => form.state.submitError,
   (error) => {
-    if (error && !actionError.value)
+    if (error && !actionError.value && !conflicted.value)
       notifyError('The service could not complete this request. Your edits are still here; try again.');
   },
 );
@@ -365,7 +380,7 @@ async function prepareExport(): Promise<void> {
           v-if="workspace.canEdit.value"
           type="submit"
           :is-loading="form.state.isSubmitting"
-          :is-disabled="access.busy.value || reloading || conflicted"
+          :is-disabled="access.busy.value || reloading"
           >{{ t('Save revision') }}</Button
         ><Button
           v-if="conflicted"

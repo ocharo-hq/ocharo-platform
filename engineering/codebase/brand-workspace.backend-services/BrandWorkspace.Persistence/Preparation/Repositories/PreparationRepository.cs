@@ -6,6 +6,7 @@ using BrandWorkspace.Application.Files.Constants;
 using BrandWorkspace.Application.Files.Models;
 using BrandWorkspace.Application.Files.Services;
 using BrandWorkspace.Application.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Application.Preparation.Models;
 using BrandWorkspace.Application.Preparation.Repositories;
 using BrandWorkspace.Application.Preparation.Services;
@@ -258,7 +259,14 @@ public sealed class PreparationRepository(
                 lockHead: true,
                 token);
             if (read.IsFailure(out AppError? error, out var current)) return Result<Draft>.Fail(error);
-            if (RevisionConflict(current, expectedRevision ?? 0) is { } conflict) return Result<Draft>.Fail(conflict);
+            var expected = expectedRevision ?? 0;
+            if (current.Revision != expected)
+            {
+                return Result<Draft>.Fail(DeskErrors.StaleRevision(
+                    ChangedMessage(current),
+                    current.Revision,
+                    await SavedSinceAsync(connection, transaction, organizationId, id, expected, token)));
+            }
             revision = checked(current.Revision + 1);
         }
         if (await BrandMissingAsync(connection, transaction, organizationId, input.BrandId, token) is { } missing)
@@ -656,11 +664,34 @@ public sealed class PreparationRepository(
     }
 
     /// <summary>Refuses a change made against a revision other than the draft's current one.</summary>
-    private static AppError? RevisionConflict(Draft draft, int expected)
+    private static AppError? RevisionConflict(Draft draft, int expected) =>
+        draft.Revision == expected ? null : DeskErrors.Conflict(ChangedMessage(draft));
+
+    private static string ChangedMessage(Draft draft) =>
+        $"The draft changed. Current revision is {draft.Revision}; preserve your work and reload.";
+
+    /// <summary>Reads who saved the draft after a revision, the last to save first.</summary>
+    private static async Task<IReadOnlyList<RevisionAuthor>> SavedSinceAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid organizationId,
+        Guid draftId,
+        int revision,
+        CancellationToken token)
     {
-        if (draft.Revision == expected) return null;
-        return DeskErrors.Conflict(
-            $"The draft changed. Current revision is {draft.Revision}; preserve your work and reload.");
+        const string sql =
+            """
+            SELECT r.created_by AS person_id,u."DisplayName" AS person,count(*)::int AS revisions,
+                max(r.revision) AS last_revision,max(r.created_at) AS last_saved_at_utc
+            FROM preparation.draft_revisions r
+            LEFT JOIN access.users u ON u.id=r.created_by
+            WHERE r.organization_id=@organizationId AND r.draft_id=@draftId AND r.revision>@revision
+            GROUP BY r.created_by,u."DisplayName"
+            ORDER BY max(r.revision) DESC
+            """;
+        IEnumerable<RevisionAuthor> authors = await connection.QueryAsync<RevisionAuthor>(
+            Command(sql, new { organizationId, draftId, revision }, transaction, token));
+        return authors.AsList();
     }
 
     private static AppError ExportMissing()

@@ -31,11 +31,12 @@ public sealed class CommerceMediaAttachCommandHandler(ICommerceRepository reposi
         if (lookup.IsFailure(out AppError? missing, out var found)) return AppResult<CommerceDraft>.Fail(missing);
         if (found.Draft is not { } draft)
             return AppResult<CommerceDraft>.Fail(DeskErrors.NotFound("Save a brand draft first."));
+        var storing = media.OutlivingCaller(cancellationToken);
         Result<CommerceBlob> taken = await media.FromPreparationAsync(
             access.OrganizationId,
             request.BrandId,
             request.MediaId,
-            cancellationToken);
+            storing);
         if (taken.IsFailure(out AppError? error, out var blob)) return AppResult<CommerceDraft>.Fail(error);
         var approvals = draft.Snapshot.MediaApprovals
             .ToDictionary(approval => approval.Key, approval => approval.Value);
@@ -48,7 +49,7 @@ public sealed class CommerceMediaAttachCommandHandler(ICommerceRepository reposi
             draft.Snapshot with { MediaApprovals = approvals },
             [blob],
             access.CanApprove,
-            cancellationToken);
+            storing);
         return saved.ToAppResult();
     }
 }

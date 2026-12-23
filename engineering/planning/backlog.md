@@ -46,6 +46,9 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Desk commerce on large drafts and editions | engineering | Edition media is looked up one file at a time, the edition form is copied whole in memory and a product save compares products by linear search; commerce is planned to leave Desk (O12). |
 | Desk closed sets and bounds | engineering | Commerce, preparation and design hold closed sets as strings and write limits as literals. |
 | Desk touch targets | fix | Text links are 20-24 px tall on touch screens. |
+| Desk forms without kept work | fix | Supplier, brand, media and catalogue-settings forms and the catalogue's publication note do not come back when a session ends; a page joins with `useTypedCopy`. |
+| Desk saved copies | fix | "Save copy" keeps the design's public address, so two catalogues claim one until the copy's is changed. |
+| Desk files of refused rows | fix | A brand image, organization image or export whose row is refused stays in Files, still referenced; supplier uploads give theirs back. |
 | Per-address limits behind a proxy | engineering | The public limits trust the ingress alone, so behind a Cloudflare proxy visitors would share addresses: restore each visitor's first. |
 | Image publish per architecture | engineering | Declare `RuntimeIdentifiers` in the backends' `Directory.Build.props`, so a publish takes `-a` instead of pruning other platforms' files afterwards. |
 | Events smoke in CI | engineering | Run `events-e2e-smoke.sh` on released WoD images as a manual CI job; it needs a repository secret. |

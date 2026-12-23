@@ -13,7 +13,7 @@ namespace BrandWorkspace.Infrastructure.Commerce.Services;
 
 /// <summary>
 /// Puts a brand's media in WoD Files before the draft's transaction stores their rows, and serves them back
-/// (research/files-adoption.md #9, #11, #13). Each file carries <c>desk.commerce-media:{brand_id}/{sha256}</c>; a
+/// (research/files-adoption.md #9, #11, #13). Each file carries <c>desk.commerce-media:{brand_id}/{sha256}</c>; only a
 /// refused transaction leaves it in Files, still referenced, and the next attempt reuses it. Without Files every blob
 /// keeps its bytes for PostgreSQL, as before.
 /// </summary>
@@ -22,6 +22,14 @@ public sealed class CommerceMediaFiles(
     IPreparationRepository preparation,
     IDeskFileStore files)
 {
+    /// <summary>Gets the token a store and its rows run under: once Files takes a file, the caller may leave.</summary>
+    /// <remarks>Take it before the first file, and store the rows under it too.</remarks>
+    public CancellationToken OutlivingCaller(CancellationToken caller)
+    {
+        caller.ThrowIfCancellationRequested();
+        return files.IsEnabled ? CancellationToken.None : caller;
+    }
+
     /// <summary>
     /// Stores each blob in Files once, unless the brand already holds that file, and hands back blobs that carry only
     /// the file id; <paramref name="names"/> names a file as a download saves it.

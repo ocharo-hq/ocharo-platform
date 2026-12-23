@@ -62,7 +62,8 @@ public sealed class CommerceAdoptCommandHandler(
             root = Path.GetFullPath(Path.Combine(environment.ContentRootPath, "../.."));
         }
         var imported = await reader.ReadAsync(root, request.Slug, cancellationToken);
-        var blobs = await media.StoreAsync(request.BrandId, imported.Blobs, MaximumImageBytes, null, cancellationToken);
+        var storing = media.OutlivingCaller(cancellationToken);
+        var blobs = await media.StoreAsync(request.BrandId, imported.Blobs, MaximumImageBytes, null, storing);
         Result<CommerceDraft> saved = await repository.SaveAsync(
             organizationId,
             request.Access.UserId,
@@ -71,7 +72,7 @@ public sealed class CommerceAdoptCommandHandler(
             imported.Snapshot,
             blobs,
             true,
-            cancellationToken,
+            storing,
             preserveImportedPrices: true);
         return saved.ToAppResult();
     }

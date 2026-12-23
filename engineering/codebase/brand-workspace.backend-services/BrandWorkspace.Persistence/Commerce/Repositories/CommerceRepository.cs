@@ -82,8 +82,14 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         if (await BrandMissingAsync(connection, transaction, organizationId, brandId, true, token) is { } missing)
             return Result<CommerceDraft>.Fail(missing);
         CommerceDraft? previous = await ReadAsync(connection, transaction, organizationId, brandId, token);
-        if ((previous?.Revision ?? 0) != expectedRevision)
-            return Result<CommerceDraft>.Fail(DeskErrors.Conflict("The draft changed. Reload before saving."));
+        var current = previous?.Revision ?? 0;
+        if (current != expectedRevision)
+        {
+            return Result<CommerceDraft>.Fail(DeskErrors.StaleRevision(
+                "The draft changed. Reload before saving.",
+                current,
+                await SavedSinceAsync(connection, transaction, organizationId, brandId, expectedRevision, token)));
+        }
         string? assigned = await connection.ExecuteScalarAsync<string?>(
             Command(slugSql, new { organizationId, brandId }, transaction, token));
         if (assigned is not null && assigned != snapshot.Slug)
@@ -806,6 +812,30 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         if (row is null) return null;
         var snapshot = JsonSerializer.Deserialize<CommerceSnapshot>(row.Snapshot, Json)!;
         return new CommerceDraft(brandId, row.CurrentRevision, snapshot, row.UpdatedAt);
+    }
+
+    /// <summary>Reads who saved the draft after a revision, the last to save first.</summary>
+    private static async Task<IReadOnlyList<RevisionAuthor>> SavedSinceAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        Guid organizationId,
+        Guid brandId,
+        int revision,
+        CancellationToken token)
+    {
+        const string sql =
+            """
+            SELECT r.actor AS person_id,u."DisplayName" AS person,count(*)::int AS revisions,
+                max(r.revision) AS last_revision,max(r.created_at) AS last_saved_at_utc
+            FROM commerce.revisions r
+            LEFT JOIN access.users u ON u.id=r.actor
+            WHERE r.organization_id=@organizationId AND r.brand_id=@brandId AND r.revision>@revision
+            GROUP BY r.actor,u."DisplayName"
+            ORDER BY max(r.revision) DESC
+            """;
+        IEnumerable<RevisionAuthor> authors = await connection.QueryAsync<RevisionAuthor>(
+            Command(sql, new { organizationId, brandId, revision }, transaction, token));
+        return authors.AsList();
     }
 
     /// <summary>Refuses a publish that takes something off the public site, naming it and the way on.</summary>

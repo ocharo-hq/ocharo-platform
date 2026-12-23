@@ -15,9 +15,7 @@ const { t, uiLocale } = useUiLocale();
 /** Publishes the saved draft as a release, lists the releases, and withdraws one or makes it live again. */
 defineOptions({ name: 'CommerceReleases' });
 const props = defineProps<{ commerce: CommerceDraftControls; workspace: WorkspaceControls }>();
-/** Why the operator publishes or withdraws; the page keeps it while other sections are open. */
-const note = defineModel<string>('note', { required: true });
-const { snapshot, saved, blocked, dirty, releases, releaseLoader, releaseRows } = props.commerce;
+const { snapshot, saved, blocked, dirty, releaseNote: note, releases, releaseLoader, releaseRows } = props.commerce;
 const rows = useTemplateRef<HTMLElement>('rows');
 watch(rows, (element) => (releaseRows.value = element), { flush: 'post' });
 onScopeDispose(() => (releaseRows.value = null));
@@ -25,13 +23,6 @@ onScopeDispose(() => (releaseRows.value = null));
 function stateOf(release: CommerceReleaseSummary): string {
   if (release.withdrawnAt) return 'Withdrawn';
   return release.isLive ? 'Live' : 'Published';
-}
-
-async function publish(): Promise<void> {
-  if (await props.commerce.publish(note.value)) note.value = '';
-}
-async function withdraw(release: CommerceReleaseSummary): Promise<void> {
-  if (await props.commerce.withdraw(release, note.value)) note.value = '';
 }
 </script>
 
@@ -51,7 +42,7 @@ async function withdraw(release: CommerceReleaseSummary): Promise<void> {
         <Field :label="t('Release or withdrawal note')">
           <TextAreaInput v-model="note" :rows="2" :maxlength="1000" />
         </Field>
-        <Button :is-disabled="blocked || dirty || !saved || !note.trim()" @click="publish">{{
+        <Button :is-disabled="blocked || dirty || !saved || !note.trim()" @click="commerce.publish">{{
           t('Publish catalogue')
         }}</Button>
       </template>
@@ -98,7 +89,7 @@ async function withdraw(release: CommerceReleaseSummary): Promise<void> {
             variant="outline"
             size="sm"
             :is-disabled="blocked || dirty || !note.trim()"
-            @click="withdraw(release)"
+            @click="commerce.withdraw(release)"
             >{{ t('Withdraw with note') }}</Button
           >
         </div>

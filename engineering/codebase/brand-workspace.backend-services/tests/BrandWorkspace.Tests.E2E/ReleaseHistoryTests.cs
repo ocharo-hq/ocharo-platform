@@ -76,7 +76,7 @@ public sealed class ReleaseHistoryTests(PreparationDatabaseFixture fixture) : IC
         var shop = await CommerceShop.OpenAsync(fixture);
         var (first, second) = await ReleaseTwoAsync(shop);
         var before = fixture.Factory.Clock.GetUtcNow();
-        using var colleague = Colleague(shop, "Second owner");
+        using var colleague = shop.Colleague("Second owner");
 
         var activated = await CommerceShop.DataAsync(
             await colleague.PostAsync($"{shop.Path}/releases/{first}/activate", null));
@@ -115,13 +115,6 @@ public sealed class ReleaseHistoryTests(PreparationDatabaseFixture fixture) : IC
     }
 
     /// <summary>Signs another owner of the shop's organization in.</summary>
-    private HttpClient Colleague(CommerceShop shop, string name)
-    {
-        var subject = Guid.NewGuid().ToString("D");
-        DeskTestHost.Register(new(subject, shop.Owner.OrganizationId, "owner", name, $"{subject}@example.test"));
-        return DeskTestHost.CreateClient(fixture.Factory, subject);
-    }
-
     private static async Task<Dictionary<Guid, JsonElement>> ListAsync(CommerceShop shop) =>
         (await CommerceShop.DataAsync(await shop.Client.GetAsync($"{shop.Path}/releases"))).EnumerateArray()
             .ToDictionary(release => release.GetProperty("id").GetGuid());

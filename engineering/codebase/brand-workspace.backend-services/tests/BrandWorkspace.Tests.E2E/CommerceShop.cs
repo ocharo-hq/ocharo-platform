@@ -4,11 +4,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using BrandWorkspace.Api;
 using BrandWorkspace.Application.Access.Models;
 using BrandWorkspace.Domain.Commerce.Models;
 using OcharoBrand.Domain.Brand;
 using OcharoCatalogue.Domain.Catalogue.Models;
 using SkiaSharp;
+using WoD.Sdk.Beta.Be.Testing;
 
 namespace BrandWorkspace.Tests.E2E;
 
@@ -18,11 +20,15 @@ internal sealed class CommerceShop
     private static readonly byte[] Pdf =
         Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj <</Type /Catalog>> endobj\n%%EOF\n");
 
-    private readonly PreparationDatabaseFixture fixture;
+    private readonly WebApiTestHost<ApiAssemblyMarker> host;
 
-    private CommerceShop(PreparationDatabaseFixture fixture, OrganizationAccess owner, HttpClient client, Guid brand)
+    private CommerceShop(
+        WebApiTestHost<ApiAssemblyMarker> host,
+        OrganizationAccess owner,
+        HttpClient client,
+        Guid brand)
     {
-        this.fixture = fixture;
+        this.host = host;
         Owner = owner;
         Client = client;
         Brand = brand;
@@ -40,16 +46,31 @@ internal sealed class CommerceShop
     public sealed record Attached(Guid Id, int Revision);
 
     /// <summary>Opens a brand whose first draft holds the products, approved in English and Russian.</summary>
-    public static async Task<CommerceShop> OpenAsync(PreparationDatabaseFixture fixture, params string[] products)
+    public static Task<CommerceShop> OpenAsync(PreparationDatabaseFixture fixture, params string[] products) =>
+        OpenAsync(fixture, fixture.Factory, products);
+
+    /// <summary>Opens such a brand through another host over the same database.</summary>
+    public static async Task<CommerceShop> OpenAsync(
+        PreparationDatabaseFixture fixture,
+        WebApiTestHost<ApiAssemblyMarker> host,
+        params string[] products)
     {
         var owner = await fixture.CreateOwnerAsync();
-        var client = await fixture.LoginAsync(owner);
+        var client = await fixture.LoginAsync(host, owner);
         var brand = (await DataAsync(await client.PostAsJsonAsync(
             $"/api/organizations/{owner.OrganizationId}/brands",
             new { name = "Publication fixture", timeZone = "UTC" }))).GetProperty("id").GetGuid();
-        var shop = new CommerceShop(fixture, owner, client, brand);
+        var shop = new CommerceShop(host, owner, client, brand);
         await shop.SaveProductsAsync(0, "Vest", products.Length == 0 ? ["vest"] : products);
         return shop;
+    }
+
+    /// <summary>Signs another owner of the organization in.</summary>
+    public HttpClient Colleague(string name)
+    {
+        var subject = Guid.NewGuid().ToString("D");
+        DeskTestHost.Register(new(subject, Owner.OrganizationId, "owner", name, $"{subject}@example.test"));
+        return DeskTestHost.CreateClient(host, subject);
     }
 
     /// <summary>Saves the draft with only these products, approved in both languages; returns its revision.</summary>
@@ -121,7 +142,11 @@ internal sealed class CommerceShop
             }));
 
     /// <summary>Prepares a saved design revision into the draft at its current revision.</summary>
-    public async Task<Attached> AttachAsync(Guid design, int sourceRevision, bool pdf = false)
+    public async Task<Attached> AttachAsync(
+        Guid design,
+        int sourceRevision,
+        bool pdf = false,
+        CancellationToken token = default)
     {
         using var form = new MultipartFormDataContent();
         form.Add(
@@ -138,7 +163,7 @@ internal sealed class CommerceShop
             form.Add(new ByteArrayContent(Png()), "page-cover.png", "cover.png");
             form.Add(new ByteArrayContent(Pdf), "page-cover.pdf", "cover.pdf");
         }
-        var draft = await DataAsync(await Client.PostAsync($"{Path}/catalogue-editions", form));
+        var draft = await DataAsync(await Client.PostAsync($"{Path}/catalogue-editions", form, token));
         var edition = draft.GetProperty("snapshot").GetProperty("catalogueEditions").EnumerateArray()
             .Single(item => item.GetProperty("sourceDesignId").GetGuid() == design
                 && item.GetProperty("sourceRevision").GetInt32() == sourceRevision);
@@ -173,7 +198,7 @@ internal sealed class CommerceShop
 
     public async Task<JsonElement> PublicAsync(string locale)
     {
-        using var anonymous = fixture.Factory.CreateClient();
+        using var anonymous = host.CreateClient();
         return await anonymous.GetFromJsonAsync<JsonElement>(
             $"/api/public/v1/brands/{Slug}/catalogue?locale={locale}");
     }

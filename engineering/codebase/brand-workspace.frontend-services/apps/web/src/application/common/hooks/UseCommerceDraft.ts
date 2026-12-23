@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, readonly, ref, shallowRef, watch, type Ref } from 'vue';
 
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 
 import { commerceProblems } from '@/domain/common/CommerceChecks';
@@ -14,18 +15,31 @@ import {
 } from '@/domain/common/models/Commerce';
 import type { MediaAsset } from '@/domain/common/models/Workspace';
 import { commerceImage } from '@/domain/common/StoredImages';
+import { commerceDifferences } from '@/domain/common/TextDifferences';
+import { isRecord } from '@/domain/common/WireGuards';
 
 import { failureMessage, type AccessControls } from './UseAccess';
 import { commerceKey, publishAskingRemovals, useCommerce } from './UseCommerce';
 import { notifyError, requestConfirmation, useErrorToast } from './UseFeedback';
 import { useReadOnOpen } from './UseReadOnOpen';
 import { useReleases } from './UseReleases';
+import { useSaveOver } from './UseSaveOver';
 import { hasTypedCopy, useTypedCopy } from './UseTypedCopy';
 import { useUiLocale } from './UseUiLocale';
 import type { WorkspaceControls } from './UseWorkspace';
 
 /** @internal Copies a JSON record; a parse also unwraps Vue's proxies. */
 const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** @internal Everything typed over a brand's record: the record once it was edited, and the note of a release. */
+interface TypedCommerce {
+  readonly snapshot: CommerceSnapshot | null;
+  readonly releaseNote: string;
+}
+const isTypedCommerce = (value: unknown): value is TypedCommerce =>
+  isRecord(value) &&
+  (value.snapshot === null || isCommerceSnapshot(value.snapshot)) &&
+  typeof value.releaseNote === 'string';
 
 /** @internal Names a brand's record where this tab keeps what was typed into it. */
 const keptPlace = (brandId: string): string => `commerce:${brandId}`;
@@ -66,6 +80,7 @@ export function useSavedCommerce(access: AccessControls, organizationId: string,
 /** Owns one brand's commerce draft: its working copy, its checks and every write; each write costs one request. */
 export function useCommerceDraft(access: AccessControls, workspace: WorkspaceControls) {
   const { t } = useUiLocale();
+  const { saveOver } = useSaveOver(access);
   const controller = new AbortController();
   const organizationId = workspace.organization.value!.id;
   // Work kept in this tab is offered on its own brand, so the page opens there.
@@ -82,6 +97,8 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   /** The revision the working copy was typed over, which a save names; restored edits keep their own. */
   const revision = ref<number | null>(null);
   const dirty = ref(false);
+  /** Why the operator publishes or withdraws a release; it is saved with that release alone. */
+  const releaseNote = ref('');
   const message = ref('');
   /** Problems show from the first refused save on, not while a new field is still empty. */
   const checked = ref(false);
@@ -111,7 +128,9 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     },
     { immediate: true, flush: 'sync' },
   );
-  watch(dirty, (value) => access.setDirty(value), { flush: 'sync' });
+  /** Something typed here is saved nowhere yet. */
+  const unsaved = computed(() => dirty.value || releaseNote.value !== '');
+  watch(unsaved, (value) => access.setDirty(value), { flush: 'sync' });
   onScopeDispose(() => {
     controller.abort();
     access.setDirty(false);
@@ -148,21 +167,37 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
       return;
     message.value = '';
     kept.settle();
-    adopt(saved.value);
+    // A newer revision read while something was typed waits here.
+    adopt(draftQuery.data.value ?? saved.value);
     await draftQuery.refetch();
   }
-  const kept = useTypedCopy<CommerceSnapshot>(access, organizationId, {
+  const kept = useTypedCopy<TypedCommerce>(access, organizationId, {
     place: () => (brandId.value ? keptPlace(brandId.value) : null),
-    typed: () => (dirty.value && snapshot.value ? { value: snapshot.value, revision: revision.value } : null),
-    show(copy) {
-      const isSaved = JSON.stringify(copy.value) === JSON.stringify(saved.value?.snapshot);
-      snapshot.value = copyOf(copy.value);
-      revision.value = isSaved ? saved.value!.revision : copy.revision;
+    typed: () =>
+      unsaved.value
+        ? {
+            value: { snapshot: dirty.value ? snapshot.value : null, releaseNote: releaseNote.value },
+            revision: revision.value,
+          }
+        : null,
+    show({ value, revision: typedOver }) {
+      releaseNote.value = value.releaseNote;
+      if (!value.snapshot || JSON.stringify(value.snapshot) === JSON.stringify(saved.value?.snapshot)) {
+        adopt(saved.value);
+        return;
+      }
+      snapshot.value = copyOf(value.snapshot);
+      revision.value = typedOver;
       checked.value = false;
-      dirty.value = !isSaved;
+      dirty.value = true;
     },
-    isValue: isCommerceSnapshot,
+    isValue: isTypedCommerce,
   });
+  /** Forgets a note once its release holds it. */
+  function settleNote(): void {
+    releaseNote.value = '';
+    kept.settle();
+  }
   function start(slug: string): void {
     const brand = workspace.brands.value?.find((item) => item.id === brandId.value);
     if (!brand) return;
@@ -180,6 +215,14 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     message.value = 'Preserved records copied into a private draft. Review image provenance before publication.';
     return true;
   }
+  /** Reads the newest revision for every reader of it; the working copy stays as it is. */
+  async function readNewest() {
+    const result = await api.get(organizationId, brandId.value, controller.signal);
+    if (!result.ok) return result;
+    if (!result.value) return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
+    cache.set(draftKey(), result.value);
+    return ResultExtensions.ok(result.value);
+  }
   /** Saves the working copy as the next revision; a value the API would refuse is named instead of sent. */
   async function save(): Promise<boolean> {
     const next = snapshot.value;
@@ -187,10 +230,15 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     message.value = '';
     checked.value = true;
     if (problems.value.length) return false;
-    const result = await access.write(
-      (signal) => api.save(organizationId, brandId.value, revision.value ?? 0, next, signal),
-      controller.signal,
-    );
+    const result = await saveOver({
+      revision: revision.value,
+      send: (named) =>
+        access.write((signal) => api.save(organizationId, brandId.value, named ?? 0, next, signal), controller.signal),
+      readNewest,
+      differences: (newest) => commerceDifferences(copyOf(next), newest.snapshot),
+    });
+    // A no keeps the text on screen, over the revision it was typed over.
+    if (!result) return false;
     if (!result.ok) return refuse(result.failure);
     accept(result.value);
     message.value = t('Draft revision {revision} saved.', { revision: result.value.revision });
@@ -217,34 +265,41 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     });
     return save();
   }
-  async function publish(note: string): Promise<boolean> {
+  async function publish(): Promise<void> {
     const draft = saved.value;
-    if (!draft || dirty.value) return false;
+    if (!draft || dirty.value) return;
     message.value = '';
-    const result = await publishAskingRemovals(draft, note, (input) =>
+    const result = await publishAskingRemovals(draft, releaseNote.value, (input) =>
       access.write((signal) => api.publish(organizationId, brandId.value, input, signal), controller.signal),
     );
-    if (!result) return false;
-    if (!result.ok) return refuse(result.failure);
+    if (!result) return;
+    if (!result.ok) {
+      refuse(result.failure);
+      return;
+    }
+    settleNote();
     void releases.refresh();
     // Approving editions in the publish saved the draft as its next revision.
     if (result.value.sourceRevision !== draft.revision) await draftQuery.refetch();
     message.value = t('Release {revision} published. Your approved catalogue is available to connected public apps.', {
       revision: result.value.revision,
     });
-    return true;
   }
-  async function withdraw(release: CommerceReleaseSummary, reason: string): Promise<boolean> {
-    if (dirty.value || !reason.trim()) return false;
+  async function withdraw(release: CommerceReleaseSummary): Promise<void> {
+    const reason = releaseNote.value;
+    if (dirty.value || !reason.trim()) return;
     const result = await access.write(
       (signal) => api.withdraw(organizationId, brandId.value, release.id, reason, signal),
       controller.signal,
     );
-    if (!result.ok) return refuse(result.failure);
+    if (!result.ok) {
+      refuse(result.failure);
+      return;
+    }
+    settleNote();
     releases.show({ ...release, isLive: false, withdrawnAt: new Date().toISOString() });
     message.value = 'Release withdrawn. Pinned public links now return unavailable.';
     await releases.loader.refreshHead();
-    return true;
   }
   /** Makes an earlier release the one the public site serves, once the operator agrees. */
   async function activate(release: CommerceReleaseSummary): Promise<void> {
@@ -287,6 +342,9 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     blocked,
     locked,
     dirty: readonly(dirty),
+    /** The record was edited, or the note of a release was typed. */
+    unsaved,
+    releaseNote,
     message: readonly(message),
     problems,
     problemAt,

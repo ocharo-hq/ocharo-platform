@@ -69,12 +69,13 @@ public sealed class CatalogueEditionAttachCommandHandler(
             time.GetUtcNow(),
             draft.Snapshot);
         // The artifacts land in Files before the attach's transaction, named as the public download saves them.
+        var storing = media.OutlivingCaller(cancellationToken);
         var blobs = await media.StoreAsync(
             request.BrandId,
             built.Blobs,
             CatalogueEditionBuilder.MaximumPdfBytes,
             EditionNames(draft.Snapshot.Slug, built.Edition),
-            cancellationToken);
+            storing);
         Result<CommerceDraft> saved = await repository.AttachCatalogueEditionAsync(
             access.OrganizationId,
             access.UserId,
@@ -82,7 +83,7 @@ public sealed class CatalogueEditionAttachCommandHandler(
             request.ExpectedRevision,
             built.Edition,
             blobs,
-            cancellationToken);
+            storing);
         return saved.ToAppResult();
     }
 }

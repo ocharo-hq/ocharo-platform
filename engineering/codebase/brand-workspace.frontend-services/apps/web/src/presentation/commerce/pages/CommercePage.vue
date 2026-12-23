@@ -37,7 +37,6 @@ const sections: readonly { id: CommerceSection; label: string }[] = [
 ];
 const section = ref<CommerceSection>('products');
 const productId = ref('');
-const releaseNote = ref('');
 /** The public slug a new record starts under, proposed from the brand's name. */
 const slug = ref('');
 const slugError = ref('');
@@ -55,6 +54,11 @@ watch(
 function beginWith(begin: (slug: string) => unknown): void {
   slugError.value = slugProblem(slug.value) ?? '';
   if (!slugError.value) begin(slug.value);
+}
+/** Brings a kept version back; one that holds a note alone opens where the note is typed. */
+function restore(token: string): void {
+  commerce.restoreKept(token);
+  if (!dirty.value && commerce.releaseNote.value) section.value = 'releases';
 }
 /** Opens the section, and the product, a refused value belongs to. */
 function open(problem: CommerceProblem): void {
@@ -100,9 +104,9 @@ function open(problem: CommerceProblem): void {
       v-if="kept.length && workspace.canEdit.value && (snapshot || commerce.isEmpty.value)"
       :copies="kept"
       :saved-revision="commerce.saved.value?.revision ?? null"
-      :typing="dirty"
+      :typing="commerce.unsaved.value"
       :disabled="blocked"
-      @restore="commerce.restoreKept"
+      @restore="restore"
       @discard="commerce.discardKept"
     />
     <p v-if="!brandId" class="empty-state">{{ t('Create a brand in Brands to begin.') }}</p>
@@ -193,7 +197,7 @@ function open(problem: CommerceProblem): void {
         :can-edit="workspace.canEdit.value"
       />
       <CommerceImages v-else-if="section === 'images'" :commerce="commerce" :workspace="workspace" />
-      <CommerceReleases v-else v-model:note="releaseNote" :commerce="commerce" :workspace="workspace" />
+      <CommerceReleases v-else :commerce="commerce" :workspace="workspace" />
     </div>
   </section>
 </template>

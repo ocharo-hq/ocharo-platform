@@ -18,7 +18,8 @@ held design, go on from the committed batches and outlast the client's command l
 `CommercePublicationTests` cover what a release serves and drops and which one is live, `PublicationRemovalTests` what a
 publish refuses to take offline and approving several editions at once, `ReleaseWithdrawalTests` a withdrawal that meets
 a deadlock, `SourcingFileStoreTests` and `SourcingDefectTests` supplier files and refused input, `LeftUploadTests` the
-row or the released reference behind a file whose caller left or whose row was refused,
+row or the released reference behind a file whose caller left or whose row was refused, `LeftBrandMediaTests` the same for
+buyer editions and brand images, `StaleSaveTests` what a save over an older revision answers and who saved since,
 `AnchoredPatternRequestTests` a trailing line break, and `PublicRateLimitSettingsTests` what a target may change about
 the public limit. `WorkspaceListTests` cover list totals and design covers, `MediaThumbnailTests` thumbnails made from
 stored bytes, and `ExportFileLookupTests` an export link answered without reading the ZIP.

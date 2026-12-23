@@ -12,12 +12,15 @@ export type ConfirmationAnswer = boolean | 'alternative';
 interface ConfirmationOptions {
   readonly title?: string;
   readonly confirmLabel?: string;
+  /** Says what a no keeps. */
+  readonly cancelLabel?: string;
   readonly lists?: readonly ConfirmationList[];
 }
 interface Confirmation {
   readonly message: string;
   readonly title: string;
   readonly confirmLabel: string;
+  readonly cancelLabel: string;
   readonly alternativeLabel: string | null;
   readonly lists: readonly ConfirmationList[];
 }
@@ -39,6 +42,7 @@ export function requestDecision(
     message,
     title: options.title ?? 'Please confirm',
     confirmLabel: options.confirmLabel ?? 'Continue',
+    cancelLabel: options.cancelLabel ?? 'Cancel',
     alternativeLabel: options.alternativeLabel ?? null,
     lists: options.lists ?? [],
   };
