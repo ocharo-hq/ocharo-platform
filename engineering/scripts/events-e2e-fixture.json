@@ -1,6 +1,6 @@
 {
   "//": "One synthetic fashion event for events-e2e-smoke.sh, shaped as an SCFD capture of an Afisha page plus the envelope the post-tags pass writes. @START@ and @END@ are set by the driver at run time. The tags carry tierLevel smallModel, the tier level the model tagging pass writes (SCFD post-tags.md); a local run has no model provider, so the fixture supplies them through the operator capture route, the way SCFD's own selector contract test seeds them. Nothing here is a real listing.",
-  "source": { "family": "site", "handle": "www.afisha.uz" },
+  "source": { "host": "www.afisha.uz" },
   "capture": {
     "externalKey": "https://www.afisha.uz/e2e-smoke/young-designers-show",
     "url": "https://www.afisha.uz/e2e-smoke/young-designers-show",
@@ -15,7 +15,7 @@
     "type": "event",
     "title": "Smoke Test Young Designers Fashion Show",
     "text": "Designers show their collections in Tashkent. Entry by registration.",
-    "language": { "code": "en", "script": "Latn", "mixed": false, "confidence": 1 },
+    "language": { "code": "en", "script": "Latn", "isMixed": false, "confidence": 1 },
     "dates": [
       { "roleType": "start", "value": "@START@", "precisionLevel": "second" },
       { "roleType": "end", "value": "@END@", "precisionLevel": "day" }

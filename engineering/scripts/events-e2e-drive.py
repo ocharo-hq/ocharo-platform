@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HTTP steps of events-e2e-smoke.sh: Ocharo's local Identity, SCFD, WoD Events and the Ocharo Events app.
+"""HTTP steps of events-e2e-smoke.sh: Ocharo's local Identity, WoD Files, SCFD, WoD Events and the Ocharo Events app.
 
 Python 3.9+ standard library only. The shell script owns the containers and passes one JSON config file; every step
 here talks HTTPS to a container by its name (`https://ocharo-e2e-identity:8443/`), which this client routes to the
@@ -166,12 +166,12 @@ def cmd_get(config: dict, key: str) -> None:
 
 
 def cmd_record_setup(path: str, config: dict) -> None:
-    """Take the last JSON line of `ocharo setup` from stdin: its tenant, container and selector subscription."""
+    """Take the last JSON line of `ocharo setup` from stdin: its tenant and selector subscription."""
     lines = [line for line in sys.stdin.read().splitlines() if line.strip().startswith("{")]
     if not lines:
         raise Failure("ocharo setup printed no result line")
     result = json.loads(lines[-1])
-    for key in ("tenantId", "containerId", "selectorSubscriptionId", "selectorVersion"):
+    for key in ("tenantId", "selectorSubscriptionId", "selectorVersion"):
         if result.get(key) in (None, ""):
             raise Failure(f"ocharo setup's result has no {key}: {lines[-1][:400]}")
         config["state"][key] = result[key]
@@ -215,7 +215,7 @@ def cmd_identity_org(path: str, config: dict) -> None:
 def operator_token(client: Client, config: dict) -> str:
     drive = config["clients"]["driver"]
     return token(client, config, drive["id"], drive["secret"], url(config, "scfd"),
-                 ["harvest.tenants-manage", "harvest.containers-manage", "harvest.sources-manage"])
+                 ["harvest.tenants-manage", "harvest.sources-manage"])
 
 
 def events_client_token(client: Client, config: dict) -> str:
@@ -235,7 +235,6 @@ def cmd_scfd_ingest(path: str, config: dict) -> None:
     client = Client(config)
     spec = fixture(config)
     operator = bearer(operator_token(client, config))
-    tenant, container = config["state"]["tenantId"], config["state"]["containerId"]
     subscription = config["state"]["selectorSubscriptionId"]
 
     # The subscription is the selector `ocharo setup --selector` made: the check the Events source makes first.
@@ -245,23 +244,22 @@ def cmd_scfd_ingest(path: str, config: dict) -> None:
         raise Failure(f"subscription {subscription} is not Ocharo's active selector: {json.dumps(shown)[:400]}")
     print(f"scfd: subscription {shown['name']} type={shown['type']} v{shown['selectorVersion']} status={shown['status']}")
 
-    status, _, body = client.request("GET", url(config, "scfd", f"api/sources?containerId={container}"), headers=operator)
-    sources = data_of(status, body, "list the container's sources")
-    wanted = spec["source"]
-    source = next((item for item in sources if item.get("handle") == wanted["handle"] and str(item.get("family", "")).lower() == wanted["family"]), None)
+    status, _, body = client.request("GET", url(config, "scfd", "api/content-sources"), headers=operator)
+    sources = data_of(status, body, "list the content sources")
+    wanted = spec["source"]["host"]
+    source = next((item for item in sources if urllib.parse.urlsplit(item["url"]).hostname == wanted), None)
     if source is None:
-        handles = ", ".join(f"{item.get('family')}/{item.get('handle')}" for item in sources)
-        raise Failure(f"no source {wanted['family']}/{wanted['handle']} in the Ocharo container (has: {handles})")
+        raise Failure(f"SCFD registers no content source on {wanted} (has: {', '.join(item['url'] for item in sources)})")
 
     capture = dict(spec["capture"])
     capture["capturedAtUtc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     capture["body"] = base64.b64encode(spec["capture"]["contentProjection"].encode()).decode()
     status, _, body = client.request(
         "POST", url(config, "scfd", "api/posts/captures"), headers=operator,
-        json_body={"containerId": container, "sourceId": source["id"], "capture": capture, "envelope": spec["envelope"]})
+        json_body={"contentSourceId": source["id"], "capture": capture, "envelope": spec["envelope"]})
     saved = data_of(status, body, "operator capture")
     post = saved["post"]["id"]
-    print(f"scfd: capture stored as post {post} in source {source['handle']}")
+    print(f"scfd: capture stored as post {post} in content source {source['key']} ({source['url']})")
     config["state"]["postId"] = post
     save(path, config)
 
