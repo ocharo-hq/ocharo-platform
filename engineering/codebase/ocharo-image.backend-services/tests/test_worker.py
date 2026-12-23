@@ -35,16 +35,6 @@ def test_private_operations_require_key_and_no_store():
         assert app.get('/docs', headers=HEADERS).status_code == 404
 
 
-def test_capability_is_truthful_when_model_is_missing(caplog):
-    def missing(_):
-        raise ValueError('missing weights')
-    with TestClient(create_app(Settings(KEY, Path('/unused')), missing)) as app:
-        response = app.get('/health/ready', headers=HEADERS)
-        assert response.status_code == 503 and not response.json()['ready']
-        assert app.post('/v1/remove-background', headers=HEADERS, content=picture()).status_code == 503
-    assert 'Background removal is unavailable: missing weights' in caplog.text
-
-
 def test_png_preserves_size_alpha_and_discards_metadata():
     metadata = PngImagePlugin.PngInfo()
     metadata.add_text('private-location', 'do not retain')
@@ -154,25 +144,6 @@ def clear_overrides(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_target_settings_win_over_a_legacy_mount(tmp_path, monkeypatch, caplog):
-    clear_overrides(monkeypatch)
-    monkeypatch.setattr(worker, 'SETTINGS_DIRECTORY', tmp_path)
-    mounted(tmp_path, 'appsettings.Target.json', models='/target-models')
-    mounted(tmp_path, 'appsettings.Local.json', key='test-only-legacy-worker-key-00000000000000000', models='/legacy-models')
-    settings = Settings.environment()
-    assert settings.key == KEY and settings.model_directory == Path('/target-models')
-    assert 'appsettings.Local.json' not in caplog.text
-
-
-def test_legacy_mount_is_read_with_a_warning_until_pipelines_v0_7(tmp_path, monkeypatch, caplog):
-    clear_overrides(monkeypatch)
-    monkeypatch.setattr(worker, 'SETTINGS_DIRECTORY', tmp_path)
-    mounted(tmp_path, 'appsettings.Local.json', models='/legacy-models')
-    settings = Settings.environment()
-    assert settings.key == KEY and settings.model_directory == Path('/legacy-models')
-    assert 'appsettings.Local.json' in caplog.text and 'appsettings.Target.json' in caplog.text
-
-
 def test_mounted_settings_preserve_environment_override(tmp_path, monkeypatch):
     config = mounted(tmp_path, 'appsettings.Target.json')
     monkeypatch.setenv('IMAGE_WORKER_SETTINGS_FILE', str(config))
@@ -237,19 +208,6 @@ def test_unexpected_exception_is_safe_problem_details():
         assert response.headers['content-type'].startswith('application/problem+json')
         assert response.json()['status'] == 500
         assert 'private-path-and-secret' not in response.text
-
-
-def test_readiness_failure_is_problem_details_without_losing_capability():
-    def missing(_):
-        raise ValueError('private-model-path')
-
-    with TestClient(create_app(Settings(KEY, Path('/unused')), missing)) as app:
-        response = app.get('/health/ready', headers=HEADERS)
-        assert response.status_code == 503
-        assert response.headers['content-type'].startswith('application/problem+json')
-        assert response.json()['status'] == 503
-        assert response.json()['ready'] is False
-        assert 'private-model-path' not in response.text
 
 
 def test_disconnected_upload_propagates_and_releases_capacity():

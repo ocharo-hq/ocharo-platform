@@ -1,9 +1,10 @@
 # Build context: engineering/codebase/ocharo-image.backend-services/, whose .dockerignore applies.
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR=/tmp/numba OMP_NUM_THREADS=2
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2
 WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt && useradd --uid 10001 --create-home worker
+# The hash-locked set of requirements.txt, so two builds install the same files.
+COPY requirements.lock ./
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock && useradd --uid 10001 --create-home worker
 # The pinned model ships in the image, its checksum checked here, so an environment needs no volume and no download at
 # run time. This layer sits above the version stamp, so a worker release reuses it.
 COPY model_store.py ./

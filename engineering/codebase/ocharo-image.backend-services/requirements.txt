@@ -1,5 +1,5 @@
 fastapi==0.142.2
 uvicorn==0.54.0
 Pillow==12.3.0
-rembg[cpu]==2.0.67
+numpy==2.5.5
 onnxruntime==1.30.0
