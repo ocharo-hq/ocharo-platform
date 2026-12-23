@@ -1,6 +1,8 @@
 import { getDesign, listDesigns, revisions, runToken } from './support/catalogueApi';
 import { expect, test } from './support/fixtures';
-import { galleryCard, openDesigner } from './support/ui';
+import { seedGarments } from './support/products';
+import { seedCatalogue } from './support/seed';
+import { confirm, galleryCard, openDesigner, prepareAndPublish } from './support/ui';
 
 test.describe('catalogue gallery', () => {
   test('creates, renames, duplicates, activates and archives a catalogue; history remains', async ({
@@ -62,10 +64,7 @@ test.describe('catalogue gallery', () => {
     expect(active.revision).toBe(3);
 
     await renamedCard.getByRole('button', { name: t('Remove'), exact: true }).click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: t('Remove catalogue') })
-      .click();
+    await confirm(page, t('Remove catalogue'));
     await expect(renamedCard).toBeHidden();
     await expect(copy).toBeVisible();
 
@@ -142,5 +141,61 @@ test.describe('catalogue gallery', () => {
 
     await openDesigner(page, webOnly.id, 'pdf', t('PDF designer'));
     await expect(page.getByText(t('PDF output is disabled. Enable it in catalogue settings.'))).toBeVisible();
+  });
+});
+
+test.describe('archived catalogues', () => {
+  // The visitor's read of an archived edition is refused, which Chromium also logs to the console.
+  test.use({ allowedConsole: [/status of 404/] });
+
+  test('an archived catalogue is restored unpublished, and opens to readers once published again', async ({
+    page,
+    request,
+    visitor,
+    t,
+  }) => {
+    const token = runToken(),
+      title = `Archive ${token}`;
+    const products = await seedGarments(request, token);
+    const { document } = await seedCatalogue(request, {
+      title,
+      slug: `archive-${token}`,
+      locale: 'en',
+      outputs: { web: true, pdf: false },
+      web: [{ title: 'Looks', productIds: [products.a!.document.id] }],
+    });
+    await openDesigner(page, document.id, 'web', t('Web designer'));
+    const address = await prepareAndPublish(page, t);
+    const heading = visitor.locator('article.web-reader section.web-page h2');
+    const unavailable = visitor.getByText(t('This catalogue is not published in this language.'));
+    await visitor.goto(address);
+    await expect(heading).toHaveText('Looks');
+
+    await page.goto('/catalogues');
+    await page.getByRole('searchbox', { name: t('Find a catalogue') }).fill(token);
+    const card = galleryCard(page, title);
+    await card.getByRole('button', { name: t('Remove'), exact: true }).click();
+    await confirm(page, t('Remove catalogue'));
+    await expect(card).toBeHidden();
+    await visitor.reload();
+    await expect(unavailable).toBeVisible();
+
+    const shown = page.getByRole('group', { name: t('Catalogues shown') });
+    await shown.getByRole('button', { name: t('Archived') }).click();
+    await expect(card).toContainText(t('Archived'));
+    await expect(card.getByRole('button', { name: t('Web designer') })).toHaveCount(0);
+    await card.getByRole('button', { name: t('Restore'), exact: true }).click();
+    await expect(card).toBeHidden();
+    await shown.getByRole('button', { name: t('Current') }).click();
+    await expect(card).toBeVisible();
+    expect(await getDesign(request, document.id)).toMatchObject({ archived: false, title });
+
+    await visitor.reload();
+    await expect(unavailable).toBeVisible();
+    await openDesigner(page, document.id, 'web', t('Web designer'));
+    await expect(page.locator('.publication-status')).toContainText(t('Not public'));
+    expect(await prepareAndPublish(page, t)).toBe(address);
+    await visitor.reload();
+    await expect(heading).toHaveText('Looks');
   });
 });

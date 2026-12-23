@@ -125,6 +125,9 @@ export async function seedProduct(request: APIRequestContext, seed: ProductSeed)
   );
 }
 
+export const getProduct = async (request: APIRequestContext, id: string) =>
+  json<ProductDetail>(await request.get(`/api/catalogue/products/${id}`), 'Read product');
+
 /** Changes one language's copy through the product copy endpoint, as the product editor's copy grid does. */
 export async function editProductCopy(
   request: APIRequestContext,
@@ -132,7 +135,7 @@ export async function editProductCopy(
   code: string,
   change: Partial<{ status: 'approved' | 'draft'; name: string; fabric: string; description: string }>,
 ): Promise<ProductDetail> {
-  const current = await json<ProductDetail>(await request.get(`/api/catalogue/products/${id}`), 'Read product');
+  const current = await getProduct(request, id);
   const locales = JSON.parse(JSON.stringify(current.document.locales)) as ProductDetail['document']['locales'];
   const target = code === 'uz' || code === 'ru' || code === 'en' ? locales[code] : (locales.additional ?? {})[code];
   if (!target) throw new Error(`Product ${id} has no ${code} copy.`);

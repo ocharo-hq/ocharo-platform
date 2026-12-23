@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
-import { test as base, expect, type Download, type Page } from '@playwright/test';
+import { test as base, expect, type APIRequestContext, type Download, type Page } from '@playwright/test';
 import { translateUi } from '../../src/domain/shared/UiMessages';
+import { antiforgeryToken, operatorHeaders } from './Session';
 
 export interface Diagnostics {
   console: { type: string; text: string; url: string }[];
@@ -14,17 +15,57 @@ interface CatalogueFixtures {
   /** Console messages that a test expects, such as a deliberately rejected request. */
   allowedConsole: RegExp[];
   diagnostics: Diagnostics;
+  /** The operator's API client: `page` is signed in as the same person. */
+  request: APIRequestContext;
+  /** A page of someone who is not signed in, with cookies and storage of its own. */
+  visitor: Page;
   /** The interface phrase as shown: the interface is English only until the SDKs' translation layer improves. */
   t: (source: string, variables?: Record<string, string | number>) => string;
 }
 
-const ignoredConsole = [/\[vite\]/, /Download the Vue Devtools/];
+/** Records what a page logs, throws and fails to load. */
+function watch(page: Page, diagnostics: Diagnostics): void {
+  page.on('console', (message) => {
+    if (!['error', 'warning'].includes(message.type())) return;
+    diagnostics.console.push({ type: message.type(), text: message.text(), url: page.url() });
+  });
+  page.on('pageerror', (error) => diagnostics.pageErrors.push(`${error.name}: ${error.message}`));
+  page.on('requestfailed', (request) => {
+    const failure = request.failure()?.errorText ?? 'failed';
+    // Navigations away from a page abort its pending image and module requests; those are not app failures.
+    if (failure !== 'net::ERR_ABORTED')
+      diagnostics.failedRequests.push({ url: new URL(request.url()).pathname, failure });
+  });
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      diagnostics.errorResponses.push({
+        url: new URL(response.url()).pathname,
+        status: response.status(),
+        method: response.request().method(),
+      });
+  });
+}
 
 export const test = base.extend<CatalogueFixtures>({
   allowedConsole: [[], { option: true }],
   // Playwright reads a fixture's dependencies from its destructured argument, which is empty here.
   // eslint-disable-next-line no-empty-pattern
   t: async ({}, use) => use((source, variables) => translateUi(source, 'en', variables)),
+  request: async ({ playwright }, use) => {
+    const session = await playwright.request.newContext();
+    const extraHTTPHeaders = { ...operatorHeaders, 'X-Csrf-Token': await antiforgeryToken(session) };
+    await session.dispose();
+    const request = await playwright.request.newContext({ extraHTTPHeaders });
+    await use(request);
+    await request.dispose();
+  },
+  visitor: async ({ browser, diagnostics }, use) => {
+    const context = await browser.newContext({ extraHTTPHeaders: {} });
+    const page = await context.newPage();
+    watch(page, diagnostics);
+    await use(page);
+    await context.close();
+  },
   diagnostics: [
     async ({ context, allowedConsole }, use, testInfo) => {
       const diagnostics: Diagnostics = {
@@ -34,30 +75,8 @@ export const test = base.extend<CatalogueFixtures>({
         errorResponses: [],
         timings: [],
       };
-      const watch = (page: Page) => {
-        page.on('console', (message) => {
-          if (!['error', 'warning'].includes(message.type())) return;
-          if (ignoredConsole.some((pattern) => pattern.test(message.text()))) return;
-          diagnostics.console.push({ type: message.type(), text: message.text(), url: page.url() });
-        });
-        page.on('pageerror', (error) => diagnostics.pageErrors.push(`${error.name}: ${error.message}`));
-        page.on('requestfailed', (request) => {
-          const failure = request.failure()?.errorText ?? 'failed';
-          // Navigations away from a page abort its pending image and module requests; those are not app failures.
-          if (failure !== 'net::ERR_ABORTED')
-            diagnostics.failedRequests.push({ url: new URL(request.url()).pathname, failure });
-        });
-        page.on('response', (response) => {
-          if (response.status() >= 400)
-            diagnostics.errorResponses.push({
-              url: new URL(response.url()).pathname,
-              status: response.status(),
-              method: response.request().method(),
-            });
-        });
-      };
-      context.pages().forEach(watch);
-      context.on('page', watch);
+      context.pages().forEach((page) => watch(page, diagnostics));
+      context.on('page', (page) => watch(page, diagnostics));
       await use(diagnostics);
       const body = JSON.stringify({ ...diagnostics, annotations: testInfo.annotations }, null, 2);
       await writeFile(testInfo.outputPath('diagnostics.json'), body);
@@ -86,7 +105,7 @@ export async function timed<T>(diagnostics: Diagnostics, label: string, action: 
 }
 
 /** Clicks an export button and waits for its file, accepting a preflight warning when one is raised. */
-export async function download(page: Page, click: () => Promise<void>, continueLabel: string, timeout = 90_000) {
+export async function download(page: Page, click: () => Promise<void>, continueLabel: string, timeout = 180_000) {
   const pending = page.waitForEvent('download', { timeout });
   await click();
   // The page check can take seconds on image-heavy pages, so wait for whichever comes first: the file or its warning.

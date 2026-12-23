@@ -5,7 +5,7 @@ import { download, expect, test, timed } from './support/fixtures';
 import { inspectPdf, readDownload, renderPdf } from './support/pdf';
 import { inkBounds, toJpeg } from './support/pixels';
 import { seedCatalogue } from './support/seed';
-import { designerStatus, openDesigner, prepareAndPublish } from './support/ui';
+import { openDesigner, prepareAndPublish, saveCatalogue } from './support/ui';
 
 interface TemplatePage {
   title: string;
@@ -32,7 +32,6 @@ test('the original design connects to products and exports all its pages', async
   diagnostics,
   t,
 }) => {
-  test.skip(!!process.env.CATALOGUE_E2E_URL, "seeds the original design's product IDs; runs on the suite's own store");
   test.skip(lfsPointer, 'the template images are Git LFS pointers; run git lfs pull first');
   test.setTimeout(300_000);
   const token = runToken();
@@ -89,8 +88,7 @@ test('the original design connects to products and exports all its pages', async
     );
 
   // A release of the same pages uploads the whole PDF plus a PDF and a PNG per page within the API's limits.
-  await page.getByRole('button', { name: t('Save catalogue'), exact: true }).click();
-  await expect(designerStatus(page)).toContainText(`${t('Saved')} · ${t('Revision')} 2`);
+  await saveCatalogue(page, t, 2);
   await timed(diagnostics, `Prepare and publish, original design, ${template.pages.length} pages`, () =>
     prepareAndPublish(page, t),
   );

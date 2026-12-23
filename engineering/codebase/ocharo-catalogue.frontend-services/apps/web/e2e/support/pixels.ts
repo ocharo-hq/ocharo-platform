@@ -1,4 +1,5 @@
 import type { BrowserContext } from '@playwright/test';
+import type { Rgb } from './images';
 
 /** Runs a pixel measurement in a scratch tab, using Chromium's own image decoder and canvas. */
 async function inScratchTab<T, A>(context: BrowserContext, action: (args: A) => Promise<T>, args: A): Promise<T> {
@@ -101,6 +102,37 @@ export function inkBounds(
         : { left: 0, right: 0, top: 0, bottom: 0, coverage: 0 };
     },
     { source: dataUrl(png), region, threshold },
+  );
+}
+
+/** Share of a region's pixels that show a colour, within `tolerance` per channel for scaling and JPEG. */
+export function colorCoverage(
+  context: BrowserContext,
+  png: Buffer,
+  region: { x: number; y: number; width: number; height: number },
+  color: Rgb,
+  tolerance = 16,
+): Promise<number> {
+  return inScratchTab(
+    context,
+    async ({ source, region, color, tolerance }) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const w = Math.round(region.width * image.width),
+        h = Math.round(region.height * image.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, region.x * image.width, region.y * image.height, w, h, 0, 0, w, h);
+      const data = context.getImageData(0, 0, w, h).data;
+      let matching = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (color.every((value, channel) => Math.abs(data[i + channel]! - value) <= tolerance)) matching++;
+      return matching / (w * h);
+    },
+    { source: dataUrl(png), region, color, tolerance },
   );
 }
 

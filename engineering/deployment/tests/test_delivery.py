@@ -17,6 +17,7 @@ DEPLOYMENT = ROOT / "engineering/deployment"
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/publish-docker-image.yml").read_text())
 INPUTS = WORKFLOW["jobs"]["delivery"]["with"]
 BACKENDS, FRONTENDS = json.loads(INPUTS["backends"]), json.loads(INPUTS["frontends"])
+BROWSER = json.loads(INPUTS["browser"])
 DESCRIPTOR = yaml.safe_load((DEPLOYMENT / "deploy.yml").read_text())
 GATES = ("lint", "format:check", "typecheck", "test", "build")
 
@@ -74,7 +75,7 @@ class PathTests(unittest.TestCase):
     BRAND = "engineering/codebase/ocharo-brand.frontend-services/apps/web/"
 
     def assert_starts(self, name, *paths):
-        check = next(check for check in BACKENDS + FRONTENDS if check["name"] == name)
+        check = next(check for check in [*BACKENDS, *FRONTENDS, BROWSER] if check["name"] == name)
         for path in paths:
             with self.subTest(path):
                 self.assertTrue((ROOT / path).is_file())
@@ -87,9 +88,37 @@ class PathTests(unittest.TestCase):
         self.assert_starts("Frontend (brand-workspace)", "engineering/deployment/brand/Dockerfile",
                            *(self.BRAND + file for file in ("index.html", "public/boot-splash.css", "dev/ProxyProblem.ts")))
 
+    def test_an_edit_of_catalogue_or_its_browser_suite_runs_the_browser_check(self):
+        web = "engineering/codebase/ocharo-catalogue.frontend-services/apps/web/"
+        backend = "engineering/codebase/ocharo-catalogue.backend-services/"
+        self.assert_starts("Browser (ocharo-catalogue)", web + "src/bootstrap/main.ts", web + "e2e/gallery.spec.ts",
+                           web + "playwright.config.ts", backend + "OcharoCatalogue.Api/Program.cs",
+                           backend + "tests/OcharoCatalogue.Tests.BrowserHost/BrowserHost.cs",
+                           backend + "tests/OcharoCatalogue.Tests.E2E/Harness/CatalogueSignIn.cs")
+
     def test_a_workspace_manifest_edit_runs_the_script_tests(self):
         self.assert_starts("Scripts", *(manifest.relative_to(ROOT).as_posix()
                                         for manifest in CODEBASE.glob("*.frontend-services/package.json")))
+
+
+class BrowserTests(unittest.TestCase):
+    WORKSPACE = ROOT / BROWSER["dir"]
+
+    def test_the_check_runs_the_suite_on_the_browser_of_a_pinned_playwright(self):
+        self.assertEqual("pnpm e2e", commands(BROWSER))
+        self.assertIn("e2e", json.loads((self.WORKSPACE / "package.json").read_text())["scripts"])
+        self.assertTrue(any("exec playwright install --with-deps chromium" in line for line in BROWSER["setup"]))
+        manifest = json.loads((self.WORKSPACE / "apps/web/package.json").read_text())
+        self.assertRegex(manifest["devDependencies"]["@playwright/test"], r"^\d+\.\d+\.\d+$")
+
+    def test_the_test_sign_in_host_reaches_no_image(self):
+        host = next(CODEBASE.glob("*/tests/*.Tests.BrowserHost/*.csproj"))
+        self.assertIn("<IsPublishable>false</IsPublishable>", host.read_text())
+        for dockerfile in DEPLOYMENT.rglob("Dockerfile*"):
+            self.assertNotIn("BrowserHost", dockerfile.read_text())
+        for project in CODEBASE.glob("*/**/*.csproj"):
+            if project != host:
+                self.assertNotIn(host.stem, project.read_text(), project.name)
 
 
 class ImageTests(unittest.TestCase):

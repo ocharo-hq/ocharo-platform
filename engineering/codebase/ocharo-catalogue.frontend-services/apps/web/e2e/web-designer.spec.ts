@@ -3,21 +3,21 @@ import { getDesign, runToken } from './support/catalogueApi';
 import { expect, test } from './support/fixtures';
 import { garmentName, groupImage, seedGarments } from './support/products';
 import { seedCatalogue } from './support/seed';
-import { choose, designerStatus, openDesigner } from './support/ui';
+import { choose, designerStatus, openDesigner, prepareAndPublish, saveCatalogue, webPreview } from './support/ui';
 import { readWebModel, type WebSection } from './support/webModel';
 
-const preview = (page: Page) => page.locator('main.web-catalogue');
 const pageList = (page: Page) => page.locator('.page-panel ol.pages > li');
 
 async function selectWebPage(page: Page, title: string) {
   await pageList(page).filter({ hasText: title }).locator('.page-name').click();
-  await expect(preview(page).locator('section.web-page h2')).toHaveText(title);
+  await expect(webPreview(page).locator('section.web-page h2')).toHaveText(title);
 }
 
 test.describe('web designer', () => {
   test('orders pages, sets theme, copy, image group and prices; preview matches the released reader', async ({
     page,
     request,
+    visitor,
     t,
   }) => {
     const token = runToken(),
@@ -53,7 +53,7 @@ test.describe('web designer', () => {
       .click();
     await addPage('Draft page', [garmentName(1, token)]);
     await page.getByRole('checkbox', { name: t('Active page') }).uncheck();
-    await expect(preview(page).getByText(t('Inactive page'))).toBeVisible();
+    await expect(webPreview(page).getByText(t('Inactive page'))).toBeVisible();
 
     await pageList(page)
       .filter({ hasText: 'The grid' })
@@ -71,15 +71,15 @@ test.describe('web designer', () => {
       .filter({ hasText: b.document.id })
       .getByRole('button', { name: t('Move product up') })
       .click();
-    await expect(page.locator('.product-order li span')).toHaveText([b.document.id, a.document.id]);
+    await expect(page.locator('.product-order li > span')).toContainText([b.document.id, a.document.id]);
 
     // Theme, with undo and redo of that one change.
     await choose(page, t('Web theme'), t('Grid'));
-    await expect(preview(page)).toHaveClass(/theme-grid/);
+    await expect(webPreview(page)).toHaveClass(/theme-grid/);
     await page.getByRole('button', { name: t('Undo'), exact: true }).click();
-    await expect(preview(page)).toHaveClass(/theme-editorial/);
+    await expect(webPreview(page)).toHaveClass(/theme-editorial/);
     await page.getByRole('button', { name: t('Redo'), exact: true }).click();
-    await expect(preview(page)).toHaveClass(/theme-grid/);
+    await expect(webPreview(page)).toHaveClass(/theme-grid/);
 
     await page.getByText(t('Catalogue copy and price display')).click();
     const copy = {
@@ -103,8 +103,7 @@ test.describe('web designer', () => {
     await expect(page.getByRole('checkbox', { name: t('Show wholesale price') })).not.toBeChecked();
 
     await expect(designerStatus(page)).toContainText(t('Unsaved changes'));
-    await page.getByRole('button', { name: t('Save catalogue'), exact: true }).click();
-    await expect(designerStatus(page)).toContainText(`${t('Saved')} · ${t('Revision')} 2`);
+    await saveCatalogue(page, t, 2);
 
     const saved = (await getDesign(request, document.id)).snapshot;
     expect(saved.catalogue?.web.theme).toBe('grid');
@@ -134,10 +133,10 @@ test.describe('web designer', () => {
     const previewSections: WebSection[] = [];
     for (const title of ['The grid', 'Opening looks']) {
       await selectWebPage(page, title);
-      await expect(preview(page).locator('.photographs img').first()).toBeVisible();
-      previewSections.push(...(await readWebModel(preview(page), 'preview')).sections);
+      await expect(webPreview(page).locator('.photographs img').first()).toBeVisible();
+      previewSections.push(...(await readWebModel(webPreview(page))).sections);
     }
-    const previewModel = await readWebModel(preview(page), 'preview');
+    const previewModel = await readWebModel(webPreview(page));
     expect(previewSections[1]!.products.map((product) => product.name)).toEqual([
       garmentName(1, token),
       garmentName(0, token),
@@ -149,42 +148,29 @@ test.describe('web designer', () => {
 
     for (const width of ['768', '390']) {
       await choose(page, t('Preview size'), `${t(width === '768' ? 'Tablet' : 'Mobile')} · ${width}`);
-      const box = await preview(page).boundingBox();
+      const box = await webPreview(page).boundingBox();
       expect(Math.round(box?.width ?? 0), `preview width at ${width}`).toBeLessThanOrEqual(Number(width));
       expect(
-        await preview(page).evaluate((node) => node.scrollWidth - node.clientWidth),
+        await webPreview(page).evaluate((node) => node.scrollWidth - node.clientWidth),
         'preview overflow',
       ).toBeLessThanOrEqual(1);
     }
-    await preview(page).screenshot({ path: test.info().outputPath('web-preview-390.png') });
+    await webPreview(page).screenshot({ path: test.info().outputPath('web-preview-390.png') });
 
     // Release the saved revision and read it as a buyer would.
-    await page.getByText(t('Publication and saved history')).click();
-    await page.getByRole('button', { name: t('Prepare release') }).click();
-    await expect(
-      page.getByRole('status').filter({ hasText: t('Prepared for review. Publish when ready.') }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: t('Publish catalogue'), exact: true }).click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: t('Publish catalogue') })
-      .click();
-    await expect(page.getByRole('status').filter({ hasText: t('Catalogue published.') })).toBeVisible();
-    await page.getByRole('link', { name: t('Open public catalogue') }).click();
-    await expect(page).toHaveURL(new RegExp(`/c/${slug}\\?locale=en$`));
-    const reader = page.locator('article.web-reader');
+    const address = await prepareAndPublish(page, t);
+    expect(address).toBe(`/c/${slug}?locale=en`);
+    await visitor.goto(address);
+    const reader = visitor.locator('article.web-reader');
     await expect(reader.locator('.photographs img').first()).toBeVisible();
-    const released = await readWebModel(reader, 'reader');
+    const released = await readWebModel(reader);
 
-    expect(released.theme).toBe(previewModel.theme);
-    expect(released.coverNote).toBe(copy.coverNote);
-    expect(released.footer).toBe(copy.footer);
-    await expect(reader.locator('.collection-kicker')).toHaveText(`${copy.header} · ${copy.collection}`);
-    expect(released.sections.map(({ title, layout }) => ({ title, layout }))).toEqual(
-      previewSections.map(({ title, layout }) => ({ title, layout })),
-    );
-    for (const [index, section] of released.sections.entries())
-      expect(section.products, `released section ${section.title}`).toEqual(previewSections[index]!.products);
-    await page.screenshot({ path: test.info().outputPath('web-reader-desktop.png'), fullPage: true });
+    expect(released).toMatchObject({ coverNote: copy.coverNote, footer: copy.footer });
+    expect(released.kicker).toBe(`${copy.header} · ${copy.collection}`);
+    expect(released, 'the released edition is the preview, page after page').toEqual({
+      ...previewModel,
+      sections: previewSections,
+    });
+    await visitor.screenshot({ path: test.info().outputPath('web-reader-desktop.png'), fullPage: true });
   });
 });

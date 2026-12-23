@@ -2,7 +2,7 @@ import { getDesign, runToken } from './support/catalogueApi';
 import { expect, test } from './support/fixtures';
 import { garmentName, seedGarments } from './support/products';
 import { seedCatalogue } from './support/seed';
-import { choose, designerStatus, openDesigner } from './support/ui';
+import { choose, designerStatus, openDesigner, webPreview } from './support/ui';
 
 /**
  * The interface is English only until the SDKs' translation layer is improved (developer, 2026-11-20), so there is no
@@ -34,8 +34,8 @@ test('gallery and both designers show the English interface, with no language ch
 
   await openDesigner(page, document.id, 'web', t('Web designer'));
   await expect(page.getByRole('combobox', { name: t('Catalogue language') })).toContainText('English');
-  await expect(page.locator('main.web-catalogue')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('main.web-catalogue h3').first()).toHaveText(garmentName(0, token));
+  await expect(webPreview(page)).toHaveAttribute('lang', 'en');
+  await expect(webPreview(page).locator('h3').first()).toHaveText(garmentName(0, token));
   await expect(page.getByRole('heading', { name: t('Draft preview') })).toBeVisible();
 
   await openDesigner(page, document.id, 'pdf', t('PDF designer'));
@@ -68,11 +68,11 @@ test('switching the catalogue language leaves the English interface and the draf
   await openDesigner(page, document.id, 'web', t('Web designer'));
   await expect(page.getByRole('combobox', { name: t('Catalogue language') })).toContainText('English');
   await expect(designerStatus(page)).toContainText(t('Saved'));
-  await expect(page.locator('main.web-catalogue h3')).toHaveText(garmentName(0, token));
+  await expect(webPreview(page).locator('h3')).toHaveText(garmentName(0, token));
 
   // Changing the catalogue language rewrites only the draft content, never the interface.
   await choose(page, t('Catalogue language'), 'O‘zbekcha');
-  await expect(page.locator('main.web-catalogue h3')).toHaveText(`${garmentName(0, token)} UZ`);
+  await expect(webPreview(page).locator('h3')).toHaveText(`${garmentName(0, token)} UZ`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { level: 1, name: t('Web designer') })).toBeAttached();
   await expect(designerStatus(page)).toContainText(t('Unsaved changes'));

@@ -4,7 +4,7 @@ import { runToken, seedProduct } from './support/catalogueApi';
 import { download, expect, test, timed } from './support/fixtures';
 import { inspectPdf, readDownload } from './support/pdf';
 import { seedCatalogue } from './support/seed';
-import { designerStatus, openDesigner } from './support/ui';
+import { openDesigner, prepareRelease } from './support/ui';
 
 /**
  * Photo-sized media: twelve 3000 × 4000 images, the size of a phone photograph, across six collage pages. The
@@ -58,16 +58,7 @@ test('exports and prepares a photo-heavy catalogue within budget', async ({ page
   test.info().annotations.push({ type: 'pdf-size', description: `${(bytes.length / 1024 / 1024).toFixed(1)} MiB` });
   await writeFile(test.info().outputPath('size.txt'), `${bytes.length}\n`);
 
-  await page.getByText(t('Publication and saved history')).click();
-  await expect(designerStatus(page)).toContainText(t('Saved'));
-  await timed(diagnostics, 'Prepare release, 7 pages', async () => {
-    await page.getByRole('button', { name: t('Prepare release') }).click();
-    const prepared = page.getByRole('status').filter({ hasText: t('Prepared for review. Publish when ready.') });
-    const warning = page.getByRole('alertdialog').getByRole('button', { name: t('Continue export') });
-    await expect(prepared.or(warning)).toBeVisible({ timeout: 300_000 });
-    if (await warning.isVisible()) await warning.click();
-    await expect(prepared).toBeVisible({ timeout: 300_000 });
-  });
+  await timed(diagnostics, 'Prepare release, 7 pages', () => prepareRelease(page, t, 300_000));
 
   const [exportMs, prepareMs] = diagnostics.timings.map((timing) => timing.ms);
   expect(exportMs, 'whole-PDF export time').toBeLessThan(60_000);

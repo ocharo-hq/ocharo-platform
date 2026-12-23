@@ -5,6 +5,7 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/Tests/">
+    <Project Path="tests/OcharoCatalogue.Tests.BrowserHost/OcharoCatalogue.Tests.BrowserHost.csproj" />
     <Project Path="tests/OcharoCatalogue.Tests.E2E/OcharoCatalogue.Tests.E2E.csproj" />
     <Project Path="tests/OcharoCatalogue.Tests.Integration/OcharoCatalogue.Tests.Integration.csproj" />
     <Project Path="tests/OcharoCatalogue.Tests.Unit/OcharoCatalogue.Tests.Unit.csproj" />

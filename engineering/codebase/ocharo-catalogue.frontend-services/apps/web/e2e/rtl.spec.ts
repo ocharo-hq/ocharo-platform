@@ -7,7 +7,7 @@ import { inspectPdf, ocr, ocrLanguages, readDownload, renderPdf } from './suppor
 import { inkBounds } from './support/pixels';
 import { groupedImages } from './support/products';
 import { seedCatalogue } from './support/seed';
-import { choose, designerStatus, openDesigner, prepareAndPublish } from './support/ui';
+import { choose, designerStatus, openDesigner, prepareAndPublish, saveCatalogue, webPreview } from './support/ui';
 import { readWebModel } from './support/webModel';
 
 /** Synthetic garment copy in each right-to-left catalogue language. */
@@ -80,12 +80,12 @@ for (const sample of samples)
 
     await openDesigner(page, document.id, 'web', t('Web designer'));
     await expect(page.getByRole('combobox', { name: t('Catalogue language') })).toContainText(label);
-    const web = page.locator('main.web-catalogue');
+    const web = webPreview(page);
     await expect(web).toHaveAttribute('dir', 'rtl');
     await expect(web).toHaveAttribute('lang', sample.code);
     await expect(web.locator('h3')).toHaveText(sample.name);
     await expect(web.locator('p.description')).toHaveText(sample.description);
-    const heading = await rightAligned(page, 'main.web-catalogue h3');
+    const heading = await rightAligned(page, '.web-catalogue h3');
     expect(heading.direction).toBe('rtl');
     expect(heading.gapRight, 'product name starts at the right edge').toBeLessThanOrEqual(2);
     expect(heading.gapLeft).toBeGreaterThan(heading.gapRight);
@@ -168,9 +168,8 @@ test('switching an English catalogue to Persian turns its PDF text right-to-left
   await expect(designerStatus(page)).toContainText(t('Unsaved changes'));
 });
 
-test('Persian preview prices match the released reader', async ({ page, request, t }) => {
-  const token = runToken(),
-    slug = `prices-fa-${token}`;
+test('Persian preview prices match the released reader', async ({ page, request, visitor, t }) => {
+  const token = runToken();
   const product = await seedProduct(request, {
     variant: `${token}q`,
     locales: { en: { name: 'Linen Vest' }, fa: { name: samples[1].name, fabric: samples[1].fabric } },
@@ -178,7 +177,7 @@ test('Persian preview prices match the released reader', async ({ page, request,
   });
   const { document } = await seedCatalogue(request, {
     title: `Prices fa ${token}`,
-    slug,
+    slug: `prices-fa-${token}`,
     locale: 'fa',
     outputs: { web: true, pdf: false },
     web: [{ title: 'Looks', productIds: [product.document.id] }],
@@ -188,13 +187,12 @@ test('Persian preview prices match the released reader', async ({ page, request,
   const pieces = page.getByRole('textbox', { name: t('Quantity label'), exact: true });
   await pieces.fill(samples[1].pieces);
   await pieces.press('Tab');
-  await page.getByRole('button', { name: t('Save catalogue'), exact: true }).click();
-  await expect(designerStatus(page)).toContainText(`${t('Saved')} · ${t('Revision')} 2`);
-  const preview = (await readWebModel(page.locator('main.web-catalogue'), 'preview')).sections[0]!.products[0]!.prices;
+  await saveCatalogue(page, t, 2);
+  const preview = (await readWebModel(webPreview(page))).sections[0]!.products[0]!.prices;
 
-  await prepareAndPublish(page, t);
-  await page.goto(`/c/${slug}?locale=fa`);
-  await expect(page.locator('article.web-reader .prices p').first()).toBeVisible();
-  const released = (await readWebModel(page.locator('article.web-reader'), 'reader')).sections[0]!.products[0]!.prices;
+  await visitor.goto(await prepareAndPublish(page, t));
+  const reader = visitor.locator('article.web-reader');
+  await expect(reader.locator('.prices p').first()).toBeVisible();
+  const released = (await readWebModel(reader)).sections[0]!.products[0]!.prices;
   expect(preview, 'draft preview price lines equal the released reader').toEqual(released);
 });

@@ -7,7 +7,7 @@ import { inspectPdf, ocr, ocrLanguages, readDownload, renderPdf } from './suppor
 import { imageDifference } from './support/pixels';
 import { garmentName, garments, seedGarments } from './support/products';
 import { seedCatalogue } from './support/seed';
-import { choose, designerStatus, openDesigner } from './support/ui';
+import { choose, designerStatus, openDesigner, saveCatalogue } from './support/ui';
 
 const rail = (page: Page) => page.locator('.page-rail ol > li');
 async function selectPdfPage(page: Page, number: number) {
@@ -81,8 +81,7 @@ test.describe('PDF designer', () => {
       new RegExp(`^3 · ${garmentName(2, token)}`),
       new RegExp(`^4 · ${garmentName(1, token)}`),
     ]);
-    await page.getByRole('button', { name: t('Save catalogue'), exact: true }).click();
-    await expect(designerStatus(page)).toContainText(`${t('Saved')} · ${t('Revision')} 2`);
+    await saveCatalogue(page, t, 2);
     const saved = (await getDesign(request, document.id)).snapshot;
     expect(saved.pages.map(({ width, height }) => [width, height])).toEqual([
       [210, 297],

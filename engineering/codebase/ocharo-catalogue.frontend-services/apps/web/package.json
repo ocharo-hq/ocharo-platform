@@ -11,8 +11,8 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "format": "prettier --write src tests scripts *.ts *.mjs *.json index.html",
-    "format:check": "prettier --check src tests scripts *.ts *.mjs *.json index.html",
+    "format": "prettier --write src tests scripts \"e2e/**/*.{ts,mjs}\" *.ts *.mjs *.json index.html",
+    "format:check": "prettier --check src tests scripts \"e2e/**/*.{ts,mjs}\" *.ts *.mjs *.json index.html",
     "lint": "eslint .",
     "e2e": "tsc --noEmit -p tsconfig.e2e.json && playwright test"
   },

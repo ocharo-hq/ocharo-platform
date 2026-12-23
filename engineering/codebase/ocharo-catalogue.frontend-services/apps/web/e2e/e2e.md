@@ -1,9 +1,9 @@
 # Catalogue browser suite
 
-*Last updated: 2026-11-20*
+*Last updated: 2026-12-23*
 
-Playwright tests that drive the gallery, the Web designer, the PDF designer and the public reader in Chromium
-against a real `OcharoCatalogue.Api`. Findings and results: the
+Playwright tests that drive the product editor, the gallery, the Web designer, the PDF designer and the public reader in
+Chromium against the real Catalogue host and a PostgreSQL database. Findings of the first runs: the
 [designer audit](../../../../../research/catalogue/2026-10-27-designer-audit/designer-audit.md).
 
 ## Run
@@ -16,56 +16,75 @@ pnpm e2e rtl.spec.ts          # one file
 pnpm e2e -g "PDF designer"    # by title
 ```
 
-`pnpm e2e` type-checks the suite (`tsconfig.e2e.json`) before running it; the app's `typecheck` and `build` leave it out,
-because the container build copies only the application sources.
+`pnpm e2e` type-checks the suite (`tsconfig.e2e.json`) before running it; the app's `typecheck` and `build` leave it
+out, because the container build copies only the application sources.
 
-Since Catalogue signs in through Ocharo's Identity (2026-11-03), the API starts only with `Catalogue:OrganizationId`
-and `Identity:Client` configured and answers every authoring route only to a signed-in session. The suite neither
-configures Identity nor signs in yet, so it does not run as it stands; it needs a session for its page and its API
-seeding first.
+Requirements:
 
-Requirements: the .NET 10 SDK, Docker (or `CATALOGUE_E2E_DATABASE`, below), the workspace's Node and pnpm, and
-Playwright's Chromium
-(`pnpm --filter @ocharocatalogue/web exec playwright install chromium` when it is missing).
-The optional `tesseract` command with the `eng`, `ara`, `fas` and `urd` languages enables the checks that
-read exported PDF text; without it those checks are skipped and noted in the test annotations.
-`original-design.spec.ts` needs the template images from Git LFS (`git lfs pull`) and runs only on the suite's own
-store, because it seeds products with the original catalogue's product IDs; otherwise it is skipped.
+- the .NET 11 SDK with its HTTPS development certificate (`dotnet dev-certs https`), and `WOD_PACKAGES_TOKEN` in the
+  environment while the packages are not restored yet
+- Docker, or `CATALOGUE_E2E_DATABASE` (below)
+- the workspace's Node and pnpm, installed (`pnpm install`)
+- the Chromium of the pinned Playwright: `pnpm --filter @ocharocatalogue/web exec playwright install chromium`
+- optional: `tesseract` with the `eng`, `ara`, `fas` and `urd` languages, which reads the text of exported PDFs back; a
+  missing language leaves its check out and says so in the test's annotations
+- `original-design.spec.ts` needs the template images from Git LFS (`git lfs pull`); otherwise it is skipped
 
-## Isolation
+## Host
 
-By default the suite starts its own API on `18278` and Vite on `18282`, with a fresh PostgreSQL database in a
-throwaway `postgres:18-alpine` container and a temporary media root, both removed when the run ends; the API runs as a
-local run, which creates the database and applies the `catalogue` set at boot. `CATALOGUE_E2E_DATABASE` names a
-disposable database on another server instead. It never reads `appsettings.Local.json` or a developer's
-`App_Data`. Each test seeds its own synthetic products and catalogues through the API, with a run token in every
-name and slug, so tests can share one store and run in parallel.
+`support/start-api.mjs` builds the web app (`vite build`) and `OcharoCatalogue.Tests.BrowserHost`, migrates a fresh
+database with the host's `migrate` verb, as a deploy does, and serves both from one HTTPS origin on a free port, as the
+image does. No Vite server, proxy or trusted certificate takes part.
 
-`CATALOGUE_E2E_URL` points the suite at an already running Catalogue instead (for example
-`https://localhost:8282`). The tests then write products, catalogues and published releases into that store.
-`CATALOGUE_E2E_WEB_PORT`, `CATALOGUE_E2E_API_PORT` and `CATALOGUE_E2E_WORKERS` override the defaults.
+- the database is a throwaway `postgres:18-alpine` container that keeps its data in memory; `CATALOGUE_E2E_DATABASE`
+  names a disposable database on another server instead
+- images, releases and the built web app go to a temporary folder; no `appsettings*.json` of the API and no developer's
+  `App_Data` is read
+- when the run ends, the script stops its own processes and removes its container and folder; a run killed with
+  `SIGKILL` can leave a container, which `docker ps --filter label=ocharo-catalogue-e2e` lists
+- `CATALOGUE_E2E_PORT` fixes the port and `CATALOGUE_E2E_WORKERS` the number of workers (2)
 
-## Output
+## Sign-in
 
-- `test-results/e2e/<test>/`: downloaded PDFs and PNGs, rendered PDF pages, screenshots and `diagnostics.json`
-  (console errors, failed requests, error responses, export timings and annotations).
-- `playwright-report/`: the HTML report; traces are kept for failed tests.
+The host's test sign-in reads the person from the `X-Test-Person` header, and no call reaches Identity:
+[OcharoCatalogue.Tests.BrowserHost][browser-host].
 
-Every test fails on an uncaught page error or an unexpected console error; a test that expects one, such as a
-refused stale save, allows it explicitly.
+- `page` and `request` are the organization's owner, who edits and approves; `request` also carries the session's
+  antiforgery token, which the web app reads for itself
+- `visitor` is a page of its own browser context without the header: every test of the public reader uses it
 
-## Layout
+## Tests
+
+Each test seeds its own synthetic products and catalogues through the API, with a run token in every name and slug, so
+tests share one database and run in parallel. Nothing is retried and nothing sleeps: a test waits for what a person
+would see. Every test fails on an uncaught page error or an unexpected console error; a test that expects one, such as a
+refused stale save, allows it explicitly. A known defect is a test marked `test.fail`, which turns red once it is fixed.
 
 | File | Covers |
 |---|---|
-| `gallery.spec.ts` | Create, rename, duplicate, activate, archive; web-only, PDF-only and combined catalogues |
+| `product-editor.spec.ts` | A new product with text, image and activation; one name is enough; a save conflict |
+| `edition.spec.ts` | An uploaded image placed and printed; an edition from review to withdrawal |
+| `gallery.spec.ts` | Create, rename, duplicate, activate, archive, restore; web-only, PDF-only and combined ones |
 | `web-designer.spec.ts` | Ordered pages, theme, copy, image group, price flags; preview against the released reader |
-| `pdf-designer.spec.ts` | Exact page sizes and order; whole and current-page PDF/PNG exports; randomize and undo; field refresh |
-| `languages.spec.ts` | The English-only interface over English content; no language choice in the account menu; the catalogue content language switching on its own |
+| `pdf-designer.spec.ts` | Exact page sizes and order; PDF and PNG exports; randomize and undo; field refresh |
+| `designer-safety.spec.ts` | Page duplicate, remove, undo; revision restore; recovery copy; stale saves |
+| `release.spec.ts` | Missing translation omitted from web and PDF; reader, downloads; pinned releases |
+| `languages.spec.ts` | The English-only interface; the catalogue content language switching on its own |
 | `rtl.spec.ts` | Arabic, Persian and Urdu content: right-to-left layout, PDF glyphs, Persian price digits |
-| `release.spec.ts` | Missing translation omitted from web and PDF; release, reader, downloads; pinned releases |
-| `designer-safety.spec.ts` | Page duplicate/remove/undo, revision restore, recovery copy, stale-save conflict |
 | `layout.spec.ts` | Gallery and both designers at phone, tablet and desktop widths |
 | `original-design.spec.ts` | "Use original design": 16 template pages connected to products, exported and released |
 | `export-timing.spec.ts` | Export and preparation time with photo-sized images |
-| `support/` | API seeding, synthetic images, PDF inspection, pixel checks and fixtures |
+| `support/` | The host script, sign-in, API seeding, synthetic images, PDF inspection, pixel checks and fixtures |
+
+## Output
+
+- `apps/web/test-results/e2e/<test>/`: downloaded PDFs and PNGs, rendered PDF pages, screenshots and `diagnostics.json`
+  (console errors, failed requests, error responses, export timings and annotations).
+- `playwright-report/` in the workspace root: the HTML report; traces are kept for failed tests.
+
+## CI
+
+The workflow's `Browser (ocharo-catalogue)` check runs the suite when the Catalogue frontend, backend or the suite
+changes (`.github/workflows/publish-docker-image.yml`) and keeps `test-results/` of a failed run for seven days.
+
+[browser-host]: ../../../../ocharo-catalogue.backend-services/tests/OcharoCatalogue.Tests.BrowserHost/OcharoCatalogue.Tests.BrowserHost.md

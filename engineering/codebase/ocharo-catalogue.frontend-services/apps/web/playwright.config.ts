@@ -1,52 +1,56 @@
+import { createServer, type AddressInfo } from 'node:net';
 import { defineConfig } from '@playwright/test';
+import { operatorHeaders } from './e2e/support/Session';
 
-/**
- * Browser suite for the Catalogue designers. By default it starts its own API and Vite server on separate ports with a
- * temporary store; CATALOGUE_E2E_URL points it at an already running Catalogue instead, whose data it then writes to.
- */
-const external = process.env.CATALOGUE_E2E_URL;
-const webPort = Number(process.env.CATALOGUE_E2E_WEB_PORT ?? 18282);
-const apiPort = Number(process.env.CATALOGUE_E2E_API_PORT ?? 18278);
+/** Finds a port nothing listens on. */
+async function freePort(): Promise<string> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, 'localhost', resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise((resolve) => probe.close(resolve));
+  return String(port);
+}
 
+// Every worker loads this file again; the first load's choice reaches them through the environment.
+const port = (process.env.CATALOGUE_E2E_PORT ??= await freePort());
+const origin = `https://localhost:${port}`;
+
+/** Browser suite for the operator's pages and the public reader, on a Catalogue host of its own (`e2e/e2e.md`). */
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results/e2e',
-  timeout: 180_000,
-  expect: { timeout: 15_000 },
+  timeout: 300_000,
+  expect: { timeout: 30_000 },
+  forbidOnly: !!process.env.CI,
   fullyParallel: false,
+  retries: 0,
   workers: Number(process.env.CATALOGUE_E2E_WORKERS ?? 2),
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
+  // The report's own scripts stay out of this folder, which `pnpm lint` reads whole.
+  reporter: [['list'], ['html', { open: 'never', outputFolder: '../../playwright-report' }]],
   use: {
-    baseURL: external ?? `https://localhost:${webPort}`,
+    baseURL: origin,
+    // The host serves the .NET development certificate, which a clean runner does not trust.
     ignoreHTTPSErrors: true,
+    extraHTTPHeaders: operatorHeaders,
     acceptDownloads: true,
     browserName: 'chromium',
     locale: 'en-US',
     viewport: { width: 1440, height: 900 },
-    actionTimeout: 20_000,
+    actionTimeout: 45_000,
+    navigationTimeout: 90_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [{ name: 'chromium' }],
-  webServer: external
-    ? undefined
-    : [
-        {
-          command: 'node e2e/support/start-api.mjs',
-          url: `https://localhost:${apiPort}/api/catalogue/designs`,
-          ignoreHTTPSErrors: true,
-          reuseExistingServer: false,
-          timeout: 300_000,
-          env: { CATALOGUE_E2E_API_PORT: String(apiPort) },
-          stdout: 'ignore',
-        },
-        {
-          command: `pnpm exec vite --port ${webPort}`,
-          url: `https://localhost:${webPort}/`,
-          ignoreHTTPSErrors: true,
-          reuseExistingServer: false,
-          timeout: 120_000,
-          env: { VITE_API_TARGET: `https://localhost:${apiPort}` },
-        },
-      ],
+  webServer: {
+    command: 'node e2e/support/start-api.mjs',
+    url: `${origin}/health`,
+    ignoreHTTPSErrors: true,
+    reuseExistingServer: false,
+    timeout: 600_000,
+    env: { CATALOGUE_E2E_PORT: port },
+    stdout: 'pipe',
+    // The script removes its database container and files on SIGTERM; the default SIGKILL would leave them.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 60_000 },
+  },
 });

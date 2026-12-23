@@ -125,3 +125,15 @@ jobs:
          {"name": "Frontend (ocharo-trends)", "dir": "engineering/codebase/ocharo-trends.frontend-services",
           "node": ".nvmrc", "scripts": ["lint", "format:check", "typecheck", "test", "build"],
           "paths": ["engineering/codebase/ocharo-trends.frontend-services/**"]}]
+      # Catalogue's web app and backend together: Playwright starts the real host behind a test sign-in, over a PostgreSQL
+      # container of its own (apps/web/e2e/e2e.md). `playwright install` takes the browser the pinned version drives.
+      browser: |
+        {"name": "Browser (ocharo-catalogue)", "dir": "engineering/codebase/ocharo-catalogue.frontend-services",
+         "dotnet": "11.0.100", "node": ".nvmrc",
+         "lfs": "engineering/codebase/ocharo-catalogue.frontend-services/**", "timeout": 40,
+         "setup": ["dotnet dev-certs https",
+                   "pnpm --filter @ocharocatalogue/web exec playwright install --with-deps chromium"],
+         "run": "pnpm e2e",
+         "artifact": "engineering/codebase/ocharo-catalogue.frontend-services/apps/web/test-results/",
+         "paths": ["engineering/codebase/ocharo-catalogue.frontend-services/**",
+                   "engineering/codebase/ocharo-catalogue.backend-services/**"]}

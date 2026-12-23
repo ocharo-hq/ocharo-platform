@@ -6,13 +6,14 @@ import { inspectPdf, readDownload, renderPdf } from './support/pdf';
 import { toJpeg } from './support/pixels';
 import { groupedImages } from './support/products';
 import { seedCatalogue } from './support/seed';
-import { designerStatus, openDesigner, prepareAndPublish } from './support/ui';
+import { expectDrawn, openDesigner, prepareAndPublish, saveCatalogue, webPreview } from './support/ui';
 import { readWebModel } from './support/webModel';
 
 test('a missing translation is omitted from web and PDF; the release serves its reader and downloads', async ({
   page,
   request,
   context,
+  visitor,
   diagnostics,
   t,
 }) => {
@@ -50,10 +51,9 @@ test('a missing translation is omitted from web and PDF; the release serves its 
   // Draft designers keep the untranslated product visible and say why it will be left out.
   await openDesigner(page, document.id, 'web', t('Web designer'));
   await page.locator('.page-panel ol.pages > li').first().locator('.page-name').click();
-  const draft = page.locator('main.web-catalogue');
-  await expect(draft.locator('article').filter({ hasText: b.document.id })).toContainText(t('Needs review'));
+  await expect(webPreview(page).locator('article').filter({ hasText: b.document.id })).toContainText(t('Needs review'));
   await openDesigner(page, document.id, 'pdf', t('PDF designer'));
-  await expect(page.locator('.excluded')).toContainText(b.document.id);
+  await expect(page.locator('.excluded')).toContainText('Garment B');
   await expect(page.locator('.page-rail ol > li')).toHaveCount(4);
 
   const exported = await download(
@@ -64,38 +64,35 @@ test('a missing translation is omitted from web and PDF; the release serves its 
   const exportedPdf = await inspectPdf(await readDownload(await exported.path()));
   expect(exportedPdf.pageCount, 'designer export omits the untranslated page').toBe(3);
 
-  await timed(diagnostics, 'Prepare and publish, 3 PDF pages', () => prepareAndPublish(page, t));
+  const address = await timed(diagnostics, 'Prepare and publish, 3 PDF pages', () => prepareAndPublish(page, t));
+  expect(address).toBe(`/c/${slug}?locale=ru`);
   const [release] = await releases(request, document.id);
   expect(release?.publishedAtUtc).toBeTruthy();
 
-  // The public reader: web view first.
-  await page.getByRole('link', { name: t('Open public catalogue') }).click();
-  await expect(page).toHaveURL(new RegExp(`/c/${slug}\\?locale=ru$`));
-  const reader = page.locator('article.web-reader');
+  // The public reader, read by someone who is not signed in: web view first.
+  await visitor.goto(address);
+  const reader = visitor.locator('article.web-reader');
   await expect(reader.locator('.photographs img').first()).toBeVisible();
-  const web = await readWebModel(reader, 'reader');
+  const web = await readWebModel(reader);
   expect(web.sections.map((section) => [section.title, section.products.map((product) => product.name)])).toEqual([
     ['Образы', ['Льняной жилет']],
   ]);
-  await expect(page.locator('section.published-catalogue')).toHaveAttribute('lang', 'ru');
-  await page.screenshot({ path: test.info().outputPath('reader-web.png'), fullPage: true });
+  await expect(visitor.locator('section.published-catalogue')).toHaveAttribute('lang', 'ru');
+  await visitor.screenshot({ path: test.info().outputPath('reader-web.png'), fullPage: true });
 
   // PDF view and downloads.
-  await page.getByRole('button', { name: t('PDF pages') }).click();
-  const figures = page.locator('.pdf-grid figure');
+  await visitor.getByRole('button', { name: t('PDF pages') }).click();
+  const figures = visitor.locator('.pdf-grid figure');
   await expect(figures).toHaveCount(3);
   await expect(figures.locator('figcaption > span')).toHaveText([
     `1 · ${title}`,
     '2 · Льняной жилет',
     '3 · Кружевной корсет',
   ]);
-  for (const image of await figures.locator('img').all()) {
-    await expect(image).toBeVisible();
-    expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(1000);
-  }
+  for (const image of await figures.locator('img').all()) await expectDrawn(image);
   const whole = await download(
-    page,
-    () => page.getByRole('link', { name: t('Download catalogue PDF') }).click(),
+    visitor,
+    () => visitor.getByRole('link', { name: t('Download catalogue PDF') }).click(),
     t('Continue export'),
   );
   expect(whole.suggestedFilename(), "released PDF keeps the reader's file name").toBe(`ocharo-${slug}-ru.pdf`);
@@ -113,7 +110,7 @@ test('a missing translation is omitted from web and PDF; the release serves its 
     await writeFile(test.info().outputPath(`released-page-${index + 1}.jpg`), await toJpeg(context, image, 700));
 
   const second = await download(
-    page,
+    visitor,
     () =>
       figures
         .nth(1)
@@ -125,33 +122,35 @@ test('a missing translation is omitted from web and PDF; the release serves its 
   const page2 = await inspectPdf(await readDownload(await second.path()));
   expect(page2.pageCount).toBe(1);
   expect(page2.pages[0]).toMatchObject({ widthMm: 210, heightMm: 297 });
-  const png = await page.request.get((await figures.nth(1).locator('img').getAttribute('src'))!);
+  const png = await visitor.request.get((await figures.nth(1).locator('picture source').getAttribute('srcset'))!);
   expect(png.headers()['content-type']).toBe('image/png');
   const size = pngSize(await png.body());
+  expect(size.width, 'print takes the full page image, not its preview').toBeGreaterThan(1000);
   expect(size.width / size.height).toBeCloseTo(210 / 297, 2);
 
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 1440, height: 900 },
   ]) {
-    await page.setViewportSize(viewport);
-    expect(await horizontalOverflow(page), `reader overflow at ${viewport.width}px`).toBeLessThanOrEqual(0);
+    await visitor.setViewportSize(viewport);
+    expect(await horizontalOverflow(visitor), `reader overflow at ${viewport.width}px`).toBeLessThanOrEqual(0);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: test.info().outputPath('reader-pdf-390.png') });
+  await visitor.setViewportSize({ width: 390, height: 844 });
+  await visitor.screenshot({ path: test.info().outputPath('reader-pdf-390.png') });
 
   // The release is immutable: revoking a published product's translation later does not change what it serves.
   await editProductCopy(request, a.document.id, 'ru', { status: 'draft' });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.reload();
-  await page.getByRole('button', { name: t('Read online') }).click();
-  const after = await readWebModel(page.locator('article.web-reader'), 'reader');
+  await visitor.setViewportSize({ width: 1440, height: 900 });
+  await visitor.reload();
+  await visitor.getByRole('button', { name: t('Read online') }).click();
+  const after = await readWebModel(visitor.locator('article.web-reader'));
   expect(after.sections.map((section) => section.products.map((product) => product.name))).toEqual([['Льняной жилет']]);
 });
 
 test('the release is pinned: republishing replaces the edition and keeps the earlier release link working', async ({
   page,
   request,
+  visitor,
   t,
 }) => {
   const token = runToken(),
@@ -175,21 +174,11 @@ test('the release is pinned: republishing replaces the edition and keeps the ear
   const field = page.getByRole('textbox', { name: t('Page title') });
   await field.fill('Second edition');
   await field.press('Tab');
-  await page.getByRole('button', { name: t('Save catalogue'), exact: true }).click();
-  await expect(designerStatus(page)).toContainText(`${t('Saved')} · ${t('Revision')} 2`);
-  await page.getByRole('button', { name: t('Prepare release') }).click();
-  await expect(
-    page.getByRole('status').filter({ hasText: t('Prepared for review. Publish when ready.') }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: t('Publish catalogue'), exact: true }).click();
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: t('Publish catalogue') })
-    .click();
-  await expect(page.getByRole('status').filter({ hasText: t('Catalogue published.') })).toBeVisible();
+  await saveCatalogue(page, t, 2);
+  await prepareAndPublish(page, t);
 
-  await page.goto(`/c/${slug}?locale=en`);
-  await expect(page.locator('section.collection-page h2')).toHaveText('Second edition');
-  await page.goto(`/c/${slug}?locale=en&release=${first!.id}`);
-  await expect(page.locator('section.collection-page h2')).toHaveText('First edition');
+  await visitor.goto(`/c/${slug}?locale=en`);
+  await expect(visitor.locator('section.web-page h2')).toHaveText('Second edition');
+  await visitor.goto(`/c/${slug}?locale=en&release=${first!.id}`);
+  await expect(visitor.locator('section.web-page h2')).toHaveText('First edition');
 });

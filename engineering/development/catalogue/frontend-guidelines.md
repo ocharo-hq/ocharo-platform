@@ -99,8 +99,8 @@ Typecheck includes the Vue SFC compiler. Tests cover the frame, the account menu
 redirect, failed sign-in, unanswered session, sign-out, CSRF, expiry, refusals, the reader without a session), the
 query-backed settings and their session lifetime, the storage seam, the first paint (icons, splash twin), the API
 clients, the designers and the reader. `tests/tests.md` describes the setup. The browser suite (`pnpm e2e`,
-`apps/web/e2e/e2e.md`) drives a real `OcharoCatalogue.Api`, which since 2026-11-03 starts only with Ocharo's Identity
-configured (`Catalogue:OrganizationId`, `Identity:Client`) and answers every authoring route only to a session.
+`apps/web/e2e/e2e.md`) drives `OcharoCatalogue.Tests.BrowserHost`: the real API with a test sign-in in Identity's place,
+over a throwaway PostgreSQL database.
 
 ## Delivery
 

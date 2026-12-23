@@ -3,6 +3,7 @@ import { runToken } from './support/catalogueApi';
 import { expect, horizontalOverflow, test } from './support/fixtures';
 import { seedGarments } from './support/products';
 import { seedCatalogue } from './support/seed';
+import { webPreview } from './support/ui';
 
 const viewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -43,7 +44,7 @@ test('gallery and both designers fit phone, tablet and desktop widths', async ({
       path: '/catalogues',
       ready: page.getByRole('button', { name: t('New catalogue'), exact: true }),
     },
-    { name: 'web-designer', path: `/catalogues/${document.id}/web`, ready: page.locator('main.web-catalogue') },
+    { name: 'web-designer', path: `/catalogues/${document.id}/web`, ready: webPreview(page) },
     { name: 'pdf-designer', path: `/catalogues/${document.id}/pdf`, ready: page.locator('.canvas-sheet') },
   ];
   const problems: Record<string, unknown> = {};
