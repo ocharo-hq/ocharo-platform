@@ -15,6 +15,9 @@ public sealed record DesignDocumentGetAllQuery : IQuery<AppResult<ListPage<Desig
     /// <summary>Gets the kind to keep.</summary>
     public string? Kind { get; init; }
 
+    /// <summary>Gets the text a title or a catalogue's slug must hold.</summary>
+    public string? SearchText { get; init; }
+
     /// <summary>Gets whether archived documents are listed.</summary>
     public required bool IncludeArchived { get; init; }
 

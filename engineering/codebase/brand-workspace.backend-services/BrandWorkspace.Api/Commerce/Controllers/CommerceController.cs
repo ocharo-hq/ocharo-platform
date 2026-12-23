@@ -5,6 +5,7 @@ using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Application.Commerce.Commands;
 using BrandWorkspace.Application.Commerce.Queries;
+using BrandWorkspace.Application.Foundation.Constants;
 using BrandWorkspace.Domain.Commerce.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -194,15 +195,36 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             fail => this.ToProblem(fail.Error));
     }
 
-    /// <summary>Gets the brand's releases.</summary>
+    /// <summary>Gets the brand's releases, a page at a time, without their snapshots.</summary>
     [HttpGet("brands/{brandId:guid}/commerce/releases")]
-    public async Task<IActionResult> GetReleases(Guid brandId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetReleases(
+        Guid brandId,
+        [FromQuery] int? limit,
+        [FromQuery] int? offset,
+        CancellationToken cancellationToken)
     {
-        var result = await sender.SendAsync(
-            new ReleaseGetAllQuery { Access = OrganizationAccessFilter.GetAccess(HttpContext), BrandId = brandId },
-            cancellationToken);
+        var result = await sender.SendAsync(new ReleaseGetAllQuery
+        {
+            Access = OrganizationAccessFilter.GetAccess(HttpContext),
+            BrandId = brandId,
+            Limit = limit ?? ListPageConstants.DefaultLimit,
+            Offset = offset ?? 0,
+        }, cancellationToken);
+        return result.Match<IActionResult>(ok => this.OkPage(ok.Data), fail => this.ToProblem(fail.Error));
+    }
+
+    /// <summary>Gets one of the brand's releases with its snapshot.</summary>
+    [HttpGet("brands/{brandId:guid}/commerce/releases/{releaseId:guid}")]
+    public async Task<IActionResult> GetRelease(Guid brandId, Guid releaseId, CancellationToken cancellationToken)
+    {
+        var result = await sender.SendAsync(new ReleaseGetQuery
+        {
+            Access = OrganizationAccessFilter.GetAccess(HttpContext),
+            BrandId = brandId,
+            ReleaseId = releaseId,
+        }, cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<IReadOnlyList<CommerceRelease>>.Ok(ok.Data)),
+            ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
             fail => this.ToProblem(fail.Error));
     }
 
@@ -240,7 +262,7 @@ public sealed class CommerceController(ISender sender) : ControllerBase
             },
             cancellationToken);
         return result.Match<IActionResult>(
-            ok => Ok(ApiResponse<CommerceRelease>.Ok(ok.Data)),
+            ok => Ok(ApiResponse<CommerceReleaseSummary>.Ok(ok.Data)),
             fail => this.ToProblem(fail.Error));
     }
 

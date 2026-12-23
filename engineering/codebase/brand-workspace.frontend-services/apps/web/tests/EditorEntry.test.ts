@@ -80,7 +80,9 @@ async function render(document = documentId, page = 'detail', missing = false) {
           role: null,
           permissions: [],
         };
-        vi.spyOn(access.api, 'getDesigns').mockResolvedValue(designPage([doc]));
+        vi.spyOn(access.api, 'getDesigns').mockImplementation((_org, _kind, { search = '' }) =>
+          Promise.resolve(designPage(doc.title.toLowerCase().includes(search.toLowerCase()) ? [doc] : [])),
+        );
         getDesign = vi
           .fn<ReturnType<typeof createWorkspaceApi>['getDesign']>()
           .mockResolvedValue(

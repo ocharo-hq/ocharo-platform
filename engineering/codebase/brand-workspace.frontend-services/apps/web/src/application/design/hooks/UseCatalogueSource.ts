@@ -5,32 +5,61 @@ import { useAppQuery } from '@wod-sdk-beta/fe/query';
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import { commerceKey, useCommerce } from '@/application/common/hooks/UseCommerce';
 import { useErrorToast } from '@/application/common/hooks/UseFeedback';
+import { useReleases } from '@/application/common/hooks/UseReleases';
+import type { CommerceDraft } from '@/domain/common/models/Commerce';
 import { commerceImage } from '@/domain/common/StoredImages';
 
 import { useCommerceDrafts } from './UseCommerceDrafts';
 
-/** Reads what catalogue pages are built from: a brand's saved products and its published releases. */
-export function useCatalogueSource(access: AccessControls, organizationId: string, brandId: () => string) {
+/** Reads what catalogue pages are built from: a brand's saved products, or the release `releaseId` names. */
+export function useCatalogueSource(
+  access: AccessControls,
+  organizationId: string,
+  brandId: () => string,
+  releaseId: () => string | null,
+) {
   const api = useCommerce(access);
   const products = useCommerceDrafts(
     access,
     () => organizationId,
     () => [brandId()],
   );
-  const releases = useAppQuery({
-    key: () => [...commerceKey(access, organizationId, brandId()), 'releases'],
-    enabled: () => !!brandId(),
-    queryFn: ({ signal }) => api.releases(organizationId, brandId(), signal),
+  const { releases, loader, loading, hasMore, refresh } = useReleases(access, organizationId, brandId);
+  const picked = useAppQuery({
+    key: () => [...commerceKey(access, organizationId, brandId()), 'releases', releaseId()],
+    enabled: () => !!brandId() && releaseId() !== null,
+    queryFn: ({ signal }) => api.release(organizationId, brandId(), releaseId()!, signal),
   });
-  useErrorToast(releases.error, failureMessage);
+  useErrorToast(picked.error, failureMessage);
+  const draft = computed(() => products.draftOf(brandId()) ?? null);
   return {
-    draft: computed(() => products.draftOf(brandId()) ?? null),
-    /** The releases a page may still be built from. */
-    releases: computed(() => (releases.data.value ?? []).filter((release) => !release.withdrawnAt)),
-    isLoaded: products.isLoaded,
-    loading: computed(() => products.loading.value || releases.loading.value),
-    failure: products.failure,
-    refresh: async (): Promise<void> => void (await Promise.all([products.refresh(), releases.refetch()])),
+    draft,
+    /** The products to build from, as they were saved or as the picked release published them. */
+    source: computed<CommerceDraft | null>(() => {
+      if (releaseId() === null) return draft.value;
+      const release = picked.data.value;
+      return release?.id === releaseId()
+        ? {
+            brandId: release.brandId,
+            revision: release.sourceRevision,
+            snapshot: release.snapshot,
+            updatedAt: release.publishedAt,
+          }
+        : null;
+    }),
+    /** The releases read so far that a page may still be built from, and the picked one however old it is. */
+    releases: computed(() => {
+      const listed = releases.value.filter((release) => !release.withdrawnAt);
+      const open = picked.data.value;
+      return !open || open.withdrawnAt || listed.some(({ id }) => id === open.id) ? listed : [...listed, open];
+    }),
+    hasOlderReleases: hasMore,
+    showOlderReleases: loader.showMore,
+    isLoaded: computed(() => products.isLoaded.value && (releaseId() === null || picked.data.value !== undefined)),
+    loading: computed(() => products.loading.value || loading.value || picked.loading.value),
+    failure: computed(() => products.failure.value ?? (releaseId() === null ? null : picked.error.value)),
+    refresh: async (): Promise<void> =>
+      void (await Promise.all([products.refresh(), refresh(), ...(releaseId() === null ? [] : [picked.refetch()])])),
     /** Where a product photograph is read. */
     imageOf: (sha256: string) => commerceImage(organizationId, brandId(), sha256),
   };

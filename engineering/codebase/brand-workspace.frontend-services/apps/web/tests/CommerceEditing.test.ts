@@ -7,7 +7,7 @@ import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { confirmation, feedbackBus, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 import type { CatalogueEdition, CommerceSnapshot } from '@/domain/common/models/Commerce';
 
-import { libraryImage, openCommerce, productNamed, savedDraft } from './helpers/Commerce';
+import { libraryImage, listedRelease, openCommerce, productNamed, releasePage, savedDraft } from './helpers/Commerce';
 import { chooseDeskValue, deskSelect } from './helpers/DeskSelect';
 import { fieldControl, fieldValue } from './helpers/Fields';
 
@@ -35,7 +35,7 @@ const twoProducts = (snapshot: CommerceSnapshot) =>
 
 beforeEach(() => {
   api.image.mockImplementation((_organization: string, _brand: string, sha: string) => `/images/${sha}`);
-  api.releases.mockResolvedValue(ResultExtensions.ok([]));
+  api.releases.mockResolvedValue(releasePage([]));
   // The server answers a save with the stored draft at its next revision.
   api.save.mockImplementation((_organization: string, _brand: string, revision: number, snapshot: CommerceSnapshot) =>
     Promise.resolve(ResultExtensions.ok(savedDraft(revision + 1, (next) => Object.assign(next, copyOf(snapshot))))),
@@ -382,6 +382,7 @@ describe('requests a change costs', () => {
   it('lists a published release without reading the record again', async () => {
     await open();
     const reads = api.get.mock.calls.length;
+    api.releases.mockResolvedValue(releasePage([listedRelease(7, { isLive: true })]));
     api.publish.mockResolvedValue(
       ResultExtensions.ok({
         id: 'release',
@@ -401,7 +402,7 @@ describe('requests a change costs', () => {
     expect(wrapper.text()).toContain('Release 7 · Live');
     expect(wrapper.get('textarea').element.value).toBe('');
     expect(api.get).toHaveBeenCalledTimes(reads);
-    expect(api.releases).toHaveBeenCalledTimes(1);
+    expect(api.releases).toHaveBeenCalledTimes(2);
   });
 
   it('never serializes the whole record while someone types', async () => {

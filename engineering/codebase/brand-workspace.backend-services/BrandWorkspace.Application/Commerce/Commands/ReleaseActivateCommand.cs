@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace BrandWorkspace.Application.Commerce.Commands;
 
 /// <summary>Represents a command to make an earlier, unwithdrawn release the live one.</summary>
-public sealed record ReleaseActivateCommand : ICommand<AppResult<CommerceRelease>>
+public sealed record ReleaseActivateCommand : ICommand<AppResult<CommerceReleaseSummary>>
 {
     /// <summary>Gets the caller's resolved organization membership.</summary>
     public required OrganizationAccess Access { get; init; }

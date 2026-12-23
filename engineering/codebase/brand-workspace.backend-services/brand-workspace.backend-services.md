@@ -62,7 +62,8 @@ reach PostgreSQL ten times, two seconds apart. Migration `015` adds the query in
 the serving release: indexes build concurrently and constraints are validated after they are added. Stored rows that
 break a bound stop it before it changes anything, naming each rule; a stopped run is safe to run again. Its foreign-key
 step takes both tables at once or tries again, 20 seconds in each of the runner's three attempts, so it never deadlocks
-with a publish or a withdrawal.
+with a publish or a withdrawal. Migration `016` also runs beside the serving release: it records who made a release live
+again and when, and keeps each design's public address beside it, which a trigger follows whichever release saves.
 The worker never applies Desk's schema and refuses to start before it exists; the executing worker
 installs the job queue's own schema (Hangfire's idempotent installer) as it builds its storage.
 The API serves HTTPS `8264` only (Ocharo's HTTPS-only override; `8265` stays reserved);
@@ -154,7 +155,9 @@ unsupported image type and 502 for a call WoD Files refused. An unreachable or f
 one 504 and a unique violation 409. Dictionary keys travel as written, so size labels such as `XL` keep their case; the commerce draft reads
 `{}` before its first save, and the public brand routes answer their payload bare, as Marketing and Blog read it.
 The lists of designs, drafts, preparation images, suppliers and supplier media send `X-Total-Count`, the size of the
-whole list; designs, suppliers and supplier media take `limit` and `offset`. A design in the list carries
+whole list; designs, suppliers and supplier media take `limit` and `offset`, and so does the list of a brand's releases
+(50 by default, 100 at most). `GET …/design-documents?search=` finds designs whose title or public address contains the
+text, in any case and up to 160 characters; its `X-Total-Count` counts what it found. A design in the list carries
 `cover { background, brandId, imageSha256 }` from its first active page. A publish that would take something off the
 public site answers 409 with `reason: "publication_would_remove"`
 ([catalogue outputs](../../architecture/catalogue-outputs.md#preparation-release-and-history)).
@@ -240,6 +243,8 @@ migration manifest (`engineering/deployment/files-migration.yml`, wave 3) gives 
 - migration `012-files` adds `file_id` beside each `bytes` column and drops its `NOT NULL`. The immutable preparation rows
   never change: a row stored before Files gets its file id in an insert-only `media_files` or `export_files` record.
 - the commerce attach references the preparation image's file instead of copying its bytes.
+- a supplier upload checks its supplier before Files takes the bytes. The same bytes again answer the stored row, even
+  while Files is down: its reference is taken again when Files answers within ten seconds, else at the next upload.
 - after the start, a background run fills file ids for rows stored before Files: a `desk` file in Files with the row's
   SHA-256 and its own reference. It stops after `Files:BackfillTimeout`; until filled, a row reads its PostgreSQL bytes,
   and an unreachable Files never holds the start back.
@@ -282,3 +287,4 @@ Source-generated, each with an id of its own; a new event takes the next free id
 | 8321 | Files backfill | Information | file ids filled, rows still waiting |
 | 8322 | Files backfill | Warning | the run stopped on a failure or its time bound |
 | 8340 | Sourcing import (8340-8359) | Error | the import stopped at an item |
+| 8360 | Sourcing media (8360-8379) | Warning | a stored file was answered without its reference in WoD Files |

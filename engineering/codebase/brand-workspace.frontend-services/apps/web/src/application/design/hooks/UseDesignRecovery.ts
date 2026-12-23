@@ -91,10 +91,11 @@ export function useDesignRecovery(
     timer = undefined;
     if (supported.value) write();
   }
-  function write(): void {
-    if (!storage || !enabled.value || pending || disposed) return;
+  /** Writes the edits; `isOnce` writes them with recovery switched off too, and leaves it off. */
+  function write(isOnce = false): void {
+    if (!storage || !(enabled.value || isOnce) || pending || disposed) return;
     try {
-      if (!storage.enabled()) {
+      if (!isOnce && !storage.enabled()) {
         const probed = storage.probe();
         if (!probed.ok) {
           fail(probed.failure);
@@ -247,12 +248,14 @@ export function useDesignRecovery(
     }
   }
   /** Writes the latest edits at once; `false` when this tab does not hold them now. */
-  function keep(): boolean {
-    capture();
-    return enabled.value && ownedToken !== null && !error.value;
+  function keep(isOnce = false): boolean {
+    clearTimeout(timer);
+    timer = undefined;
+    if (supported.value) write(isOnce);
+    return ownedToken !== null && !error.value;
   }
-  // The document is replaced when the organization changes elsewhere; what recovery holds outlives that.
-  useWorkKeeper(keep);
+  // The document is replaced when the session ends or the organization changes; what this tab holds outlives that.
+  useWorkKeeper(() => keep(true));
   const flushHidden = () => {
     if (document.visibilityState === 'hidden') flush();
   };

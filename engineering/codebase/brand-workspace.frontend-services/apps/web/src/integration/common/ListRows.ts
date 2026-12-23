@@ -1,6 +1,12 @@
 import type { ApiFailure, ApiResponseValue } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
+/** Which rows of a list one request asks for. */
+export interface ListPage {
+  readonly limit: number;
+  readonly offset: number;
+}
+
 /** One page of a list, and the size of the whole list; `null` when the answer names none. */
 export interface ListRows<T> {
   readonly items: T[];

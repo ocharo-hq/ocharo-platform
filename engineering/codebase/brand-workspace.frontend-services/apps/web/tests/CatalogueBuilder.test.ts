@@ -1,14 +1,17 @@
-import { chooseDeskValue } from './helpers/DeskSelect';
+import { listedRelease, releaseOf, releasePage } from './helpers/Commerce';
+import { chooseDeskValue, deskSelect } from './helpers/DeskSelect';
 import { deskCache } from './helpers/DeskPlugins';
 import { computed, ref } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { emptyCopy, initialCommerce } from '@/domain/common/models/Commerce';
 import CatalogueBuilder from '@/presentation/design/catalogue/CatalogueBuilder.vue';
-const api = vi.hoisted(() => ({ get: vi.fn(), releases: vi.fn(), image: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), releases: vi.fn(), release: vi.fn(), image: vi.fn() }));
 vi.mock('@/integration/common/CommerceApi', () => ({ createCommerceApi: () => api }));
 let wrapper: VueWrapper;
 afterEach(() => wrapper?.unmount());
@@ -60,7 +63,7 @@ function fixture() {
 beforeEach(() => {
   vi.clearAllMocks();
   api.get.mockResolvedValue(ResultExtensions.ok(fixture()));
-  api.releases.mockResolvedValue(ResultExtensions.ok([]));
+  api.releases.mockResolvedValue(releasePage([]));
   api.image.mockReturnValue('/image');
 });
 function mountBuilder() {
@@ -98,20 +101,11 @@ describe('catalogue selection workflow', () => {
     expect(pages[0]?.catalogueSource).toMatchObject({ revision: 5, layout: 'collage' });
   });
   it('uses the selected immutable release and resets stale selection', async () => {
-    const draft = fixture();
-    api.releases.mockResolvedValue(
-      ResultExtensions.ok([
-        {
-          ...draft,
-          id: 'release',
-          revision: 1,
-          sourceRevision: 3,
-          publishedAt: '2026-09-28',
-          withdrawnAt: null,
-          isLive: true,
-          note: 'Reviewed',
-        },
-      ]),
+    api.releases.mockResolvedValue(releasePage([listedRelease(1, { id: 'release', isLive: true })]));
+    api.release.mockResolvedValue(
+      ResultExtensions.ok(
+        releaseOf(1, { id: 'release', brandId: brand, sourceRevision: 3, snapshot: fixture().snapshot }),
+      ),
     );
     mountBuilder();
     await flushPromises();
@@ -125,6 +119,62 @@ describe('catalogue selection workflow', () => {
       .trigger('click');
     const pages = wrapper.emitted('pages')?.[0]?.[0] as Array<{ catalogueSource: { revision: number } }>;
     expect(pages[0]?.catalogueSource.revision).toBe(3);
+  });
+  it('reads the products of the picked release only, and says when it cannot', async () => {
+    const notify = vi.spyOn(feedbackBus, 'notify');
+    api.releases.mockResolvedValue(releasePage([listedRelease(2), listedRelease(1)]));
+    api.release.mockResolvedValue(
+      ResultExtensions.fail(ApiFailureFactory.create('http', { status: 404, headers: new Headers() })),
+    );
+    mountBuilder();
+    await flushPromises();
+    expect(api.release).not.toHaveBeenCalled();
+    await chooseDeskValue(wrapper, 'Product source', 'release-1');
+    expect(api.release.mock.calls.map((call) => call.slice(0, 3))).toEqual([[org, brand, 'release-1']]);
+    expect(wrapper.find('.product-choice').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Saved products unavailable');
+    expect(notify).toHaveBeenCalledOnce();
+
+    api.release.mockResolvedValue(ResultExtensions.ok(releaseOf(1, { snapshot: fixture().snapshot })));
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Refresh')!
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.find('.product-choice').exists()).toBe(true);
+
+    await chooseDeskValue(wrapper, 'Product source', 'draft');
+    expect(wrapper.find('.product-choice').exists()).toBe(true);
+  });
+  it('offers older releases when the first page is not all of them, and no withdrawn one', async () => {
+    const values = () =>
+      (deskSelect(wrapper, 'Product source').props('options') as { value: string }[]).map(({ value }) => value);
+    const older = () => wrapper.findAll('button').find((item) => item.text() === 'Show older releases');
+    api.releases.mockImplementation((_org: string, _brand: string, { offset }: { offset: number }) =>
+      Promise.resolve(
+        offset
+          ? releasePage([listedRelease(1)], 3)
+          : releasePage([listedRelease(3), listedRelease(2, { withdrawnAt: '2026-10-02T00:00:00Z' })], 3),
+      ),
+    );
+    mountBuilder();
+    await flushPromises();
+    expect(values()).toEqual(['draft', 'release-3']);
+    await older()!.trigger('click');
+    await flushPromises();
+    expect(values()).toEqual(['draft', 'release-3', 'release-1']);
+    expect(older()).toBeUndefined();
+
+    // The first page alone comes back; what was picked stays in the list.
+    api.release.mockResolvedValue(ResultExtensions.ok(releaseOf(1, { snapshot: fixture().snapshot })));
+    await chooseDeskValue(wrapper, 'Product source', 'release-1');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Refresh')!
+      .trigger('click');
+    await flushPromises();
+    expect(values()).toEqual(['draft', 'release-3', 'release-1']);
+    expect(older()).toBeDefined();
   });
   it('retains the selection while explaining missing image choices', async () => {
     mountBuilder();

@@ -5,6 +5,7 @@ using BrandWorkspace.Api.Foundation.Extensions;
 using BrandWorkspace.Api.Foundation.Filters;
 using BrandWorkspace.Application.DesignDocuments.Commands;
 using BrandWorkspace.Application.DesignDocuments.Queries;
+using BrandWorkspace.Application.Foundation.Constants;
 using BrandWorkspace.Domain.DesignDocuments.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,10 +23,11 @@ namespace BrandWorkspace.Api.DesignDocuments.Controllers;
 [OrganizationAccess]
 public sealed class DesignDocumentsController(ISender sender) : ControllerBase
 {
-    /// <summary>Gets the documents of a kind, a page at a time, without their snapshots.</summary>
+    /// <summary>Gets the documents of a kind, or those a search finds, a page at a time, without snapshots.</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? kind,
+        [FromQuery] string? search,
         [FromQuery] bool? includeArchived,
         [FromQuery] int? limit,
         [FromQuery] int? offset,
@@ -35,8 +37,9 @@ public sealed class DesignDocumentsController(ISender sender) : ControllerBase
         {
             Access = OrganizationAccessFilter.GetAccess(HttpContext),
             Kind = kind,
+            SearchText = search,
             IncludeArchived = includeArchived ?? false,
-            Limit = limit ?? 50,
+            Limit = limit ?? ListPageConstants.DefaultLimit,
             Offset = offset ?? 0,
         }, cancellationToken);
         return result.Match<IActionResult>(
@@ -129,7 +132,7 @@ public sealed class DesignDocumentsController(ISender sender) : ControllerBase
         {
             Access = OrganizationAccessFilter.GetAccess(HttpContext),
             DocumentId = documentId,
-            Limit = limit ?? 50,
+            Limit = limit ?? ListPageConstants.DefaultLimit,
             Offset = offset ?? 0,
         }, cancellationToken);
         return result.Match<IActionResult>(

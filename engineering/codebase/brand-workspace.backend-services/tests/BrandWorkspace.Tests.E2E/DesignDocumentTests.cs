@@ -257,7 +257,7 @@ public sealed class DesignDocumentTests(PreparationDatabaseFixture fixture) : IC
         using var large = new StringContent(oversized, Encoding.UTF8, "application/json");
         using HttpResponseMessage tooLarge = await client.PostAsync(path, large);
         tooLarge.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
-        (await Service().GetDocumentsAsync(owner, null, true, 50, 0, Token)).Items.Should().BeEmpty();
+        (await Service().GetDocumentsAsync(owner, null, null, true, 50, 0, Token)).Items.Should().BeEmpty();
     }
 
     private DesignDocumentService Service()

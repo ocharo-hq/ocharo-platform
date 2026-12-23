@@ -5,6 +5,7 @@ using BrandWorkspace.Application.DesignDocuments.Repositories;
 using BrandWorkspace.Application.Foundation.Errors;
 using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.DesignDocuments.Models;
+using BrandWorkspace.Persistence.Foundation.Extensions;
 using Dapper;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -24,6 +25,7 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
     public async Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         Guid organizationId,
         string? kind,
+        string? searchText,
         bool includeArchived,
         int limit,
         int offset,
@@ -39,6 +41,7 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
             WHERE d.organization_id=@organizationId
                 AND (@kind::text IS NULL OR d.kind=@kind)
                 AND (@includeArchived OR NOT r.archived)
+                AND (@search::text IS NULL OR r.title ILIKE @search ESCAPE '\' OR d.slug ILIKE @search ESCAPE '\')
             """;
         const string countSql = $"SELECT count(*)::int {current}";
         // The page is cut first, then each of its snapshots is taken apart once (OFFSET 0 keeps the parts together).
@@ -92,6 +95,7 @@ public sealed class DesignDocumentRepository(IDbConnectionFactory connectionFact
         {
             organizationId,
             kind,
+            search = searchText?.ToContainsPattern(),
             includeArchived,
             limit,
             offset,

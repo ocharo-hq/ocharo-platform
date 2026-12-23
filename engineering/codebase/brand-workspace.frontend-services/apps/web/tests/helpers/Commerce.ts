@@ -15,10 +15,13 @@ import {
   type CatalogueEdition,
   type CommerceDraft,
   type CommerceRelease,
+  type CommerceReleaseSummary,
   type CommerceSnapshot,
   type Product,
 } from '@/domain/common/models/Commerce';
 import CommercePage from '@/presentation/commerce/pages/CommercePage.vue';
+
+import { stubLayout } from './Layout';
 
 /** A product with English wording and nothing else decided. */
 export function productNamed(id: string, name: string): Product {
@@ -65,8 +68,8 @@ export const libraryImage = (id = 'media', sha256 = 'a'.repeat(64)) => ({
   createdAtUtc: '2026-09-29T00:00:00Z',
 });
 
-/** A release of the brand; the first argument is its number. */
-export const releaseOf = (revision: number, change: Partial<CommerceRelease> = {}): CommerceRelease => ({
+/** @internal What a release says of itself, listed or read alone. */
+const releaseNumbered = (revision: number) => ({
   id: `release-${revision}`,
   brandId: 'brand',
   revision,
@@ -75,9 +78,24 @@ export const releaseOf = (revision: number, change: Partial<CommerceRelease> = {
   note: `Note ${revision}`,
   withdrawnAt: null,
   isLive: false,
+});
+
+/** A release of the brand with what it published; the first argument is its number. */
+export const releaseOf = (revision: number, change: Partial<CommerceRelease> = {}): CommerceRelease => ({
+  ...releaseNumbered(revision),
   snapshot: savedDraft().snapshot,
   ...change,
 });
+
+/** A release as the brand's history lists it. */
+export const listedRelease = (
+  revision: number,
+  change: Partial<CommerceReleaseSummary> = {},
+): CommerceReleaseSummary => ({ ...releaseNumbered(revision), activatedAt: null, activatedBy: null, ...change });
+
+/** One page of releases as the API client answers it, with the size of the whole list. */
+export const releasePage = (items: CommerceReleaseSummary[], total: number = items.length) =>
+  ResultExtensions.ok({ items, total });
 
 /** An edition prepared for the brand and waiting for approval. */
 export const editionOf = (id: string, change: Partial<CatalogueEdition> = {}): CatalogueEdition => ({
@@ -122,6 +140,7 @@ export interface CommercePageOptions {
 
 /** Mounts Products & releases over a stubbed session and library, and waits for its first reads. */
 export async function openCommerce(options: CommercePageOptions = {}) {
+  stubLayout();
   const access = {
     busy: ref(false),
     session: ref({ csrfToken: 'token', sessionId: 'session' }),

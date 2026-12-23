@@ -26,18 +26,20 @@ const RecheckTimeoutMs = 10_000;
 /** @internal The one notice of a session recheck outage. */
 const SessionStaleNoticeId = 'session-stale';
 
-/** @internal What a tab notes, for its reload, about unsaved work when the organization changed. */
-const OrganizationChangedKey = 'ocharo.desk.organization-changed';
+/** @internal What a tab notes, for its reload, about the work that was not saved when its page was replaced. */
+const UnsavedWorkKey = 'ocharo.desk.unsaved-work';
 
 /** @internal The note itself; it speaks only to the person it is about. */
-interface OrganizationChanged {
+interface UnsavedWork {
   readonly person: string;
   readonly kept: boolean;
+  /** What replaced the page. */
+  readonly cause: 'session' | 'organization';
 }
 
 /** @internal Writes the note into the page's own history entry, which a reload keeps even when storage is refused. */
-const writeOrganizationChanged = (note: OrganizationChanged | null): void =>
-  window.history.replaceState({ ...window.history.state, [OrganizationChangedKey]: note }, '');
+const writeUnsavedWork = (note: UnsavedWork | null): void =>
+  window.history.replaceState({ ...window.history.state, [UnsavedWorkKey]: note }, '');
 
 /** Reads the reason the API authored for a refused request; access refusals and every other failure give `null`. */
 export function failureDetail(error: ApiFailure): string | null {
@@ -106,12 +108,14 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   const invalidated = ref(false);
   const pendingWrites = ref(0);
   const dirty = ref(false);
+  /** What the sign-in page says about the work this tab had not saved: it was kept, or lost; `null` says nothing. */
+  const unsavedWork = ref<'kept' | 'lost' | null>(null);
   const channel = createSyncChannel<string>('brand-workspace.auth');
   const controller = new AbortController();
   let disposed = false;
   // The first current 401 of a signed-in session expires it once; the reloaded address is where sign-in returns.
   const bridge = createAuthBridge<Session>({ getIdentity: (user) => user.sessionId ?? user.user?.id });
-  const unsubscribeExpired = bridge.subscribeExpired(() => invalidate());
+  const unsubscribeExpired = bridge.subscribeExpired(() => endSession());
   const transport: SessionTransport = { scope: bridge.scope, onUnauthorized: bridge.onUnauthorized };
   const api = createWorkspaceApi(() => session.value?.csrfToken ?? '', transport);
   /** A write is in flight or the document is being replaced; a background recheck never counts. */
@@ -126,7 +130,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
         return result;
       }
       session.value = result.value;
-      sayOrganizationChanged(result.value);
+      sayUnsavedWork(result.value);
       return ResultExtensions.ok(result.value.authenticated ? result.value : null);
     },
   };
@@ -138,6 +142,17 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     dirty.value = false;
     controller.abort();
     navigation.reload();
+  }
+  /** Lets the open pages keep what the signed-in person had not saved, and notes for the reload whether they did. */
+  function keepUnsavedWork(cause: UnsavedWork['cause']): void {
+    const person = session.value?.user?.id;
+    if (person && dirty.value) writeUnsavedWork({ person, kept: keepTypedCopies(), cause });
+  }
+  /** Replaces the page of a session that ended; what it had not saved waits in this tab for the same person. */
+  function endSession(): void {
+    if (invalidated.value) return;
+    keepUnsavedWork('session');
+    invalidate();
   }
   /** Loads this page again without asking; the caller has kept what was not saved. */
   function reload(): void {
@@ -193,7 +208,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     try {
       if (recheckRun.value) await recheckRun.value;
       const result = await operation(AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]));
-      if (!result.ok && result.failure.problem?.code === 'AntiforgeryValidationFailed') invalidate();
+      if (!result.ok && result.failure.problem?.code === 'AntiforgeryValidationFailed') endSession();
       return result;
     } finally {
       pendingWrites.value -= 1;
@@ -208,6 +223,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   /** Sends the browser to sign in at Ocharo's Identity instance, returning to the current address. */
   function signIn(): void {
     if (busy.value || disposed) return;
+    writeUnsavedWork(null);
     navigation.assign(signInPath(safeWorkspaceDestination(window.location.pathname + window.location.search)));
   }
   /** Ends the session here, then sends the browser to end it at the Identity instance. */
@@ -245,38 +261,40 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
       return;
     }
     if (result.value.authenticated !== known.authenticated || result.value.sessionId !== known.sessionId) {
-      invalidate();
+      endSession();
       return;
     }
     if (result.value.organizationId !== known.organizationId) {
-      leaveOrganization(known);
+      keepUnsavedWork('organization');
+      invalidate();
       return;
     }
     session.value = result.value;
     if (sessionStale.value) feedbackBus.dismiss(SessionStaleNoticeId);
     sessionStale.value = false;
   }
-  /** Replaces the page of an organization the same person left elsewhere; its pages keep what is not saved. */
-  function leaveOrganization(known: Session): void {
-    const person = known.user?.id;
-    if (person && dirty.value) writeOrganizationChanged({ person, kept: keepTypedCopies() });
-    invalidate();
-  }
-  /** Says once, after the reload, what became of the unsaved work; another person is told nothing. */
-  function sayOrganizationChanged(current: Session): void {
-    const note = (window.history.state as Record<string, OrganizationChanged | null> | null)?.[OrganizationChangedKey];
-    if (!note) return;
-    writeOrganizationChanged(null);
+  /** Says after the reload what became of the unsaved work; the sign-in page shows it until somebody signs in. */
+  function sayUnsavedWork(current: Session): void {
+    const note = (window.history.state as Record<string, UnsavedWork | null> | null)?.[UnsavedWorkKey];
+    unsavedWork.value = note && !current.authenticated ? (note.kept ? 'kept' : 'lost') : null;
+    if (!note || !current.authenticated) return;
+    writeUnsavedWork(null);
+    // Another person is told nothing.
     if (note.person !== current.user?.id) return;
+    const isSession = note.cause === 'session';
     feedbackBus.notify({
       tone: note.kept ? 'info' : 'warning',
       title: t(note.kept ? 'Unsaved text kept' : 'Unsaved changes lost'),
-      description: t(
-        note.kept
-          ? 'Your organization changed in another window; what you had not saved is kept in this tab and offered again when its organization is open.'
-          : 'Your organization changed in another window, and this page could not keep what you had not saved.',
-      ),
-      id: OrganizationChangedKey,
+      description: note.kept
+        ? isSession
+          ? t('Your session ended; what you had not saved is kept in this tab and offered again where you typed it.')
+          : t(
+              'Your organization changed in another window; what you had not saved is kept in this tab and offered again when its organization is open.',
+            )
+        : isSession
+          ? t('Your session ended, and this page could not keep what you had not saved.')
+          : t('Your organization changed in another window, and this page could not keep what you had not saved.'),
+      id: UnsavedWorkKey,
       durationMs: 30000,
     });
   }
@@ -307,7 +325,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     if (document.visibilityState === 'visible') void recheck();
   }
   const unsubscribe = channel.subscribe((message) => {
-    if (message === 'changed') invalidate();
+    if (message === 'changed') endSession();
   });
   window.addEventListener('beforeunload', beforeUnload);
   window.addEventListener('pageshow', pageshow);
@@ -338,6 +356,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     busy,
     pendingWrites: readonly(pendingWrites),
     dirty: readonly(dirty),
+    unsavedWork: readonly(unsavedWork),
     strategy,
     bridge,
     transport,

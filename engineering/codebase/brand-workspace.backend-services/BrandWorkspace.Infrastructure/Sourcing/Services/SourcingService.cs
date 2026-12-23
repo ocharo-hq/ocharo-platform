@@ -8,6 +8,7 @@ using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Domain.Sourcing.Models;
 using BrandWorkspace.Infrastructure.Files.Services;
+using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -18,13 +19,18 @@ namespace BrandWorkspace.Infrastructure.Sourcing.Services;
 /// lands there once per organization and SHA-256 before its row is stored, and its 480 px variant serves as the
 /// thumbnail (research/files-adoption.md #10, #13).
 /// </summary>
-public sealed class SourcingService(
+public sealed partial class SourcingService(
     ISourcingRepository repository,
     SourcingValidationService validation,
     SourcingMediaInspector inspector,
-    IDeskFileStore files)
+    IDeskFileStore files,
+    TimeProvider time,
+    ILogger<SourcingService> logger)
 {
     public const int NearDuplicateDistance = 6;
+
+    /// <summary>Holds how long an answer about stored media waits for WoD Files.</summary>
+    private static readonly TimeSpan ReferenceWait = TimeSpan.FromSeconds(10);
 
     public Task<ListPage<SupplierSummary>> GetSuppliersAsync(
         OrganizationAccess access,
@@ -196,6 +202,10 @@ public sealed class SourcingService(
         RequireEditor(access);
         if (await KeepMediaAsync(access, media.Content.Sha256, token) is { } existing)
             return Result<SourcingMediaUpload>.Ok(new SourcingMediaUpload(existing, true, []));
+        // Before Files takes the bytes: a row refused after it would leave them held by no record.
+        if (media.SupplierId is { } supplierId
+            && await repository.CheckSupplierAsync(access.OrganizationId, supplierId, token) is Result.Failure outside)
+            return Result<SourcingMediaUpload>.Fail(outside.Error);
         // A person's upload goes with their exchanged token, the import CLI with Desk's own.
         string? fileId = files.IsEnabled
             ? (await files.StoreAsync(
@@ -229,7 +239,7 @@ public sealed class SourcingService(
     public Task<SourcingMedia?> KeepMediaAsync(OrganizationAccess access, string sha256, CancellationToken token)
     {
         RequireEditor(access);
-        return repository.KeepMediaAsync(access.OrganizationId, sha256, Keep(access), token);
+        return repository.KeepMediaAsync(access.OrganizationId, sha256, KeepWhenReachable(access), token);
     }
 
     public Task<Result<SourcingMedia>> UpdateMediaAsync(
@@ -322,6 +332,30 @@ public sealed class SourcingService(
     private SourcingFileAction Keep(OrganizationAccess access) => (fileId, sha256, token) => files.IsEnabled
         ? files.AttachAsync(fileId, DeskFileReference.SourcingMedia(access.OrganizationId, sha256), token)
         : Task.CompletedTask;
+
+    /// <summary>Attaches the reference as <see cref="Keep"/> does; a Files that is down holds no answer back.</summary>
+    /// <remarks>Only a file that is gone still refuses: the stored row has no bytes to answer for.</remarks>
+    private SourcingFileAction KeepWhenReachable(OrganizationAccess access) => async (fileId, sha256, token) =>
+    {
+        using var limit = new CancellationTokenSource(ReferenceWait, time);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(token, limit.Token);
+        try
+        {
+            await Keep(access)(fileId, sha256, wait.Token);
+        }
+        catch (AppException exception) when (exception.Error.Type != AppErrorType.NotFound)
+        {
+            LogReferenceNotTaken(sha256, exception.Error.Type.ToString());
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            LogReferenceNotTaken(sha256, "no answer");
+        }
+    };
+
+    [LoggerMessage(EventId = 8360, Level = LogLevel.Warning,
+        Message = "WoD Files took no reference to stored media {Sha256} ({Reason}); its next upload tries again")]
+    private partial void LogReferenceNotTaken(string sha256, string reason);
 
     private static void RequireEditor(OrganizationAccess access)
     {

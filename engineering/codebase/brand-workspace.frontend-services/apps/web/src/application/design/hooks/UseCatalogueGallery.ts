@@ -17,10 +17,7 @@ import { catalogueMetadata, duplicateCatalogue } from '@/domain/design/catalogue
 
 import { useDesignList } from './UseDesignList';
 
-/**
- * Owns the commands of the catalogue gallery over its paged list; one command runs at a time, and each opening
- * reads the list again, so a card never acts on a revision an editor has replaced. `cards` holds the cards.
- */
+/** Owns the catalogue gallery's list, read again at each opening, and its commands, which run one at a time. */
 export function useCatalogueGallery(
   access: AccessControls,
   workspace: WorkspaceControls,

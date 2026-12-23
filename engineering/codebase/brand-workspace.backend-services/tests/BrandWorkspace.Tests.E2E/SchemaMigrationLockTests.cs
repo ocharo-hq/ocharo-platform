@@ -89,7 +89,7 @@ public sealed class SchemaMigrationLockTests
             failed.Should().BeEmpty(name);
             served.Should().BePositive(name);
             slowest.Should().BeLessThan(4000, $"reads stay open beside {name}");
-            (await AppliedLevelAsync(dataSource)).Should().Be(15, name);
+            (await AppliedLevelAsync(dataSource)).Should().Be(LatestLevel, name);
             await AssertFinishedAsync(dataSource);
         }
     }
@@ -126,7 +126,7 @@ public sealed class SchemaMigrationLockTests
         var result = await migrate;
 
         result.Exit.Should().Be(0, result.Output + result.Error);
-        (await AppliedLevelAsync(dataSource)).Should().Be(15);
+        (await AppliedLevelAsync(dataSource)).Should().Be(LatestLevel);
         await AssertFinishedAsync(dataSource);
     }
 

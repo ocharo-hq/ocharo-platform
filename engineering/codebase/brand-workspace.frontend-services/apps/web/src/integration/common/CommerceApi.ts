@@ -5,6 +5,7 @@ import {
   isCommerceSnapshot,
   type CommerceDraft,
   type CommerceRelease,
+  type CommerceReleaseSummary,
   type CommerceSnapshot,
   type CreativeInput,
   type CreativeImport,
@@ -13,6 +14,7 @@ import {
 } from '@/domain/common/models/Commerce';
 import { eachWithNulls, memberWithNulls, withNulls } from '@/integration/common/WireNulls';
 import { isRecord, isRevision } from '@/domain/common/WireGuards';
+import { withTotal, type ListPage } from './ListRows';
 import { formBytes, limitedSignal } from './RequestLimits';
 /** @internal Restores the null members the wire leaves out, then checks the result. */
 function decode<T>(guard: (v: unknown) => v is T, normalize: (v: unknown) => unknown = (v) => v): ApiDecoder<T> {
@@ -75,15 +77,14 @@ const snapshotWithNulls = (v: unknown) =>
   });
 const draftWithNulls = (v: unknown) => memberWithNulls(v, 'snapshot', snapshotWithNulls);
 const releaseWithNulls = (v: unknown) => memberWithNulls(withNulls(v, ['withdrawnAt']), 'snapshot', snapshotWithNulls);
+const summaryWithNulls = (v: unknown) => withNulls(v, ['withdrawnAt', 'activatedAt', 'activatedBy']);
 const creativeWithNulls = (v: unknown) => memberWithNulls(v, 'input', (input) => withNulls(input, ['productId']));
 const draft = (v: unknown): v is CommerceDraft =>
   isRecord(v) && typeof v.brandId === 'string' && isRevision(v.revision) && isCommerceSnapshot(v.snapshot);
+const releaseSummary = (v: unknown): v is CommerceReleaseSummary =>
+  isRecord(v) && typeof v.id === 'string' && Number.isSafeInteger(v.revision) && typeof v.isLive === 'boolean';
 const release = (v: unknown): v is CommerceRelease =>
-  isRecord(v) &&
-  typeof v.id === 'string' &&
-  Number.isSafeInteger(v.revision) &&
-  typeof v.isLive === 'boolean' &&
-  isCommerceSnapshot(v.snapshot);
+  releaseSummary(v) && 'snapshot' in v && isCommerceSnapshot(v.snapshot);
 const creative = (v: unknown): v is CreativeImport =>
   isRecord(v) && typeof v.id === 'string' && isRecord(v.input) && typeof v.status === 'string';
 /** @internal Reads the draft envelope: `data` is left out before the first save. */
@@ -122,13 +123,22 @@ export function createCommerceApi(csrf: () => string, session: SessionTransport 
         body: { slug },
         decode: decode(draft, draftWithNulls),
       }),
-    releases: (o: string, b: string, signal: AbortSignal) =>
-      client.get(`${path(o, b)}/releases`, {
+    /** Reads one page of a brand's releases, the last one first, and how many there are. */
+    releases: async (o: string, b: string, { limit, offset }: ListPage, signal: AbortSignal) =>
+      withTotal(
+        await client.detailed.get(`${path(o, b)}/releases?limit=${limit}&offset=${offset}`, {
+          signal: limitedSignal(signal),
+          decode: decode(
+            (v): v is CommerceReleaseSummary[] => Array.isArray(v) && v.every(releaseSummary),
+            (v) => eachWithNulls(v, summaryWithNulls),
+          ),
+        }),
+      ),
+    /** Reads one release with what it published. */
+    release: (o: string, b: string, id: string, signal: AbortSignal) =>
+      client.get(`${path(o, b)}/releases/${encodeURIComponent(id)}`, {
         signal: limitedSignal(signal),
-        decode: decode(
-          (v): v is CommerceRelease[] => Array.isArray(v) && v.every(release),
-          (v) => eachWithNulls(v, releaseWithNulls),
-        ),
+        decode: decode(release, releaseWithNulls),
       }),
     publish: (o: string, b: string, input: PublishInput, signal: AbortSignal) =>
       client.post(`${path(o, b)}/releases`, {
@@ -140,7 +150,7 @@ export function createCommerceApi(csrf: () => string, session: SessionTransport 
     activate: (o: string, b: string, id: string, signal: AbortSignal) =>
       client.post(`${path(o, b)}/releases/${encodeURIComponent(id)}/activate`, {
         ...write(signal),
-        decode: decode(release, releaseWithNulls),
+        decode: decode(releaseSummary, summaryWithNulls),
       }),
     withdraw: (o: string, b: string, id: string, reason: string, signal: AbortSignal) =>
       client.post(`${path(o, b)}/releases/${encodeURIComponent(id)}/withdraw`, {

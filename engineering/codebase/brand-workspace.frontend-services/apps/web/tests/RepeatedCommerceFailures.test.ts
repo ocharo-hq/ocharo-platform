@@ -10,7 +10,9 @@ import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { initialCommerce } from '@/domain/common/models/Commerce';
 import CommercePage from '@/presentation/commerce/pages/CommercePage.vue';
 
+import { listedRelease, releasePage } from './helpers/Commerce';
 import { chooseDeskValue } from './helpers/DeskSelect';
+import { stubLayout } from './helpers/Layout';
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -22,15 +24,6 @@ const api = vi.hoisted(() => ({
 vi.mock('@/integration/common/CommerceApi', () => ({ createCommerceApi: () => api }));
 
 const refused = () => ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 503 })));
-const release = {
-  id: 'release',
-  revision: 1,
-  sourceRevision: 3,
-  publishedAt: '2026-09-29T00:00:00Z',
-  note: 'First',
-  withdrawnAt: null,
-  isLive: true,
-};
 
 let wrapper: VueWrapper;
 beforeEach(() => {
@@ -42,7 +35,8 @@ beforeEach(() => {
       updatedAt: '2026-09-29',
     }),
   );
-  api.releases.mockResolvedValue(ResultExtensions.ok([release]));
+  stubLayout();
+  api.releases.mockResolvedValue(releasePage([listedRelease(1, { id: 'release', isLive: true })]));
   api.attach.mockResolvedValue(refused());
   api.withdraw.mockResolvedValue(refused());
 });

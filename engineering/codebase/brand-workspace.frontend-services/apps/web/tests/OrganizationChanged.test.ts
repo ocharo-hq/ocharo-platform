@@ -52,8 +52,8 @@ const answers =
   };
 
 let desk: Awaited<ReturnType<typeof openDesk>>;
-const openDraft = async (organizationId: string) => {
-  desk = await openDesk(`/organizations/${organizationId}/drafts/${DraftId}`, answers(organizationId));
+const openDraft = async (organizationId: string, sub = Operator) => {
+  desk = await openDesk(`/organizations/${organizationId}/drafts/${DraftId}`, answers(organizationId), sub);
   await flushPromises();
 };
 const button = (label: string) => desk.wrapper.findAll('button').find((item) => item.text() === label);
@@ -115,13 +115,17 @@ describe('text typed when the organization changes in another window', () => {
     expect(button('Restore the text')).toBeUndefined();
   });
 
-  it('is never kept when another person signed in', async () => {
+  it('is never offered to another person who signed in', async () => {
     await openDraft(Org);
     await fieldControl(desk.wrapper, 'Caption').setValue(Typed);
     current = person('somebody-else', Other);
     await focusWindow();
     expect(desk.access.invalidated.value).toBe(true);
-    expect(sessionStorage).toHaveLength(0);
+    closeForReload();
+
+    await openDraft(Org, 'somebody-else');
+    expect(desk.wrapper.html()).not.toContain(Typed);
+    expect(button('Restore the text')).toBeUndefined();
   });
 });
 
@@ -194,29 +198,39 @@ describe('the reloaded page', () => {
     refused.mockRestore();
   });
 
-  it.each([
-    ['kept while tab recovery holds it', true, 'Unsaved text kept'],
-    ['lost while tab recovery is off', false, 'Unsaved changes lost'],
-  ])('says that a design is %s', async (_, isRecovering, title) => {
-    desk = await openDesignDesk(editorAddress('business-cards', `design=${designId(1)}`), {
-      designs: [savedDesign(1, createCardTemplate('labelled', 'en'), 'Card')],
-      answer: answers(Org),
-    });
-    if (isRecovering) {
-      const enable = button('Enable tab recovery')!;
-      await enable.trigger('click');
-    }
-    await desk.wrapper.get('input[aria-label="Design name"]').setValue('Never saved');
+  /** Renames the open design and finds the operator in another organization, as this tab's reload does. */
+  async function leaveRenamed(name: string): Promise<void> {
+    await desk.wrapper.get('input[aria-label="Design name"]').setValue(name);
     current = person('session', Other);
     await focusWindow();
     expect(desk.access.invalidated.value).toBe(true);
     closeForReload();
-    expect(await said()).toEqual([title]);
-    expect(
-      Object.values({ ...sessionStorage })
-        .join()
-        .includes('Never saved'),
-    ).toBe(isRecovering);
+  }
+  const openCard = async () => {
+    current = person('session', Org);
+    desk = await openDesignDesk(editorAddress('business-cards', `design=${designId(1)}`), {
+      designs: [savedDesign(1, createCardTemplate('labelled', 'en'), 'Card')],
+      answer: answers(Org),
+    });
+  };
+  const stored = () => Object.values({ ...sessionStorage }).join();
+
+  it.each([true, false])('says that a design is kept, with tab recovery %s', async (isRecovering) => {
+    await openCard();
+    if (isRecovering) await button('Enable tab recovery')!.trigger('click');
+    await leaveRenamed('Never saved');
+    expect(await said()).toEqual(['Unsaved text kept']);
+    expect(stored()).toContain('Never saved');
+  });
+
+  it('says that a design is lost while an earlier copy of the tab still waits', async () => {
+    await openCard();
+    await leaveRenamed('The earlier copy');
+    await openCard();
+    await leaveRenamed('Never saved');
+    expect(await said()).toEqual(['Unsaved changes lost']);
+    expect(stored()).toContain('The earlier copy');
+    expect(stored()).not.toContain('Never saved');
   });
 });
 

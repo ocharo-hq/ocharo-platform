@@ -19,7 +19,7 @@ import {
   sessionDecoder,
   signOutDecoder,
 } from './Decoders';
-import { withTotal } from './ListRows';
+import { withTotal, type ListPage } from './ListRows';
 import { limitedSignal } from './RequestLimits';
 
 /** The signed-in session's request lifetime: its scope and the 401 handler that expires it. */
@@ -28,8 +28,11 @@ export type SessionTransport = Pick<ApiClientOptions, 'scope' | 'onUnauthorized'
 /** The BFF route that starts sign-in at Ocharo's Identity instance and returns to a local path. */
 export const signInPath = (returnUrl: string) => `/api/identity/sign-in?returnUrl=${encodeURIComponent(returnUrl)}`;
 
-/** The most designs one list answer holds; the API refuses a larger page. */
-export const DesignPageSize = 100;
+/** @internal Writes the values a list is asked with; an empty one is left out. */
+const designQuery = (values: Record<string, string | number | undefined>): string =>
+  new URLSearchParams(
+    Object.entries(values).flatMap(([key, value]) => (value || value === 0 ? [[key, String(value)]] : [])),
+  ).toString();
 
 /** Creates one document's cookie client. Each unsafe request captures its session-bound CSRF token. */
 export function createWorkspaceApi(csrfToken: () => string, session: SessionTransport = {}) {
@@ -44,10 +47,15 @@ export function createWorkspaceApi(csrfToken: () => string, session: SessionTran
   const design = (orgId: string, id?: string) =>
     `${org(orgId)}/design-documents${id ? `/${encodeURIComponent(id)}` : ''}`;
   return {
-    /** Reads one page of a kind's unarchived designs, the last changed first, and how many there are. */
-    getDesigns: async (orgId: string, kind: DesignKind, page: { limit: number; offset: number }, signal: AbortSignal) =>
+    /** Reads one page of the kind's unarchived designs `search` finds, the last changed first, and their number. */
+    getDesigns: async (
+      orgId: string,
+      kind: DesignKind,
+      { limit, offset, search }: ListPage & { readonly search?: string },
+      signal: AbortSignal,
+    ) =>
       withTotal(
-        await client.detailed.get(`${design(orgId)}?kind=${kind}&limit=${page.limit}&offset=${page.offset}`, {
+        await client.detailed.get(`${design(orgId)}?${designQuery({ kind, limit, offset, search })}`, {
           ...request(signal),
           decode: designListDecoder,
         }),

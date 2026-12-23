@@ -11,17 +11,18 @@ namespace BrandWorkspace.Infrastructure.Commerce.CommandHandlers;
 
 /// <summary>Handles <see cref="ReleaseActivateCommand"/>.</summary>
 public sealed class ReleaseActivateCommandHandler(ICommerceRepository repository)
-    : ICommandHandler<ReleaseActivateCommand, AppResult<CommerceRelease>>
+    : ICommandHandler<ReleaseActivateCommand, AppResult<CommerceReleaseSummary>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<CommerceRelease>> HandleAsync(
+    public async ValueTask<AppResult<CommerceReleaseSummary>> HandleAsync(
         ReleaseActivateCommand request,
         CancellationToken cancellationToken)
     {
         if (!request.Access.CanApprove)
-            return AppResult<CommerceRelease>.Fail(DeskErrors.Forbidden("Owner approval is required."));
-        Result<CommerceRelease> release = await repository.ActivateAsync(
+            return AppResult<CommerceReleaseSummary>.Fail(DeskErrors.Forbidden("Owner approval is required."));
+        Result<CommerceReleaseSummary> release = await repository.ActivateAsync(
             request.Access.OrganizationId,
+            request.Access.UserId,
             request.BrandId,
             request.ReleaseId,
             cancellationToken);

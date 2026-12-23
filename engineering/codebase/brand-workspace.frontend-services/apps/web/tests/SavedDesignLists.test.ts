@@ -53,11 +53,16 @@ describe('the catalogue gallery', () => {
     expect(new Set(titles()).size).toBe(titles().length);
   });
 
-  it('finds a catalogue beyond the largest page the API gives', async () => {
+  it('asks the server once for what a search finds, however many catalogues there are', async () => {
     desk = await openDesignDesk(editorAddress('catalogue'), { designs: catalogues(130) });
+    await desk.wrapper.get('.search input').setValue(' season 12 & 50%');
+    await vi.waitFor(() => expect(desk!.wrapper.text()).toContain('No catalogues match this search.'));
     await desk.wrapper.get('.search input').setValue('season 128');
     await vi.waitFor(() => expect(titles()).toEqual(['Season 128']));
-    expect(lists().slice(1)).toEqual(['limit=100&offset=0', 'limit=100&offset=100']);
+    expect(lists().slice(1)).toEqual([
+      'limit=24&offset=0&search=season+12+%26+50%25',
+      'limit=24&offset=0&search=season+128',
+    ]);
     await desk.wrapper.get('.search input').setValue('winter');
     await vi.waitFor(() => expect(desk!.wrapper.text()).toContain('No catalogues match this search.'));
   });
@@ -117,8 +122,12 @@ describe('the saved designs of an editor', () => {
 
     await desk.press('Show more');
     await vi.waitFor(() => expect(library.findAll('a.saved-design').length).toBeGreaterThan(24));
+    const read = desk.requests.length;
     await library.get('input[type="search"]').setValue('card 59');
     await vi.waitFor(() => expect(library.findAll('a.saved-design')).toHaveLength(1));
+    expect(desk.requests.slice(read).map(({ search }) => search)).toEqual([
+      '?kind=business-card&limit=24&offset=0&search=card+59',
+    ]);
     expect(desk.wrapper.get('.design-heading .quiet-button span').text()).toBe('60');
     expect(desk.wrapper.findAll('.recent-designs a.saved-design')).toHaveLength(3);
   });

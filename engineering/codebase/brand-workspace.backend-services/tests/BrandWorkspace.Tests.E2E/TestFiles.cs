@@ -34,6 +34,9 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
     /// <summary>Gets or sets what runs once a reference is gone, before its caller hears so.</summary>
     public Func<Task>? Released { get; set; }
 
+    /// <summary>Gets or sets what an attach waits for before it answers; the token is its caller's.</summary>
+    public Func<CancellationToken, Task>? Attaching { get; set; }
+
     /// <summary>Puts this tenant behind every Files broker a Desk host resolves.</summary>
     public void Register(IServiceCollection services)
     {
@@ -98,15 +101,19 @@ public sealed class TestFiles : IFileUploadsBroker, IFileStoreBroker, IFileRefer
         return Result<FileModel>.Ok(file);
     }
 
-    public Task<Result> AttachAsync(FileId id, FileReference reference, CancellationToken cancellationToken = default)
+    public async Task<Result> AttachAsync(
+        FileId id,
+        FileReference reference,
+        CancellationToken cancellationToken = default)
     {
+        if (Attaching is { } attaching) await attaching(cancellationToken);
         if (Outage is { } outage)
-            return Task.FromResult(Result.Fail(outage));
+            return Result.Fail(outage);
         if (!files.ContainsKey(id))
-            return Task.FromResult(Result.Fail(AppErrorFactory.NotFound("No such file.")));
+            return Result.Fail(AppErrorFactory.NotFound("No such file."));
         var bag = references.GetOrAdd(id, _ => []);
         if (!bag.Contains(reference)) bag.Add(reference);
-        return Task.FromResult(Result.Ok());
+        return Result.Ok();
     }
 
     public Task<Result<IReadOnlyList<FileReference>>> ListAsync(

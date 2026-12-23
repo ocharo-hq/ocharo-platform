@@ -19,6 +19,7 @@ public sealed class DesignDocumentGetAllQueryHandler(DesignDocumentService servi
         var documents = await service.GetDocumentsAsync(
             request.Access,
             request.Kind,
+            request.SearchText,
             request.IncludeArchived,
             request.Limit,
             request.Offset,

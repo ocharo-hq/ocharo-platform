@@ -151,6 +151,12 @@ export interface CommerceRelease {
   isLive: boolean;
   snapshot: CommerceSnapshot;
 }
+/** A release as a brand's history lists it, without what it published. */
+export interface CommerceReleaseSummary extends Omit<CommerceRelease, 'snapshot'> {
+  /** When somebody last made it live again; `null` for one only published. */
+  activatedAt: string | null;
+  activatedBy: string | null;
+}
 /** What a publish sends: the draft revision it was reviewed at, and what it may do beyond that draft. */
 export interface PublishInput {
   readonly expectedRevision: number;

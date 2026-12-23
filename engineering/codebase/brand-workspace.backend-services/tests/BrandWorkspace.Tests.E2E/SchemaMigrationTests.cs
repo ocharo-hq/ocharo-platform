@@ -17,7 +17,10 @@ namespace BrandWorkspace.Tests.E2E;
 /// <summary>Every migration applies and rolls back, and <c>015</c> takes a filled 014 database or nothing.</summary>
 public sealed class SchemaMigrationTests
 {
-    private const string Latest = "015-query-indexes-and-commerce-checks";
+    /// <summary>Holds the level a whole run reaches.</summary>
+    internal const int LatestLevel = 16;
+
+    private const string Bounds = "015-query-indexes-and-commerce-checks";
 
     internal static readonly string[] Indexes =
     [
@@ -44,7 +47,7 @@ public sealed class SchemaMigrationTests
         var migrate = await DeskTestHost.MigrateAsync(database.ConnectionString, deployed: true);
 
         migrate.Exit.Should().Be(0, migrate.Output + migrate.Error);
-        (await AppliedLevelAsync(dataSource)).Should().Be(15);
+        (await AppliedLevelAsync(dataSource)).Should().Be(LatestLevel);
         (await ExistingIndexesAsync(dataSource)).Should().BeEquivalentTo(Indexes);
         (await ExistingConstraintsAsync(dataSource)).Should().BeEquivalentTo(Constraints);
 
@@ -108,7 +111,7 @@ public sealed class SchemaMigrationTests
             .Distinct()
             .Order()
             .ToList();
-        ordinals.Should().EndWith(15);
+        ordinals.Should().EndWith(LatestLevel);
 
         foreach (var ordinal in ordinals)
         {
@@ -126,8 +129,8 @@ public sealed class SchemaMigrationTests
         await using var database = await StartDatabaseAsync();
         await using var dataSource = NpgsqlDataSource.Create(database.ConnectionString);
         await ApplyThroughAsync(database.ConnectionString, 15);
-        var apply = await ScriptAsync($"Migrations/{Latest}/Apply.sql");
-        var rollback = await ScriptAsync($"Migrations/{Latest}/Rollback.sql");
+        var apply = await ScriptAsync($"Migrations/{Bounds}/Apply.sql");
+        var rollback = await ScriptAsync($"Migrations/{Bounds}/Rollback.sql");
 
         await RunStatementsAsync(dataSource, apply);
         (await ExistingConstraintsAsync(dataSource)).Should().BeEquivalentTo(Constraints);

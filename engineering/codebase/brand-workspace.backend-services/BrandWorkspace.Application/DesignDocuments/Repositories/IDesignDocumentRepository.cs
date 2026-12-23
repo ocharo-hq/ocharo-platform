@@ -8,10 +8,12 @@ namespace BrandWorkspace.Application.DesignDocuments.Repositories;
 /// <summary>Stores organization-qualified documents with serialized, immutable revision transitions.</summary>
 public interface IDesignDocumentRepository
 {
-    /// <summary>Lists a page of the organization's documents, the latest saved first, and how many there are.</summary>
+    /// <summary>Lists a page of the organization's documents, the latest saved first, and how many match.</summary>
+    /// <remarks><paramref name="searchText"/> is found anywhere in a title or catalogue slug, in any case.</remarks>
     Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         Guid organizationId,
         string? kind,
+        string? searchText,
         bool includeArchived,
         int limit,
         int offset,

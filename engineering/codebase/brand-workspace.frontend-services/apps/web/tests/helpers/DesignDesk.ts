@@ -41,10 +41,13 @@ export interface DesignDeskOptions {
 export async function openDesignDesk(path: string, options: DesignDeskOptions = {}) {
   const store = new Map((options.designs ?? []).map((item) => [item.id, item]));
   const summary = ({ snapshot, ...rest }: DesignDocument) => ({ ...rest, locale: snapshot.locale });
-  /** One page of a kind, the last changed first, with the size of the whole list in its header. */
+  /** One page of what a search finds in a kind, the last changed first, with their number in its header. */
   const listed = (search: string) => {
     const query = new URLSearchParams(search);
-    const kept = [...store.values()].filter((item) => item.kind === query.get('kind') && !item.archived);
+    const text = query.get('search')?.toLowerCase() ?? '';
+    const found = ({ title, snapshot }: DesignDocument) =>
+      [title, snapshot.catalogue?.slug ?? ''].some((value) => value.toLowerCase().includes(text));
+    const kept = [...store.values()].filter((item) => item.kind === query.get('kind') && !item.archived && found(item));
     const items = kept.sort((one, other) => other.updatedAtUtc.localeCompare(one.updatedAtUtc)).map(summary);
     const from = Number(query.get('offset') ?? 0);
     return Response.json(

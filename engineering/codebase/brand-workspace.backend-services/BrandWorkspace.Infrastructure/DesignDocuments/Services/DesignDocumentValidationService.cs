@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Constants;
 using BrandWorkspace.Application.Foundation.Errors;
 using System.Text;
 using BrandWorkspace.Application.Commerce.Models;
@@ -19,6 +20,7 @@ public sealed class DesignDocumentValidationService
     public const int MaximumNodes = 20000;
     public const int MaximumCollectionItems = 2000;
     public const int MaximumStringLength = 65536;
+    public const int MaximumTitleLength = 160;
 
     public string ValidateKind(string? kind)
     {
@@ -29,7 +31,7 @@ public sealed class DesignDocumentValidationService
 
     public DesignDocumentInput ValidateInput(DesignDocumentInput input)
     {
-        if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 160
+        if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > MaximumTitleLength
             || input.Title.Any(char.IsControl))
             throw Invalid("Title must contain 1 to 160 characters without control characters.");
         if (input.Snapshot.ValueKind != JsonValueKind.Object)
@@ -60,8 +62,18 @@ public sealed class DesignDocumentValidationService
 
     public void ValidatePage(int limit, int offset)
     {
-        if (limit is < 1 or > 100 || offset is < 0 or > 1000000)
+        if (limit is < 1 or > ListPageConstants.MaximumLimit || offset is < 0 or > ListPageConstants.MaximumOffset)
             throw Invalid("Limit must be 1 to 100 and offset must be 0 to 1000000.");
+    }
+
+    /// <summary>Trims the text a list is searched for; none when it is blank.</summary>
+    public string? ValidateSearch(string? searchText)
+    {
+        if (string.IsNullOrWhiteSpace(searchText)) return null;
+        string text = searchText.Trim();
+        if (text.Length > MaximumTitleLength || text.Any(char.IsControl))
+            throw Invalid("Search must be one line of at most 160 characters.");
+        return text;
     }
 
     private static readonly string[] CopyFields = [

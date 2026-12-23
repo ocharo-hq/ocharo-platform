@@ -1,4 +1,5 @@
 using BrandWorkspace.Application.Commerce.Models;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.Commerce.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -24,10 +25,19 @@ public interface ICommerceRepository
         CancellationToken token,
         bool preserveImportedPrices = false);
 
-    /// <summary>Lists the brand's releases, newest first; not found when the brand is unavailable.</summary>
-    Task<Result<IReadOnlyList<CommerceRelease>>> ReleasesAsync(
+    /// <summary>Lists a page of the brand's releases, newest first; not found when the brand is unavailable.</summary>
+    Task<Result<ListPage<CommerceReleaseSummary>>> ReleasesAsync(
         Guid organizationId,
         Guid brandId,
+        int limit,
+        int offset,
+        CancellationToken token);
+
+    /// <summary>Reads one release with its snapshot, withdrawn or not; not found when the brand has none such.</summary>
+    Task<Result<CommerceRelease>> ReleaseAsync(
+        Guid organizationId,
+        Guid brandId,
+        Guid releaseId,
         CancellationToken token);
 
     /// <summary>Publishes the draft revision, first approving the editions named.</summary>
@@ -43,8 +53,10 @@ public interface ICommerceRepository
         CancellationToken token);
 
     /// <summary>Makes an earlier release the live one; not found when the brand has no such unwithdrawn one.</summary>
-    Task<Result<CommerceRelease>> ActivateAsync(
+    /// <remarks>The person and time are recorded; activating the live release again changes nothing.</remarks>
+    Task<Result<CommerceReleaseSummary>> ActivateAsync(
         Guid organizationId,
+        string actor,
         Guid brandId,
         Guid releaseId,
         CancellationToken token);

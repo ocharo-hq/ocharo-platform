@@ -12,7 +12,15 @@ import {
 } from '@/application/common/hooks/UseFeedback';
 import type { PublishInput } from '@/domain/common/models/Commerce';
 
-import { editionOf, openCommerce, releaseOf, savedDraft, wouldRemove } from './helpers/Commerce';
+import {
+  editionOf,
+  listedRelease,
+  openCommerce,
+  releaseOf,
+  releasePage,
+  savedDraft,
+  wouldRemove,
+} from './helpers/Commerce';
 import { fieldControl, fieldValue } from './helpers/Fields';
 
 const api = vi.hoisted(() => ({
@@ -48,10 +56,10 @@ async function answer(decision: ConfirmationAnswer): Promise<void> {
 beforeEach(() => {
   api.get.mockResolvedValue(ResultExtensions.ok(savedDraft()));
   api.releases.mockResolvedValue(
-    ResultExtensions.ok([
-      releaseOf(3, { isLive: true }),
-      releaseOf(2),
-      releaseOf(1, { withdrawnAt: '2026-10-02T00:00:00Z' }),
+    releasePage([
+      listedRelease(3, { isLive: true }),
+      listedRelease(2),
+      listedRelease(1, { withdrawnAt: '2026-10-02T00:00:00Z' }),
     ]),
   );
   api.publish.mockReset();
@@ -79,7 +87,10 @@ describe('publishing that takes something off the public site', () => {
   beforeEach(async () => {
     await openReleases();
     await fieldControl(page.wrapper, 'Release or withdrawal note').setValue('Autumn');
-    api.publish.mockResolvedValueOnce(wouldRemove(removed)).mockResolvedValueOnce(published());
+    api.publish.mockResolvedValueOnce(wouldRemove(removed)).mockImplementationOnce(() => {
+      api.releases.mockResolvedValue(releasePage([listedRelease(4, { isLive: true }), listedRelease(3)]));
+      return Promise.resolve(published());
+    });
   });
 
   it('names all of it, however long the list is, and publishes only after a yes', async () => {
@@ -179,7 +190,11 @@ describe('the release the public site serves', () => {
     expect(action(3, 'Make live again')).toBeUndefined();
     expect(action(1, 'Make live again')).toBeUndefined();
 
-    api.activate.mockResolvedValue(ResultExtensions.ok(releaseOf(2, { isLive: true })));
+    api.activate.mockResolvedValue(
+      ResultExtensions.ok(
+        listedRelease(2, { isLive: true, activatedAt: '2026-10-05T08:00:00Z', activatedBy: 'Second owner' }),
+      ),
+    );
     await action(2, 'Make live again')!.trigger('click');
     expect(confirmation.value?.message).toContain('release 2');
     expect(api.activate).not.toHaveBeenCalled();
@@ -188,6 +203,8 @@ describe('the release the public site serves', () => {
     expect(row(2).text()).toContain('Live');
     expect(action(3, 'Make live again')).toBeDefined();
     expect(page.wrapper.text()).toContain('Release 2 is live again');
+    expect(row(2).text()).toMatch(/Made live again .*2026.* · Second owner/);
+    expect(row(3).text()).not.toContain('Second owner');
   });
 
   it('stays as it is after a no, and after a refusal, which is said', async () => {
@@ -218,7 +235,7 @@ describe('the release the public site serves', () => {
     await openReleases();
     await fieldControl(page.wrapper, 'Release or withdrawal note').setValue('Wrong copy');
     api.releases.mockResolvedValue(
-      ResultExtensions.ok([releaseOf(3, { withdrawnAt: '2026-10-03T00:00:00Z' }), releaseOf(2)]),
+      releasePage([listedRelease(3, { withdrawnAt: '2026-10-03T00:00:00Z' }), listedRelease(2)]),
     );
     await action(3, 'Withdraw with note')!.trigger('click');
     await flushPromises();

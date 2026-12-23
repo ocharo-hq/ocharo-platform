@@ -93,6 +93,9 @@ public interface ISourcingRepository
 
     Task<SourcingMedia?> FindMediaBySha256Async(Guid organizationId, string sha256, CancellationToken token);
 
+    /// <summary>Tells whether media may name a supplier; invalid for one outside the organization.</summary>
+    Task<Result> CheckSupplierAsync(Guid organizationId, Guid supplierId, CancellationToken token);
+
     /// <summary>Finds media by its bytes and keeps its Files file; none when the organization lacks it.</summary>
     /// <remarks><paramref name="keep"/> runs for a row that names a file, while no delete can take it.</remarks>
     Task<SourcingMedia?> KeepMediaAsync(

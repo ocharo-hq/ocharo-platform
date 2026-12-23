@@ -1,5 +1,7 @@
+import { releasePage } from './helpers/Commerce';
 import { deskSelect } from './helpers/DeskSelect';
 import { fieldControl, fieldValue } from './helpers/Fields';
+import { stubLayout } from './helpers/Layout';
 import { computed, ref } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,7 +35,8 @@ beforeEach(() => {
       updatedAt: '2026-09-29',
     }),
   );
-  api.releases.mockResolvedValue(ResultExtensions.ok([]));
+  stubLayout();
+  api.releases.mockResolvedValue(releasePage([]));
 });
 function page() {
   const access = {

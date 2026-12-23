@@ -7,7 +7,7 @@ import type { AccessControls } from '@/application/common/hooks/UseAccess';
 
 const { t } = useUiLocale();
 
-/** Sends operators to sign in at Ocharo's Identity instance; a failed return names itself. */
+/** Sends operators to sign in at Ocharo's Identity; a failed return and work that was not saved name themselves. */
 defineOptions({ name: 'LoginPage' });
 defineProps<{ access: AccessControls }>();
 const signInFailed = new URLSearchParams(window.location.search).has('signInError');
@@ -35,6 +35,13 @@ const signInFailed = new URLSearchParams(window.location.search).has('signInErro
       <h2 id="signin-title" class="text-2xl font-semibold">{{ t('Operator sign-in') }}</h2>
       <p class="mt-5 leading-7 text-muted-foreground">
         {{ t('Sign in with your phone; the code arrives in Telegram.') }}
+      </p>
+      <p v-if="access.unsavedWork.value" role="status" class="mt-4 rounded-lg bg-muted p-3 text-sm">
+        {{
+          access.unsavedWork.value === 'kept'
+            ? t('Your session ended. What you had not saved is kept in this tab. Sign in again to get it back.')
+            : t('Your session ended, and this page could not keep what you had not saved.')
+        }}
       </p>
       <p v-if="signInFailed" role="alert" class="mt-4 text-sm text-destructive">
         {{ t('Sign-in was not completed. Try again.') }}

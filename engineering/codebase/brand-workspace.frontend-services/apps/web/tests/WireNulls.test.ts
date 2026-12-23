@@ -142,7 +142,7 @@ describe('decoders on the SDK JSON, which leaves null members out', () => {
     expect(snapshot.catalogueEditions?.[0]?.pdfSha256).toBeNull();
   });
 
-  it("restores a release's omitted withdrawal", async () => {
+  it("restores a listed release's omitted withdrawal and activation", async () => {
     respond({
       data: [
         {
@@ -153,22 +153,15 @@ describe('decoders on the SDK JSON, which leaves null members out', () => {
           isLive: false,
           publishedAt: 'x',
           note: '',
-          snapshot: {
-            slug: 'ocharo',
-            identity: { name: 'Ocharo', tagline: {}, descriptor: {}, palette: [], links: [] },
-            logos: {},
-            products: [],
-            collections: [],
-            mediaApprovals: {},
-            verifiedLinkKeys: [],
-            sources: [],
-          },
         },
       ],
     });
-    const result = await createCommerceApi(() => 'token').releases('org', 'b1', signal());
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value[0]?.withdrawnAt).toBeNull();
+    const result = await createCommerceApi(() => 'token').releases('org', 'b1', { limit: 20, offset: 0 }, signal());
+    expect(result.ok && result.value.items[0]).toMatchObject({
+      withdrawnAt: null,
+      activatedAt: null,
+      activatedBy: null,
+    });
   });
 
   it('reads a waiting worker without a heartbeat timestamp', async () => {

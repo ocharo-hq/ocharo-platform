@@ -5,11 +5,12 @@ import { createCommerceApi } from '@/integration/common/CommerceApi';
 import { savedDraft } from './helpers/Commerce';
 
 const signal = () => new AbortController().signal;
-const release = { id: 'release-1', revision: 1, isLive: true, snapshot: savedDraft().snapshot };
+const listed = { id: 'release-1', revision: 1, isLive: true };
+const release = { ...listed, snapshot: savedDraft().snapshot };
 /** Answers every request with `body`, and gives what was sent. */
-function answering(body: unknown, status = 200) {
+function answering(body: unknown, status = 200, headers: Record<string, string> = {}) {
   const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
-    Promise.resolve(Response.json(body, { status })),
+    Promise.resolve(Response.json(body, { status, headers })),
   );
   vi.stubGlobal('fetch', fetch);
   return {
@@ -36,21 +37,35 @@ describe('the release requests', () => {
   });
 
   it('make an earlier release live', async () => {
-    const request = answering({ data: release });
+    const request = answering({ data: { ...listed, activatedBy: 'Second owner' } });
     const result = await createCommerceApi(() => 'token').activate('org', 'brand', 'release-1', signal());
     expect(request.method()).toBe('POST');
     expect(request.url()).toBe('/api/organizations/org/brands/brand/commerce/releases/release-1/activate');
-    expect(result.ok && result.value.id).toBe('release-1');
+    expect(result.ok && result.value).toMatchObject({ id: 'release-1', activatedBy: 'Second owner' });
   });
 
   it('read which release is live from the list, and refuse a list that does not say', async () => {
     const api = createCommerceApi(() => 'token');
-    answering({ data: [{ ...release, isLive: false }, release] });
-    const listed = await api.releases('org', 'brand', signal());
-    expect(listed.ok && listed.value.map((item) => item.isLive)).toEqual([false, true]);
+    const request = answering({ data: [{ ...listed, isLive: false }, listed] }, 200, { 'X-Total-Count': '42' });
+    const page = await api.releases('org', 'brand', { limit: 20, offset: 40 }, signal());
+    expect(request.url()).toBe('/api/organizations/org/brands/brand/commerce/releases?limit=20&offset=40');
+    expect(page.ok && page.value.items.map((item) => item.isLive)).toEqual([false, true]);
+    expect(page.ok && page.value.total).toBe(42);
 
-    answering({ data: [{ ...release, isLive: undefined }] });
-    const refused = await api.releases('org', 'brand', signal());
+    answering({ data: [{ ...listed, isLive: undefined }] });
+    const refused = await api.releases('org', 'brand', { limit: 20, offset: 0 }, signal());
+    expect(!refused.ok && refused.failure.code).toBe('protocol');
+  });
+
+  it('read one release with what it published', async () => {
+    const api = createCommerceApi(() => 'token');
+    const request = answering({ data: release });
+    const read = await api.release('org', 'brand', 'release-1', signal());
+    expect(request.url()).toBe('/api/organizations/org/brands/brand/commerce/releases/release-1');
+    expect(read.ok && read.value.snapshot.slug).toBe('ocharo');
+
+    answering({ data: listed });
+    const refused = await api.release('org', 'brand', 'release-1', signal());
     expect(!refused.ok && refused.failure.code).toBe('protocol');
   });
 });

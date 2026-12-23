@@ -5,7 +5,7 @@ import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { useCatalogueSource } from '@/application/design/hooks/UseCatalogueSource';
-import type { CatalogueLocale, CommerceDraft } from '@/domain/common/models/Commerce';
+import type { CatalogueLocale } from '@/domain/common/models/Commerce';
 import type { CatalogueMediaGroup, DesignPage } from '@/domain/common/models/EditorModels';
 import {
   catalogueLayouts,
@@ -37,23 +37,13 @@ const brandId = ref(props.initialBrandId ?? ''),
   layout = ref<CataloguePageLayout>('product');
 const images = ref<Record<string, string[]>>({}),
   validation = ref('');
-const { draft, releases, isLoaded, loading, failure, refresh, imageOf } = useCatalogueSource(
-  props.access,
-  organizationId,
-  () => brandId.value,
-);
-const source = computed<CommerceDraft | null>(() => {
-  if (releaseId.value === 'draft') return draft.value;
-  const release = releases.value.find((item) => item.id === releaseId.value);
-  return release
-    ? {
-        brandId: release.brandId,
-        revision: release.sourceRevision,
-        snapshot: release.snapshot,
-        updatedAt: release.publishedAt,
-      }
-    : null;
-});
+const { draft, source, releases, hasOlderReleases, showOlderReleases, isLoaded, loading, failure, refresh, imageOf } =
+  useCatalogueSource(
+    props.access,
+    organizationId,
+    () => brandId.value,
+    () => (releaseId.value === 'draft' ? null : releaseId.value),
+  );
 const products = computed(
   () => source.value?.snapshot.products.filter((item) => item.document.status !== 'archived') ?? [],
 );
@@ -81,7 +71,8 @@ watch(
   },
   { immediate: true },
 );
-watch(brandId, () => (releaseId.value = 'draft'));
+// A release is read under its own brand, so none stays picked for the next one.
+watch(brandId, () => (releaseId.value = 'draft'), { flush: 'sync' });
 // Another brand or release sells other photographs, so nothing stays picked.
 watch([brandId, releaseId], () => (images.value = {}));
 watch(mediaGroup, () => {
@@ -159,23 +150,34 @@ function add(): void {
             ...(workspace.brands.value ?? []).map((brand) => ({ value: brand.id, label: brand.name })),
           ]"
       /></label>
-      <label class="field-label"
-        >{{ t('Product source')
-        }}<DeskSelect
-          :label="t('Product source')"
-          v-model="releaseId"
+      <div class="source-field">
+        <label class="field-label"
+          >{{ t('Product source')
+          }}<DeskSelect
+            :label="t('Product source')"
+            v-model="releaseId"
+            :disabled="loading || disabled"
+            :options="[
+              {
+                value: 'draft' as const,
+                label: t('Current saved draft') + (draft ? ` · ${t('Revision')} ${draft.revision}` : ''),
+              },
+              ...releases.map((release) => ({
+                value: release.id,
+                label: t('Published release') + ' ' + release.revision,
+              })),
+            ]"
+        /></label>
+        <button
+          v-if="hasOlderReleases"
+          type="button"
+          class="quiet-button"
           :disabled="loading || disabled"
-          :options="[
-            {
-              value: 'draft' as const,
-              label: t('Current saved draft') + (draft ? ` · ${t('Revision')} ${draft.revision}` : ''),
-            },
-            ...releases.map((release) => ({
-              value: release.id,
-              label: t('Published release') + ' ' + release.revision,
-            })),
-          ]"
-      /></label>
+          @click="showOlderReleases"
+        >
+          {{ t('Show older releases') }}
+        </button>
+      </div>
       <label class="field-label"
         >{{ t('Find products')
         }}<input :aria-label="t('Find products')" v-model="query" :placeholder="t('Name or product ID')"
@@ -303,6 +305,14 @@ p {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+.source-field {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.source-field button {
+  justify-self: start;
 }
 .layout-picker {
   display: grid;

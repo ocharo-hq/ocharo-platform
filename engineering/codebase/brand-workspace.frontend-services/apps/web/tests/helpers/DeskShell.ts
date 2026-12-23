@@ -34,8 +34,8 @@ export type DeskAnswer = (request: DeskRequest) => Response | Promise<Response> 
 export const unanswered = (signal: AbortSignal | null | undefined) =>
   new Promise<Response>((_answer, fail) => signal?.addEventListener('abort', () => fail(signal.reason)));
 
-/** Mounts the signed-in owner's Desk at `path`, as the app renders it once the session is resolved. */
-export async function openDesk(path: string, answer: DeskAnswer = () => undefined) {
+/** Mounts the Desk of a signed-in owner at `path`, as the app renders it once the session is resolved. */
+export async function openDesk(path: string, answer: DeskAnswer = () => undefined, person = Operator) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: 1440 >= Number(query.match(/min-width:\s*(\d+)px/)?.[1] ?? Infinity),
     media: query,
@@ -82,7 +82,7 @@ export async function openDesk(path: string, answer: DeskAnswer = () => undefine
         access = useAccess({ assign: vi.fn(), reload: vi.fn(), router });
         access.session.value = {
           authenticated: true,
-          user: { id: Operator, email: 'operator@example.test', displayName: 'Operator' },
+          user: { id: person, email: 'operator@example.test', displayName: 'Operator' },
           sessionId: 'session',
           csrfToken: 'token',
           organizationId: Org,

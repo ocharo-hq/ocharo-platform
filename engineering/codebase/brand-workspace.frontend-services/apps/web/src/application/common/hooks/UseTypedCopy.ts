@@ -6,7 +6,7 @@ import { isRecord } from '@/domain/common/WireGuards';
 
 import type { AccessControls } from './UseAccess';
 
-/** What someone typed and had not saved when the document was replaced for another organization. */
+/** What someone typed and had not saved when the session ended or the organization changed. */
 export interface TypedCopy<T> {
   readonly value: T;
   /** The saved revision it was typed over; `null` for a record that was not saved yet. */
@@ -41,6 +41,16 @@ export function useWorkKeeper(keep: () => boolean): void {
   onScopeDispose(() => keepers.delete(keep));
 }
 
+/** @internal Names a person's copy of one record in this tab. */
+const copyKey = (person: string, organizationId: string, record: string): string =>
+  `ocharo.desk.typed-copy.v1:${person}:${organizationId}:${record}`;
+
+/** Whether this tab kept unsaved work on a record for the signed-in person. */
+export function hasTypedCopy(access: AccessControls, organizationId: string, record: string): boolean {
+  const person = access.session.value?.user?.id;
+  return !!person && sessionStorageStorageBroker.read<unknown>(copyKey(person, organizationId, record)) !== null;
+}
+
 /** Keeps a page's unsaved work in this tab, under its person and organization, and offers it only to them. */
 export function useTypedCopy<T>(
   access: AccessControls,
@@ -51,7 +61,7 @@ export function useTypedCopy<T>(
   const storageKey = (): string | null => {
     const person = access.session.value?.user?.id;
     const record = place();
-    return person && record ? `ocharo.desk.typed-copy.v1:${person}:${organizationId}:${record}` : null;
+    return person && record ? copyKey(person, organizationId, record) : null;
   };
   const isCopy = (copy: unknown): copy is TypedCopy<T> =>
     isRecord(copy) && (copy.revision === null || typeof copy.revision === 'number') && isValue(copy.value);

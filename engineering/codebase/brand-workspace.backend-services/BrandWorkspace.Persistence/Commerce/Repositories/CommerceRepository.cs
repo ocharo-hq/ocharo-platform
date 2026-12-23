@@ -6,6 +6,7 @@ using BrandWorkspace.Application.Commerce.Repositories;
 using BrandWorkspace.Application.Commerce.Services;
 using BrandWorkspace.Application.Foundation.Constants;
 using BrandWorkspace.Application.Foundation.Errors;
+using BrandWorkspace.Application.Foundation.Models;
 using BrandWorkspace.Domain.Commerce.Models;
 using BrandWorkspace.Persistence.Commerce.Serializers;
 using Dapper;
@@ -21,8 +22,16 @@ namespace BrandWorkspace.Persistence.Commerce.Repositories;
 public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, TimeProvider time, ICommerceRules rules)
     : ICommerceRepository
 {
-    private const string ReleaseColumns =
-        "id,brand_id,revision,source_revision,published_at,note,snapshot::text,withdrawn_at";
+    /// <summary>Holds the read of a brand's releases without their snapshots; a caller adds its conditions.</summary>
+    private const string ReleaseSummaries =
+        """
+        SELECT r.id,r.brand_id,r.revision,r.source_revision,r.published_at,r.note,r.withdrawn_at,r.activated_at,
+            u."DisplayName" AS activated_by,r.id IS NOT DISTINCT FROM p.active_release_id AS is_live
+        FROM commerce.releases r
+        JOIN commerce.profiles p ON p.organization_id=r.organization_id AND p.brand_id=r.brand_id
+        LEFT JOIN access.users u ON u.id=r.activated_by
+        WHERE r.organization_id=@organizationId AND r.brand_id=@brandId
+        """;
 
     private const int MaximumBlobBytes = 15 * 1024 * 1024;
 
@@ -211,27 +220,49 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             token);
     }
 
-    public async Task<Result<IReadOnlyList<CommerceRelease>>> ReleasesAsync(
+    public async Task<Result<ListPage<CommerceReleaseSummary>>> ReleasesAsync(
         Guid organizationId,
         Guid brandId,
+        int limit,
+        int offset,
+        CancellationToken token)
+    {
+        const string countSql =
+            """
+            SELECT count(*)::int FROM commerce.releases
+            WHERE organization_id=@organizationId AND brand_id=@brandId
+            """;
+        const string sql = $"{ReleaseSummaries} ORDER BY r.revision DESC LIMIT @limit OFFSET @offset";
+        var parameters = new { organizationId, brandId, limit, offset };
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        if (await BrandMissingAsync(connection, null, organizationId, brandId, false, token) is { } missing)
+            return Result<ListPage<CommerceReleaseSummary>>.Fail(missing);
+        int total = await connection.ExecuteScalarAsync<int>(Command(countSql, parameters, null, token));
+        IEnumerable<ReleaseRow> rows = await connection.QueryAsync<ReleaseRow>(Command(sql, parameters, null, token));
+        return Result<ListPage<CommerceReleaseSummary>>.Ok(
+            new ListPage<CommerceReleaseSummary>(rows.Select(row => row.ToSummary()).ToList(), total));
+    }
+
+    public async Task<Result<CommerceRelease>> ReleaseAsync(
+        Guid organizationId,
+        Guid brandId,
+        Guid releaseId,
         CancellationToken token)
     {
         const string sql =
-            $"""
-             SELECT {ReleaseColumns},
-                 id IS NOT DISTINCT FROM (
-                     SELECT active_release_id FROM commerce.profiles
-                     WHERE organization_id=@organizationId AND brand_id=@brandId) AS is_live
-             FROM commerce.releases
-             WHERE organization_id=@organizationId AND brand_id=@brandId
-             ORDER BY revision DESC
-             """;
+            """
+            SELECT r.id,r.brand_id,r.revision,r.source_revision,r.published_at,r.note,r.snapshot::text,r.withdrawn_at,
+                r.id IS NOT DISTINCT FROM p.active_release_id AS is_live
+            FROM commerce.releases r
+            JOIN commerce.profiles p ON p.organization_id=r.organization_id AND p.brand_id=r.brand_id
+            WHERE r.organization_id=@organizationId AND r.brand_id=@brandId AND r.id=@releaseId
+            """;
         await using var connection = await connectionFactory.CreateOpenAsync(token);
-        if (await BrandMissingAsync(connection, null, organizationId, brandId, false, token) is { } missing)
-            return Result<IReadOnlyList<CommerceRelease>>.Fail(missing);
-        IEnumerable<ReleaseRow> rows = await connection.QueryAsync<ReleaseRow>(
-            Command(sql, new { organizationId, brandId }, null, token));
-        return Result<IReadOnlyList<CommerceRelease>>.Ok(rows.Select(row => row.ToRelease()).ToList());
+        ReleaseRow? row = await connection.QueryFirstOrDefaultAsync<ReleaseRow>(
+            Command(sql, new { organizationId, brandId, releaseId }, null, token));
+        return row is null
+            ? Result<CommerceRelease>.Fail(DeskErrors.NotFound("Release unavailable."))
+            : Result<CommerceRelease>.Ok(row.ToRelease());
     }
 
     public Task<Result<CommerceRelease>> PublishAsync(
@@ -253,33 +284,39 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
             token);
     }
 
-    public async Task<Result<CommerceRelease>> ActivateAsync(
+    public async Task<Result<CommerceReleaseSummary>> ActivateAsync(
         Guid organizationId,
+        string actor,
         Guid brandId,
         Guid releaseId,
         CancellationToken token)
     {
-        const string releaseSql =
-            $"""
-             SELECT {ReleaseColumns} FROM commerce.releases
-             WHERE organization_id=@organizationId AND brand_id=@brandId AND id=@releaseId AND withdrawn_at IS NULL
-             """;
+        const string releaseSql = $"{ReleaseSummaries} AND r.id=@releaseId AND r.withdrawn_at IS NULL";
+        const string recordSql =
+            """
+            UPDATE commerce.releases SET activated_at=@now,activated_by=@actor
+            WHERE organization_id=@organizationId AND brand_id=@brandId AND id=@releaseId
+            """;
         const string headSql =
             """
             UPDATE commerce.profiles SET active_release_id=@releaseId
             WHERE organization_id=@organizationId AND brand_id=@brandId
             """;
-        var target = new { organizationId, brandId, releaseId };
+        var target = new { organizationId, brandId, releaseId, now = time.GetUtcNow(), actor };
         await using var connection = await connectionFactory.CreateOpenAsync(token);
         await using DbTransaction transaction = await connection.BeginTransactionAsync(token);
         if (await BrandMissingAsync(connection, transaction, organizationId, brandId, true, token) is { } missing)
-            return Result<CommerceRelease>.Fail(missing);
+            return Result<CommerceReleaseSummary>.Fail(missing);
         ReleaseRow? row = await connection.QueryFirstOrDefaultAsync<ReleaseRow>(
             Command(releaseSql, target, transaction, token));
-        if (row is null) return Result<CommerceRelease>.Fail(DeskErrors.NotFound("Release unavailable."));
+        if (row is null) return Result<CommerceReleaseSummary>.Fail(DeskErrors.NotFound("Release unavailable."));
+        // A repeated request finds the release live and keeps the first one's person and time.
+        if (row.IsLive) return Result<CommerceReleaseSummary>.Ok(row.ToSummary());
+        await connection.ExecuteAsync(Command(recordSql, target, transaction, token));
         await connection.ExecuteAsync(Command(headSql, target, transaction, token));
+        row = await connection.QueryFirstAsync<ReleaseRow>(Command(releaseSql, target, transaction, token));
         await transaction.CommitAsync(token);
-        return Result<CommerceRelease>.Ok(row.ToRelease() with { IsLive = true });
+        return Result<CommerceReleaseSummary>.Ok(row.ToSummary());
     }
 
     public async Task<Result> WithdrawAsync(
@@ -850,7 +887,24 @@ public sealed class CommerceRepository(IDbConnectionFactory connectionFactory, T
         public string Note { get; init; } = string.Empty;
         public string Snapshot { get; init; } = string.Empty;
         public DateTimeOffset? WithdrawnAt { get; init; }
+        public DateTimeOffset? ActivatedAt { get; init; }
+        public string? ActivatedBy { get; init; }
         public bool IsLive { get; init; }
+
+        public CommerceReleaseSummary ToSummary()
+        {
+            return new CommerceReleaseSummary(
+                Id,
+                BrandId,
+                Revision,
+                SourceRevision,
+                PublishedAt,
+                Note,
+                WithdrawnAt,
+                ActivatedAt,
+                ActivatedBy,
+                IsLive);
+        }
 
         public CommerceRelease ToRelease()
         {

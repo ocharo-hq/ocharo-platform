@@ -5,6 +5,7 @@ using BrandWorkspace.Application.Sourcing.Models;
 using BrandWorkspace.Application.Sourcing.Repositories;
 using BrandWorkspace.Domain.Sourcing.Enums;
 using BrandWorkspace.Domain.Sourcing.Models;
+using BrandWorkspace.Persistence.Foundation.Extensions;
 using Dapper;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
@@ -89,7 +90,7 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         var parameters = new
         {
             organizationId,
-            query = query is null ? null : "%" + EscapeLike(query) + "%",
+            query = query?.ToContainsPattern(),
             stage = stage is { } value ? Label(value) : null,
             limit,
             offset,
@@ -495,6 +496,14 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
         MediaRow? row = await connection.QueryFirstOrDefaultAsync<MediaRow>(
             Command(sql, new { organizationId, sha256 }, null, token));
         return row?.ToMedia();
+    }
+
+    public async Task<Result> CheckSupplierAsync(Guid organizationId, Guid supplierId, CancellationToken token)
+    {
+        await using var connection = await connectionFactory.CreateOpenAsync(token);
+        return await SupplierOutsideAsync(connection, null, organizationId, supplierId, token) is { } outside
+            ? Result.Fail(outside)
+            : Result.Ok();
     }
 
     public async Task<SourcingMedia?> KeepMediaAsync(
@@ -950,11 +959,6 @@ public sealed class SourcingRepository(IDbConnectionFactory connectionFactory, T
     /// <summary>Gets the member a stored label names.</summary>
     private static TEnum Member<TEnum>(string label)
         where TEnum : struct, Enum => EnumNameMapper<TEnum>.Parse(label, CaseStyle.Snake);
-
-    private static string EscapeLike(string value)
-    {
-        return value.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
-    }
 
     private static AppError NotFound(string noun)
     {

@@ -5,7 +5,7 @@ import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
 const { t } = useUiLocale();
 
-/** Offers the text this tab kept when its organization changed, and says when the record was saved again since. */
+/** Offers the text this tab kept when its page was replaced, and says when the record was saved again since. */
 defineOptions({ name: 'TypedCopyOffer' });
 defineProps<{ copyRevision: number | null; savedRevision: number | null; disabled: boolean }>();
 const emit = defineEmits<{ restore: []; discard: [] }>();
@@ -14,7 +14,7 @@ const emit = defineEmits<{ restore: []; discard: [] }>();
 <template>
   <section role="status" class="mb-6 space-y-3 rounded-xl border border-border bg-muted p-4 text-sm">
     <p>
-      {{ t('This tab kept text you had not saved when your organization changed.') }}
+      {{ t('This tab kept text you had not saved when your session or organization changed.') }}
       <template v-if="copyRevision !== savedRevision">{{
         t('The record was saved again since, so compare before you save.')
       }}</template>

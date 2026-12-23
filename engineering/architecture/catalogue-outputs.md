@@ -137,7 +137,10 @@ catalogue activity or archiving a design does not silently replace an earlier pu
   - `allowRemovals` (default `false`) lets a publish take something off the public site. Without it such a publish
     answers `409` with `reason: "publication_would_remove"`, `removed` (each catalogue, web version, PDF, product or
     language that would go, by name) and `approvableEditionIds` (what `editionIds` could keep).
-- List releases: `GET .../commerce/releases`, newest first; `isLive` marks the one the public site serves.
+- List releases: `GET .../commerce/releases?limit&offset`, newest first, without their snapshots; `X-Total-Count` is
+  the size of the whole list, `isLive` marks the one the public site serves, and `activatedAt` and `activatedBy` name
+  who last made a release live again. `GET .../commerce/releases/{releaseId}` answers one with its snapshot, withdrawn
+  or not.
 - Go back to an earlier release: `POST .../commerce/releases/{releaseId}/activate`, the owner's. It publishes nothing
   new, so it does not ask about removals; a withdrawn release answers `404`. Publishing a draft revision that a
   release already holds answers `409` and names that release: activate it instead.

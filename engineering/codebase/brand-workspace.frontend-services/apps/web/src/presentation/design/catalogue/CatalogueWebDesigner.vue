@@ -45,6 +45,8 @@ const props = defineProps<{ access: AccessControls; workspace: WorkspaceControls
 const { t } = useUiLocale();
 const organizationId = props.workspace.organization.value!.id;
 const store = useDesignDocument(props.access, organizationId, 'catalogue');
+/** The open catalogue: the one of the address, or the copy it was saved as here. */
+const openId = computed(() => store.record.value?.id ?? props.documentId);
 const opening = ref(true),
   selected = ref(''),
   viewport = ref(1440),
@@ -111,6 +113,15 @@ onMounted(async () => {
     opening.value = false;
   }
 });
+watch(
+  openId,
+  (id) => {
+    const path = designEditorUrl(organizationId, 'catalogue', id, null, 'web');
+    // The router writes `current` back before it leaves, so Back returns to the copy that was open.
+    window.history.replaceState({ ...window.history.state, current: path }, '', path);
+  },
+  { flush: 'post' },
+);
 function change(update: (value: CatalogueMetadata) => void) {
   if (!editable.value || !store.snapshot.value) return;
   const next = cloneSnapshot(store.snapshot.value);
@@ -184,7 +195,7 @@ async function reload() {
   if (loading.value || store.busy.value || props.access.busy.value) return;
   opening.value = true;
   try {
-    if (await store.load(props.documentId)) await readProducts();
+    if (await store.load(openId.value)) await readProducts();
   } finally {
     opening.value = false;
   }
@@ -194,7 +205,7 @@ async function refreshValues() {
 }
 /** Opens the page an export check names where its elements are edited. */
 function inspect(issue: DesignPreflightIssue) {
-  props.access.navigate(designEditorUrl(organizationId, 'catalogue', props.documentId, issue.pageId, 'pdf'));
+  props.access.navigate(designEditorUrl(organizationId, 'catalogue', openId.value, issue.pageId, 'pdf'));
 }
 </script>
 <template>
@@ -230,6 +241,7 @@ function inspect(issue: DesignPreflightIssue) {
       <div class="actions">
         <button type="button" :disabled="locked || !store.canUndo.value" @click="store.undo">{{ t('Undo') }}</button
         ><button type="button" :disabled="locked || !store.canRedo.value" @click="store.redo">{{ t('Redo') }}</button
+        ><button type="button" :disabled="locked" @click="store.save(true)">{{ t('Save copy') }}</button
         ><button type="button" :disabled="locked || !store.dirty.value" @click="store.save()">
           {{ t('Save catalogue') }}
         </button>

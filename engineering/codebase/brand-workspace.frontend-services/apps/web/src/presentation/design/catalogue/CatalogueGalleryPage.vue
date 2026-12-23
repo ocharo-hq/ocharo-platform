@@ -168,7 +168,8 @@ async function remove(item: DesignSummary) {
       </div>
     </header>
     <label class="search"
-      >{{ t('Find a catalogue') }}<input v-model="search" type="search" :placeholder="t('Name or slug')"
+      >{{ t('Find a catalogue')
+      }}<input v-model="search" type="search" :placeholder="t('Name or slug')" maxlength="160"
     /></label>
     <ContentSkeleton v-if="loading && !isLoaded" :cards="3" :label="t('Loading catalogues')" />
     <div v-if="isLoaded || !loading" class="query-region" :aria-busy="loading">

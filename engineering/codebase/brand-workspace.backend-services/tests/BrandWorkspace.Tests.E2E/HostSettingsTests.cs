@@ -157,7 +157,7 @@ public sealed class HostSettingsTests(PreparationDatabaseFixture fixture) : ICla
             .Select(attribute => attribute.EventId)
             .ToList();
 
-        ids.Should().Contain([8300, 8301, 8320, 8321, 8322]).And.OnlyHaveUniqueItems().And.NotContain(-1);
+        ids.Should().Contain([8300, 8301, 8320, 8321, 8322, 8340, 8360]).And.OnlyHaveUniqueItems().And.NotContain(-1);
     }
 
     private static async Task<LogEvent> LoggedAsync(CapturedEvents events, int eventId)

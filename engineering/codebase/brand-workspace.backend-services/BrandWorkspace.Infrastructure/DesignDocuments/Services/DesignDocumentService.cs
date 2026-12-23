@@ -24,6 +24,7 @@ public sealed class DesignDocumentService(
     public Task<ListPage<DesignDocumentSummary>> GetDocumentsAsync(
         OrganizationAccess access,
         string? kind,
+        string? searchText,
         bool includeArchived,
         int limit,
         int offset,
@@ -31,7 +32,14 @@ public sealed class DesignDocumentService(
     {
         if (kind is not null) validation.ValidateKind(kind);
         validation.ValidatePage(limit, offset);
-        return repository.GetDocumentsAsync(access.OrganizationId, kind, includeArchived, limit, offset, token);
+        return repository.GetDocumentsAsync(
+            access.OrganizationId,
+            kind,
+            validation.ValidateSearch(searchText),
+            includeArchived,
+            limit,
+            offset,
+            token);
     }
 
     public Task<Result<DesignDocument>> GetDocumentAsync(

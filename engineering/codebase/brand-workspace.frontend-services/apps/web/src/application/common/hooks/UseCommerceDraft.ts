@@ -9,7 +9,7 @@ import {
   initialCommerce,
   isCommerceSnapshot,
   type CommerceDraft,
-  type CommerceRelease,
+  type CommerceReleaseSummary,
   type CommerceSnapshot,
 } from '@/domain/common/models/Commerce';
 import type { MediaAsset } from '@/domain/common/models/Workspace';
@@ -19,20 +19,28 @@ import { failureMessage, type AccessControls } from './UseAccess';
 import { commerceKey, publishAskingRemovals, useCommerce } from './UseCommerce';
 import { notifyError, requestConfirmation, useErrorToast } from './UseFeedback';
 import { useReadOnOpen } from './UseReadOnOpen';
-import { useTypedCopy } from './UseTypedCopy';
+import { useReleases } from './UseReleases';
+import { hasTypedCopy, useTypedCopy } from './UseTypedCopy';
 import { useUiLocale } from './UseUiLocale';
 import type { WorkspaceControls } from './UseWorkspace';
 
 /** @internal Copies a JSON record; a parse also unwraps Vue's proxies. */
 const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-/** Follows the brand a page works on: the first one until the operator picks another. */
-export function useBrandChoice(workspace: WorkspaceControls): Ref<string> {
+/** @internal Names a brand's record where this tab keeps what was typed into it. */
+const keptPlace = (brandId: string): string => `commerce:${brandId}`;
+
+/** Follows the brand a page works on: the first one, or the first `isPreferred`, until the operator picks another. */
+export function useBrandChoice(
+  workspace: WorkspaceControls,
+  isPreferred: (brandId: string) => boolean = () => false,
+): Ref<string> {
   const brandId = ref('');
   watch(
     () => workspace.brands.value,
     (brands) => {
-      if (!brandId.value && brands?.length) brandId.value = brands[0]!.id;
+      if (brandId.value || !brands?.length) return;
+      brandId.value = (brands.find((brand) => isPreferred(brand.id)) ?? brands[0]!).id;
     },
     { immediate: true },
   );
@@ -60,16 +68,12 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   const { t } = useUiLocale();
   const controller = new AbortController();
   const organizationId = workspace.organization.value!.id;
-  const brandId = useBrandChoice(workspace);
-  const { api, cache, brandKey, draftKey, query: draftQuery } = useSavedCommerce(access, organizationId, brandId);
-  const releasesKey = () => [...brandKey(), 'releases'];
-  const releasesQuery = useAppQuery({
-    key: releasesKey,
-    enabled: () => Boolean(brandId.value),
-    queryFn: ({ signal }) => api.releases(organizationId, brandId.value, signal),
-  });
-  useReadOnOpen(brandId, [releasesQuery]);
-  useErrorToast(releasesQuery.error, failureMessage);
+  // Work kept in this tab is offered on its own brand, so the page opens there.
+  const brandId = useBrandChoice(workspace, (id) => hasTypedCopy(access, organizationId, keptPlace(id)));
+  const { api, cache, draftKey, query: draftQuery } = useSavedCommerce(access, organizationId, brandId);
+  /** The element that holds the release rows, while they show. */
+  const releaseRows = shallowRef<HTMLElement | null>(null);
+  const releases = useReleases(access, organizationId, () => brandId.value, releaseRows);
 
   /** The last draft the API confirmed; `null` before the brand's first save. */
   const saved = shallowRef<CommerceDraft | null>(null);
@@ -128,7 +132,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
   }
   async function refresh(): Promise<void> {
     message.value = '';
-    await Promise.all([draftQuery.refetch(), releasesQuery.refetch()]);
+    await Promise.all([draftQuery.refetch(), releases.refresh()]);
   }
   /** Drops the unsaved edits and loads the latest draft, once the operator agrees. */
   async function discard(): Promise<void> {
@@ -143,7 +147,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     await draftQuery.refetch();
   }
   const kept = useTypedCopy<CommerceSnapshot>(access, organizationId, {
-    place: () => (brandId.value ? `commerce:${brandId.value}` : null),
+    place: () => (brandId.value ? keptPlace(brandId.value) : null),
     typed: () =>
       dirty.value && snapshot.value ? { value: snapshot.value, revision: saved.value?.revision ?? null } : null,
     isValue: isCommerceSnapshot,
@@ -208,13 +212,6 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     });
     return save();
   }
-  /** Shows which release the public site serves since a confirmed write; `null` when it serves none. */
-  function markLive(live: string | null, releases: readonly CommerceRelease[] = releasesQuery.data.value ?? []): void {
-    cache.set<CommerceRelease[]>(
-      releasesKey(),
-      releases.map((release) => ({ ...release, isLive: release.id === live })),
-    );
-  }
   async function publish(note: string): Promise<boolean> {
     const draft = saved.value;
     if (!draft || dirty.value) return false;
@@ -224,8 +221,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     );
     if (!result) return false;
     if (!result.ok) return refuse(result.failure);
-    if (releasesQuery.data.value) markLive(result.value.id, [result.value, ...releasesQuery.data.value]);
-    else void releasesQuery.refetch();
+    void releases.refresh();
     // Approving editions in the publish saved the draft as its next revision.
     if (result.value.sourceRevision !== draft.revision) await draftQuery.refetch();
     message.value = t('Release {revision} published. Your approved catalogue is available to connected public apps.', {
@@ -233,20 +229,20 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     });
     return true;
   }
-  async function withdraw(release: CommerceRelease, reason: string): Promise<boolean> {
+  async function withdraw(release: CommerceReleaseSummary, reason: string): Promise<boolean> {
     if (dirty.value || !reason.trim()) return false;
     const result = await access.write(
       (signal) => api.withdraw(organizationId, brandId.value, release.id, reason, signal),
       controller.signal,
     );
     if (!result.ok) return refuse(result.failure);
-    if (release.isLive) markLive(null);
+    releases.show({ ...release, isLive: false, withdrawnAt: new Date().toISOString() });
     message.value = 'Release withdrawn. Pinned public links now return unavailable.';
-    await releasesQuery.refetch();
+    await releases.loader.refreshHead();
     return true;
   }
   /** Makes an earlier release the one the public site serves, once the operator agrees. */
-  async function activate(release: CommerceRelease): Promise<void> {
+  async function activate(release: CommerceReleaseSummary): Promise<void> {
     const { revision } = release;
     if (
       !(await requestConfirmation(
@@ -264,7 +260,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
       refuse(result.failure);
       return;
     }
-    markLive(release.id);
+    releases.show(result.value);
     message.value = t('Release {revision} is live again.', { revision });
   }
 
@@ -272,12 +268,15 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     brandId,
     saved: computed(() => saved.value),
     snapshot: computed(() => snapshot.value),
-    releases: computed(() => releasesQuery.data.value ?? []),
+    releases: releases.releases,
+    /** Brings older releases, and those published elsewhere meanwhile. */
+    releaseLoader: releases.loader,
+    releaseRows,
     /** The brand's records could not be read, and nothing older is known. */
     unavailable: computed(() => draftQuery.error.value !== null && draftQuery.data.value === undefined),
     /** The brand has no record yet. */
     isEmpty: computed(() => draftQuery.data.value === null && !snapshot.value),
-    loading: computed(() => reading.value || releasesQuery.loading.value || releasesQuery.isRefreshing.value),
+    loading: computed(() => reading.value || releases.loading.value),
     blocked,
     locked,
     dirty: readonly(dirty),
@@ -289,7 +288,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     edit,
     refresh,
     discard,
-    /** Edits this tab kept when the organization changed; offered until they are restored or discarded. */
+    /** Edits this tab kept when its page was replaced; offered until they are restored or discarded. */
     kept: kept.offered,
     restoreKept,
     discardKept: kept.discard,
