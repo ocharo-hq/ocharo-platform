@@ -193,9 +193,9 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     },
     isValue: isTypedCommerce,
   });
-  /** Forgets a note once its release holds it. */
-  function settleNote(): void {
-    releaseNote.value = '';
+  /** Forgets a sent note once its release holds it; one typed on meanwhile stays. */
+  function settleNote(sent: string): void {
+    if (releaseNote.value === sent) releaseNote.value = '';
     kept.settle();
   }
   function start(slug: string): void {
@@ -271,7 +271,8 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
     const draft = saved.value;
     if (!draft || dirty.value) return;
     message.value = '';
-    const result = await publishAskingRemovals(draft, releaseNote.value, (input) =>
+    const note = releaseNote.value;
+    const result = await publishAskingRemovals(draft, note, (input) =>
       access.write((signal) => api.publish(organizationId, brandId.value, input, signal), controller.signal),
     );
     if (!result) return;
@@ -279,7 +280,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
       refuse(result.failure);
       return;
     }
-    settleNote();
+    settleNote(note);
     void releases.refresh();
     // Approving editions in the publish saved the draft as its next revision.
     if (result.value.sourceRevision !== draft.revision) await draftQuery.refetch();
@@ -298,7 +299,7 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
       refuse(result.failure);
       return;
     }
-    settleNote();
+    settleNote(reason);
     releases.show({ ...release, isLive: false, withdrawnAt: new Date().toISOString() });
     message.value = 'Release withdrawn. Pinned public links now return unavailable.';
     await releases.loader.refreshHead();

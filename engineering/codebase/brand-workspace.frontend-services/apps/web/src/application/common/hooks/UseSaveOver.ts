@@ -41,7 +41,12 @@ export function useSaveOver(access: AccessControls) {
     const name = difference.isProduct ? difference.name : t(difference.name);
     return difference.onlyIn === 'text' ? t('{name}, not in revision {revision}', { name, revision }) : name;
   }
-  function describeRemoval({ name, isProduct, isCollection, images }: TextDifference): string {
+  function describeRemoval({ name, isProduct, isCollection, images, lost }: TextDifference): string {
+    if (lost?.length) {
+      const values = lost.map((value) => t(value));
+      if (images) values.push(t('images: {count}', { count: images }));
+      return `${isProduct ? name : t(name)}: ${values.join(', ')}`;
+    }
     if (images)
       return isProduct
         ? t('{name}, images: {count}', { name, count: images })
@@ -70,7 +75,7 @@ export function useSaveOver(access: AccessControls) {
           differsLabel: t('Where it differs from your text'),
         };
   }
-  /** Asks about one newer revision; what the save removes is listed first and whole. */
+  /** Asks about one newer revision; what the save removes is listed first, and no part is left out. */
   function ask(
     { currentRevision: revision, savedSince }: NewerRevision,
     differences: readonly TextDifference[],
@@ -95,6 +100,7 @@ export function useSaveOver(access: AccessControls) {
           items: differences
             .filter((difference) => !isRemoval(difference))
             .map((difference) => describeDifference(difference, revision)),
+          isWhole: true,
         },
       ].filter(({ items }) => items.length > 0),
     });

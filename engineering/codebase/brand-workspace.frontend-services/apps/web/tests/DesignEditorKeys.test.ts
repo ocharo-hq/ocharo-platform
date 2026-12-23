@@ -54,8 +54,9 @@ describe('undo, redo and save from the keyboard', () => {
     expect((await keys('s', { mod: true })).defaultPrevented).toBe(true);
     await flushPromises();
     expect(saves()).toHaveLength(1);
-    expect(isDisabled('Save design')).toBe(true);
+    await desk!.byText('button', 'Save design').trigger('click');
     await keys('s', { mod: true });
+    await flushPromises();
     expect(saves()).toHaveLength(1);
   });
 

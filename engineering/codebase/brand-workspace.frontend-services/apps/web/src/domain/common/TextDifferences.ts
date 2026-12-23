@@ -10,6 +10,8 @@ export interface TextDifference {
   readonly isCollection?: boolean;
   /** How many of the part's images only the revision has. */
   readonly images?: number;
+  /** Labels of the part's values that only the revision has. */
+  readonly lost?: readonly string[];
   /** Where the part is when only one of the two has it; saving the text removes what only the revision has. */
   readonly onlyIn?: 'text' | 'revision';
 }
@@ -61,6 +63,15 @@ function lostImages(text: Product, revision: Product): number {
   const kept = new Set(text.document.media.map(({ sha256 }) => sha256));
   return revision.document.media.filter(({ sha256 }) => !kept.has(sha256)).length;
 }
+/** @internal The values of a brand's identity that only the revision has. */
+function lostIdentityValues({ identity: text }: CommerceSnapshot, { identity: revision }: CommerceSnapshot): string[] {
+  const isLost = (kept: readonly { key: string }[], saved: readonly { key: string }[]) =>
+    saved.some(({ key }) => !kept.some((item) => item.key === key));
+  return [
+    ...(isLost(text.links, revision.links) ? ['links'] : []),
+    ...(isLost(text.palette, revision.palette) ? ['colors'] : []),
+  ];
+}
 /** @internal A save keeps the stored translations and image groups of a product that names none. */
 const isSameProduct = (text: Product, revision: Product): boolean =>
   isSameJson(text.document, revision.document) &&
@@ -72,10 +83,14 @@ export function commerceDifferences(text: CommerceSnapshot, revision: CommerceSn
   const saved = new Map(revision.products.map((product) => [product.document.id, product]));
   const typed = new Set(text.products.map((product) => product.document.id));
   const collected = new Set(text.collections.map(({ id }) => id));
+  const lostIdentity = lostIdentityValues(text, revision);
   return [
     ...CommerceParts.filter(({ members }) => members.some((member) => !isSameJson(text[member], revision[member]))).map(
       ({ name }): TextDifference => ({ name }),
     ),
+    ...(lostIdentity.length
+      ? [{ name: 'Brand identity', lost: lostIdentity, onlyIn: 'revision' } satisfies TextDifference]
+      : []),
     ...text.products.flatMap((product): TextDifference[] => {
       const other = saved.get(product.document.id);
       if (!other) return [{ name: productName(product), isProduct: true, onlyIn: 'text' }];
@@ -89,8 +104,12 @@ export function commerceDifferences(text: CommerceSnapshot, revision: CommerceSn
       .map((item): TextDifference => ({ name: collectionName(item), isCollection: true, onlyIn: 'revision' })),
     ...text.products.flatMap((product): TextDifference[] => {
       const other = saved.get(product.document.id);
-      const images = other ? lostImages(product, other) : 0;
-      return images ? [{ name: productName(product), isProduct: true, images, onlyIn: 'revision' }] : [];
+      if (!other) return [];
+      const images = lostImages(product, other);
+      const lost = !product.document.pricing && other.document.pricing ? ['prices'] : [];
+      if (!images && !lost.length) return [];
+      const values = { ...(images ? { images } : {}), ...(lost.length ? { lost } : {}) };
+      return [{ name: productName(product), isProduct: true, ...values, onlyIn: 'revision' }];
     }),
   ];
 }

@@ -90,7 +90,8 @@ describe.each(Pointers)('words typed for one element, then a press with a %s', (
     await pressWith(pointer, button('Save design'));
     const { snapshot } = desk.saves()[0]!.body as { snapshot: DesignSnapshot };
     expect(snapshot.pages[1]!.elements.find(({ id }) => id === 'designer-name')!.text).toBe(Typed);
-    expect(isOn('Save design')).toBe(false);
+    await pressWith(pointer, button('Save design'));
+    expect(desk.saves()).toHaveLength(1);
   });
 
   it('on Undo: they are the step undone, and Redo gives them back to their element', async () => {

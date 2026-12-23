@@ -103,7 +103,7 @@ describe('what saving over a revision removes', () => {
     expect(draftDifferences({ ...text, mediaIds: ['one', 'two'] }, text)).toEqual([{ name: 'Images' }]);
   });
 
-  it('is listed first and whole, and only what else differs is counted', async () => {
+  it('is listed first, and no part that differs is left out', async () => {
     const mine = savedDraft(1, (snapshot) => {
       for (let index = 1; index <= 7; index += 1)
         snapshot.products.push(productNamed(`kept-${index}`, `Kept ${index}`));
@@ -135,8 +135,8 @@ describe('what saving over a revision removes', () => {
       items: Array.from({ length: 8 }, (_, index) => `Added ${index + 1}`),
       rest: '',
     });
-    expect(differs!.items).toHaveLength(6);
-    expect(differs!.rest).toBe('and 2 more');
+    expect(differs!.items).toHaveLength(8);
+    expect(differs!.rest).toBe('');
     expect(differs!.items.join()).not.toContain('Added');
     // The lists scroll on their own, so the answers stay in view.
     const body = dialog().querySelector('[data-question-body]')!;

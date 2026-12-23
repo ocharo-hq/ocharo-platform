@@ -58,13 +58,15 @@ const saveDesign = () => desk!.byText('button', 'Save design').element;
 describe('the first press on Save design', () => {
   it('saves words their field has not handed over yet', async () => {
     const card = await openCard();
-    expect(isOff(saveDesign())).toBe(true);
+    await tap(saveDesign());
+    expect(card.saves()).toHaveLength(0);
     await typeInto(card.wrapper, 'Text', Typed);
     await tap(saveDesign());
 
     expect(card.saves()).toHaveLength(1);
     expect(JSON.stringify(card.saves()[0]!.body)).toContain(Typed);
-    expect(isOff(saveDesign())).toBe(true);
+    await tap(saveDesign());
+    expect(card.saves()).toHaveLength(1);
   });
 
   it('saves them when it is pressed with no pointer, as a screen reader presses it', async () => {

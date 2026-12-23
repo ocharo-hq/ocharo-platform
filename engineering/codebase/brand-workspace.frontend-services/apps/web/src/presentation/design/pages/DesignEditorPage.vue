@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { Button, LoadMoreButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import { notifyError, requestConfirmation } from '@/application/common/hooks/UseFeedback';
-import { handOverTyping, hasTypedWords } from '@/application/common/hooks/UseTypingHandover';
+import { handOverTyping } from '@/application/common/hooks/UseTypingHandover';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { useDesignDocument } from '@/application/design/DocumentStore';
@@ -651,7 +651,7 @@ function exportFile(format: 'pdf' | 'png'): void {
           ><button type="button" class="quiet-button" :disabled="disabled || !store.canRedo.value" @click="store.redo">
             {{ t('Redo') }}</button
           ><Button variant="outline" :is-disabled="disabled" @click="store.save(true)">{{ t('Save copy') }}</Button
-          ><Button :is-disabled="disabled || !(store.dirty.value || hasTypedWords)" @click="saveDesign">{{
+          ><Button :is-disabled="disabled" @click="saveDesign">{{
             store.busy.value ? t('Saving…') : t('Save design')
           }}</Button>
         </div>

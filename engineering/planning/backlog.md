@@ -47,6 +47,7 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 | Desk forms without kept work | fix | Supplier, brand, media and catalogue-settings forms and the catalogue's publication note do not come back when a session ends; a page joins with `useTypedCopy`. |
 | Desk saved copies | fix | "Save copy" keeps the design's public address, so two catalogues claim one until the copy's is changed. |
 | Desk files of refused rows | fix | A brand image, organization image or export whose row is refused stays in Files, still referenced; supplier uploads give theirs back. |
+| Desk dropdown stays open | fix | Picking the already chosen option leaves the list open (`DeskSelect.vue`); the cause is in the shared fe SDK picker (`SelectPicker`). |
 | Per-address limits behind a proxy | engineering | The public limits trust the ingress alone, so behind a Cloudflare proxy visitors would share addresses: restore each visitor's first. |
 | Image publish per architecture | engineering | Declare `RuntimeIdentifiers` in the backends' `Directory.Build.props`, so a publish takes `-a` instead of pruning other platforms' files afterwards. |
 | Re-pin the WoD packages | engineering | When their publishing resumes (paused on 2026-12-23): fe `0.0.104` tells sign-out from expiry, fe `0.0.114` needs no `AbortSignal.any`, be `11.0.33` brings the PostgreSQL key store, whose keys must be copied once; fe `0.0.119` changed the type of `TextInput`'s number value. |
