@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using OcharoBrand.Application.Brand.Constants;
 using OcharoBrand.Application.Brand.Errors;
 using SkiaSharp;
@@ -20,6 +21,8 @@ internal static class MediaBytes
         var (width, height) = Dimensions(bytes);
         if (width > LogoConstants.MaxImageSide || height > LogoConstants.MaxImageSide || (long?)width * height > LogoConstants.MaxImagePixels)
             return Result<string>.Fail(BrandErrors.ImageDimensionsTooLarge());
+        if (IsAnimatedPng(bytes))
+            return Result<string>.Fail(BrandErrors.ImageInvalid());
         try
         {
             RasterImageGuard.Validate(
@@ -52,11 +55,26 @@ internal static class MediaBytes
         _ => "webp",
     };
 
-    private static string? DetectType(byte[] b)
+    private static string? DetectType(ReadOnlySpan<byte> b)
     {
         if (b.Length > 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return "image/png";
         if (b.Length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return "image/jpeg";
         if (b.Length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
         return null;
+    }
+
+    /// <summary>Tells whether a PNG declares more than one frame, which Skia and the guard over it do not count.</summary>
+    private static bool IsAnimatedPng(ReadOnlySpan<byte> bytes)
+    {
+        if (DetectType(bytes) != "image/png") return false;
+        // A chunk is its size, its type, its data and a checksum; the frame count can stand only before the pixels.
+        for (var at = 8L; at + 12 <= bytes.Length; at += 12L + BinaryPrimitives.ReadUInt32BigEndian(bytes[(int)at..]))
+        {
+            var chunk = bytes[(int)at..];
+            if (chunk[4..8].SequenceEqual("IDAT"u8)) return false;
+            if (chunk[4..8].SequenceEqual("acTL"u8)) return BinaryPrimitives.ReadUInt32BigEndian(chunk[8..]) > 1;
+        }
+
+        return false;
     }
 }

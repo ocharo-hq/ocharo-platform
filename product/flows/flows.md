@@ -1,6 +1,6 @@
 # Operator flows
 
-*Last updated: 2026-10-08*
+*Last updated: 2026-12-23*
 
 ## Prepare and approve
 
@@ -37,8 +37,8 @@ A ledger bundle import adds what is missing and leaves Desk edits untouched.
 
 ## Choose where to show
 
-Authenticate → open Events → read the nearest deadlines → review new candidates → shortlist or skip →
-record the application route and cost → move the event to applied, confirmed and attended.
+Authenticate → open Events → open the deadlines pill → review new events → add to Favorites or hide →
+record Attended or Skipped from "past to close".
 
 Desk records the decision and evidence; applying, paying and registering happen outside Desk.
 

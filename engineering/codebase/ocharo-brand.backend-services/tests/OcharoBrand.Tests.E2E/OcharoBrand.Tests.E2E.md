@@ -13,7 +13,7 @@ what, pages of 50), `IdentityRulesTests` and `LogoUploadRulesTests` (refused inp
 `PublicKitFeedTests` (what stays public, borrowed slots, consumers, stylesheet, preflight, `304`), `PublicKitCostTests`
 (queries, Files links, `429`, a consumer that cannot be recorded), `PublicKitRateLimitTests` (an IPv6 /64 is one
 visitor, an IPv4 address is alone), `AppearanceWindowTests` (a window judged to the microsecond),
-`ImageLimitTests` (the size limits and the code that names them),
+`ImageLimitTests` (the size limits and the code that names them), `ImageFrameTests` (one complete frame),
 `LogoCurrentSetRulesTests` (an unknown slot), `LogoQueryCostTests` (one read per upload and per override set) and
 `SeedAndSettingsBootTests` (a seed or setting that stops the boot by name).
 

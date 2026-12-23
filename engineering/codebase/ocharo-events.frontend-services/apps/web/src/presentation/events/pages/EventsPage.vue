@@ -13,11 +13,11 @@ import {
   EventsFacetKind,
   EventsFeed,
   eventsFilterLabels,
+  eventsText,
   eventTitle,
   isEventWhenValue,
   useEventsFilters,
   type EventsClient,
-  type EventCardSlotBase,
 } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
@@ -49,7 +49,7 @@ import {
   readEventsOrigin,
 } from '@/domain/events/models/Events';
 import { storedImageSrc } from '@/domain/events/builders/EventImages';
-import { isHiddenStage, namesStages } from '@/domain/events/builders/HiddenEvents';
+import { isHiddenStage, namedHiddenStages, namesStages } from '@/domain/events/builders/HiddenEvents';
 import { eventFavorite } from '@/domain/events/models/EventFavorite';
 import { withChoice } from '@/domain/events/parsers/EventFilterChoices';
 import { eventTelegramDrafts } from '@/domain/events/builders/EventForward';
@@ -102,7 +102,7 @@ watch(showsFeed, (shows) => {
   if (shows) feedSeen.value = true;
 });
 /** What the Feed lists, counts and downloads: hidden events only when the stage filter names them. */
-const feedSource = withoutHiddenEvents(client);
+const feedSource = withoutHiddenEvents(client, () => filters.trackingQuery.value);
 const reads = createFeedReads(
   feedSource,
   () => filters.trackingQuery.value,
@@ -135,7 +135,18 @@ const filters = useEventsFilters({
   regions,
   multipleRegions: true,
 });
-const { search, selection, sort, preset, customRange, facetDefinitions, matchCount, totalCount } = filters;
+const { search, selection, sort, preset, customRange, facetDefinitions, matchCount } = filters;
+/** The events the matches are of; left out while the total read is still of a filter that listed fewer. */
+const totalCount = computed(() => {
+  const total = filters.totalCount.value;
+  return total !== undefined && total < (matchCount.value ?? 0) ? undefined : total;
+});
+// The total holds the hidden stages the filter names, so it is read again, with the matches, as those change.
+watch(
+  () => namedHiddenStages(filters.trackingQuery.value).join(),
+  () => (countsClient.value = { ...countsClient.value }),
+  { flush: 'sync' },
+);
 
 function writeFilters() {
   const query = filters.toRouteQuery();
@@ -297,8 +308,15 @@ const hideChanges = computed(() => bulkHide.changes());
 const { hidden: undoHidden, batch: undoBatch, message: undoMessage, undoFailed, stays: undoStays } = bulkHide;
 
 /** Whether a card left the Feed: its event is hidden for good, and the stage filter does not ask for hidden ones. */
-const hasLeft = ({ event, tracking }: Pick<EventCardSlotBase, 'event' | 'tracking'>): boolean =>
-  isHiddenStage(tracking?.stage) && !namesStages(filters.trackingQuery.value) && !bulkHide.holds(event.id);
+const hasLeft = (eventId: string, tracking: TrackingModel | null): boolean =>
+  isHiddenStage(tracking?.stage) && !namesStages(filters.trackingQuery.value) && !bulkHide.holds(eventId);
+/** Whether every card has left and none is to come: the kit still counts them, so the page says that none is there. */
+const isEmptied = computed(
+  () =>
+    reads.isWhole.value &&
+    reads.listing.size > 0 &&
+    [...reads.listing].every(([eventId, tracking]) => hasLeft(eventId, tracking)),
+);
 
 /** Moves a keyboard user into the undo bar a write opened: it sits at the page's end and closes by itself. */
 async function withUndoBar(write: () => Promise<void>): Promise<void> {
@@ -447,6 +465,7 @@ async function goBack(): Promise<void> {
       <EventsFeed
         ref="feedView"
         class="ocharo-event-gallery [--event-card-action-target:2.75rem] desktop:pointer-fine:[--event-card-action-target:var(--event-card-pill-height)]"
+        :class="{ 'is-emptied': isEmptied }"
         :client="feedClient"
         :catalog="OcharoEventsCatalog"
         :locale="uiLocale"
@@ -493,7 +512,7 @@ async function goBack(): Promise<void> {
         </template>
         <template #card-pills="pills">
           <!-- What the gallery's styles read to take a hidden card, and a month left empty, off the Feed. -->
-          <span v-if="hasLeft(pills)" hidden data-card-left />
+          <span v-if="hasLeft(pills.event.id, pills.tracking)" hidden data-card-left />
           <span v-else hidden data-card-stays />
           <EventCardPills :pills="pills">
             <template #selection>
@@ -537,6 +556,9 @@ async function goBack(): Promise<void> {
           <EventCardDetail :event="event" :deadline="deadline" />
         </template>
       </EventsFeed>
+      <p v-if="isEmptied" class="-mt-4 py-8 text-center text-sm text-muted-foreground" data-test="feed-emptied">
+        {{ eventsText(filters.filtered.value ? 'noEventsMatch' : 'noUpcoming', uiLocale) }}
+      </p>
     </div>
     <div v-if="!showsFeed && current.eventId">
       <button
@@ -594,6 +616,11 @@ async function goBack(): Promise<void> {
 .ocharo-event-gallery :deep(li:has([data-card-left])),
 .ocharo-event-gallery :deep([data-test='event-group']:not(:has([data-card-stays]))) {
   display: none;
+}
+
+/* The words for an emptied Feed stand where the kit's own do. */
+.ocharo-event-gallery.is-emptied :deep(.min-h-40) {
+  min-block-size: 0;
 }
 
 .ocharo-event-gallery :deep([data-test='event-pills'] > *) {

@@ -48,28 +48,41 @@ filter rules, this file how the hooks keep them.
 
 ## Saved filters
 
-- `UseSavedFilters` serves both pages: it reads the saved set when a page opens without filters, applies it through the
-  page's own filter state, and offers once to save a link's filters. A tab remembers "Not now" per person.
-- Both pages write through one `SavedFiltersStore` per organization and tab: a change waits 600 ms, one write runs at a
-  time, only the latest set follows it, and a page reads only after the writes before it have answered.
-- A read overtaken by a write changes nothing the store knows; a set equal to the stored one is not written again.
-- A write names the revision the server last answered, and none while none was answered. Refused as stale (409), it reads
-  again and sends the newest choice on the new revision; a choice taken back to the set last answered takes the server's,
-  which the open page then shows. Three refusals give the set up as a failure.
-- After a failed save, a lost answer included, the last answer is forgotten, so no later choice counts as taken back.
-- Refused as a bad request while naming a revision, a write drops it and goes once more: the service was rolled back.
-- When the tab is left, the unsent set, or one on its way under a revision, goes out on a request that outlives it, in
-  place of the write underway, naming no revision: nothing would hear a refusal, and it stands whichever lands first.
-- A write refused because the session ended is held: it goes out when the same person signs in again.
-- Another person at the tab drops every store: nothing unsent goes out, and a page of the last one reads and saves no more.
-- A failure is silent for the person and logs one warning a session.
+Both pages save through one `SavedFiltersStore` per organization and tab, which follows five lines:
+
+1. The person's newest choice is the one unsaved choice; the tab keeps it until the server answers that it holds it.
+2. Sent as it is made, it wins: refused as stale, it goes again over the newer set, unless its person took it back.
+3. Kept back (session over, save failed, device asleep), it yields if the stored set moved since, and that is told.
+4. A page opens on the unsaved choice, else the stored set, else the one last answered: no choice starts from less.
+5. Another person or organization at the tab drops it unsent, and a page of the last one reads and saves no more.
+
+How the store and `UseSavedFilters` keep them:
+
+- `UseSavedFilters` applies the set a page opens with through the page's own filter state, and offers once to save a
+  link's filters. A tab remembers "Not now" per person.
+- A choice waits 600 ms, one write runs at a time, only the newest set follows it, and a page reads only after the
+  writes before it have answered. A set equal to the stored one is not written again.
+- A write names the revision the server last answered, and none while none was answered. A stale one (409) reads again;
+  a choice taken back to the set last answered then yields without a word. Three refusals keep the choice.
+- A kept choice is tried when its person signs in again, when a page opens, and as the tab is left, naming its revision.
+  It reads first. The set moved when its revision did, or its content where the service counts none; this tab's own save
+  whose answer was lost is no move, and where nothing was ever read any stored set counts as newer.
+- Refused by a 401 or an outdated antiforgery token, a call reads the session again and goes once more if its person is
+  still, or again, signed in. A page that opened without an answer reads again when its person is back.
+- After a failed save, a lost answer included, no later choice counts as taken back: what is stored is not known.
+- Refused as a bad request while naming a revision, a write goes once more without it: the service was rolled back.
+- When the tab is left, the unsaved choice, or one on its way under a revision, goes out on a request that outlives it,
+  in place of the write underway, naming no revision: nothing would hear a refusal, and it stands whichever lands first.
+- A failure logs one warning a session and is not shown; the toast of a choice that yielded is all a person is told.
 
 ## The Feed
 
 - `createFeedReads` is the client the Feed reads through. It remembers the first page, the counts and each listed
-  event's tracking revision, so a return to the tab starts the Feed over only when something is new.
+  event's tracking, so a return to the tab starts the Feed over only when something is new. It also knows when every
+  card listed has left and none is to come: the kit still counts those cards, so the page then says that none is there.
 - `withoutHiddenEvents` is what the Feed lists, counts and downloads through: skipped and rejected events stay out
-  until the stage filter names them.
+  until the stage filter names them. The total follows the same filter: it counts a hidden stage while that is named, is
+  read again when that changes, and is left out while the one read last is smaller than the matches.
 - It also knows when the counts failed to load. The kit's Reload reads the list alone, so the page then reads the counts
   again as soon as the list answers; a return to the tab reads them again too, and moves nothing else.
 - The Feed does not start over under a selection, once it is scrolled, or while the keyboard stands on a card.
@@ -81,7 +94,8 @@ filter rules, this file how the hooks keep them.
 - `UseBulkHide` moves the selection to Skipped and offers Undo, which writes the earlier stages back at the revision the
   Hide left. An event someone changed since stays as it is and is reported; one whose write failed stays in the bar,
   beside the events of a Hide that landed meanwhile. The bar does not close by itself while the session is ended. A
-  hidden card stays while the bar or a write `holds` its event.
+  hidden card stays while the bar or a write `holds` its event. Under a stage filter that does not name Skipped the
+  kit reads its list again after the write, which takes the card at once; the bar still undoes the Hide.
 - `UsePastToClose` reads the ended events Ocharo was still pursuing (OE12) by stage and start day, and keeps those whose
   last day has passed. A failed read keeps the list; a close that meets a newer version reads it again.
 - `UseFeedDownload` pages the Feed's own query for the calendar file: the kit's export takes only dates, text, one kind

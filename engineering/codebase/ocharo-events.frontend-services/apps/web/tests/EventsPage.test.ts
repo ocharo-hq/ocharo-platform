@@ -1075,7 +1075,7 @@ describe('the filter card above the feed', () => {
     await filterCard().get('[data-test="event-filters-button"]').trigger('click');
     await flushPromises();
     const expanded = filterCard().get('[data-test="event-additional-filters"]');
-    // The "Show skipped and rejected" toggle is left out while a stage is chosen, as the kit has it.
+    // With a stage chosen, Filters holds Stage, City and Source.
     expect(expanded.findAll('[data-facet]').map((entry) => entry.attributes('data-facet'))).toEqual([
       'stage',
       'city',

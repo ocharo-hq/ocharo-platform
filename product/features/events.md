@@ -12,7 +12,7 @@ events and Ocharo's tracking; the app renders them with WoD Events' own screens 
 |---|---|
 | Feed | Events grouped by month; undated events kept visible; past events hidden unless asked for; more load a page at a time, with no cap |
 | Filters | One [filter card](events-filters.md) for the Feed and the Calendar: region (National · Central Asia · International, derived from the country: Uzbekistan; Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan; every other country; an event with no country reads "Scope unknown" and no pill selects it), kind, stage, city, source, dates and free-text search, each with its count |
-| Deadlines first | The five nearest application deadlines lead the page with days left; skipped, rejected and cancelled events never appear there |
+| Deadlines first | A pill above the cards counts the application deadlines of the next 14 days and opens the five nearest with days left; skipped, rejected and cancelled events never appear there |
 | Honest dates | Exact, month-only, expected-from-earlier-editions and not-announced dates read differently; a start time names its zone only when it differs from the reader's |
 | Pipeline | Candidate → Favorites → applying → applied → confirmed → attended; skipped and rejected kept as record, out of the feed until the stage filter names them, still counted |
 | Close-out | An ended event Ocharo was still pursuing (Favorites, applying, applied or confirmed) waits behind the "past to close" pill above the Feed until one click records it as Attended or Skipped; an ended event Ocharo never tracked asks nothing |

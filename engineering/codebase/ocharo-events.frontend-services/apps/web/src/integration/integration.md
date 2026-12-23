@@ -17,4 +17,4 @@ Endpoint clients over the SDK transport.
 - `delivery/DigestsClient`: the digest editor's client.
 - `events/SavedFiltersClient`: `GET` and `PUT` on `/api/organizations/{id}/me/events-filters`; `"data": null` means
   nothing is saved, `revision` is the stored one, `PUT` may name it as `expectedRevision`, a write outlives the tab it was
-  made in, and no call throws.
+  made in, and no call throws. `isSessionRefusal` tells a refusal of the session from one of the filters.

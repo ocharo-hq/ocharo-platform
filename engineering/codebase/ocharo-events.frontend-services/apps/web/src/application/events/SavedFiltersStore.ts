@@ -1,47 +1,91 @@
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+
+import { feedbackBus } from '@/application/common/hooks/UseFeedback';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import { noSavedFilters, savedFiltersText, type SavedFilters } from '@/domain/events/models/SavedFilters';
 import { isSessionEnded, onPersonChange, onSignInAgain, revalidateSession } from '@/integration/common/IdentitySession';
-import { createSavedFiltersClient, type StoredSavedFilters } from '@/integration/events/SavedFiltersClient';
+import {
+  createSavedFiltersClient,
+  isSessionRefusal,
+  type SavedFiltersResult,
+  type StoredSavedFilters,
+} from '@/integration/events/SavedFiltersClient';
 
-/** Runs when a choice taken back yields to a set saved elsewhere: `server` takes the place of `replaced`. */
+/** Runs when an unsaved choice yields to a set saved elsewhere: `server` takes the place of `replaced`. */
 export type ServerSetListener = (server: SavedFilters, replaced: SavedFilters) => void;
 
-/** Defines one organization's saved filters for every page of the tab: what is stored and the writes underway. */
+/** Represents what a page opens with. */
+export interface OpenedFilters {
+  /** The unsaved choice, else the stored set, else the one last answered; undefined while none is known. */
+  readonly saved: SavedFilters | undefined;
+  /** Whether the stored set was read; a page opened without it asks again when its person is back. */
+  readonly isAnswered: boolean;
+}
+
+/** Defines one organization's saved filters for every page of the tab. */
 export interface SavedFiltersStore {
-  /** The set the server holds once the queue drains, as `savedFiltersText`; undefined while unknown. */
-  readonly known: string | undefined;
-  /** Counts the writes sent, so a read can tell it was overtaken. */
-  readonly generation: number;
-  /** Saves `saved` after `delay` ms, in place of a change still waiting; `canSend` is asked when it is sent. */
-  schedule(saved: SavedFilters, canSend: () => boolean, delay: number): void;
-  /** Sends the waiting change now. */
+  /** Saves what an earlier page left unsaved, then reads the set a page opens with. */
+  open(): Promise<OpenedFilters>;
+  /** Takes the person's newest choice and saves it after `delay` ms, in place of one not saved yet. */
+  choose(saved: SavedFilters, delay: number): void;
+  /** Saves a choice still waiting out its delay now. */
   flush(): void;
-  /** Writes the empty set in place of a waiting change, unless the stored row already holds it. */
+  /** Saves the empty set now, unless the stored row already holds it. */
   clear(): void;
-  /** Takes what a read answered, unless a write was sent after it began at `generation`. */
-  adopt(read: StoredSavedFilters, generation: number): void;
-  /** Resolves once no write is underway. */
-  settled(): Promise<void>;
-  /** Sends what is unsent at once, in place of the write underway, for a tab being left. */
+  /** Sends the unsaved choice on a request that outlives the tab. */
   unload(): void;
   /** Listens for a set saved elsewhere taking a choice's place; returns what stops listening. */
   onServerSet(listener: ServerSetListener): () => void;
-  /** Sends the choice an ended session kept back, its person having signed in again. */
+  /** Tries a kept choice again, its person having signed in again. */
   release(): void;
-  /** Drops everything unsent: the person it belongs to has left the tab. */
+  /** Drops the choice unsent: the person who made it has left the tab. */
   drop(): void;
 }
+
+/** Represents the person's newest choice until the server answers that it holds it. */
+interface Choice {
+  readonly saved: SavedFilters;
+  readonly text: string;
+  /** Whether it is "Clear all", which also writes where nothing was ever stored. */
+  readonly isClear: boolean;
+  readonly madeAt: number;
+  /** Whether it had to wait for its session or for the service, so a set saved since is newer. */
+  isKept: boolean;
+}
+
+/** Represents the set the server last answered. */
+interface Stored {
+  readonly saved: SavedFilters;
+  readonly text: string;
+  /** Whether a row stands behind it; an empty set may be a row or none. */
+  readonly hasRow: boolean;
+  /** `null` from a service that counts no revisions. */
+  readonly revision: number | null;
+}
+
+/** How long a choice counts as just made, in ms; a device that slept over it sends it later than any other. */
+const freshFor = 10_000;
 
 /** The most times one choice is sent while the stored revision keeps moving under it. */
 const maxSends = 3;
 
+/** Tells the person that a choice kept back has yielded: the one thing they are told about saved filters. */
+function tellChoiceYielded(): void {
+  const { t } = useUiLocale();
+  feedbackBus.notify({
+    id: 'saved-filters-yielded',
+    tone: 'warning',
+    title: t('Your last filter change was not saved'),
+    description: t('Your saved filters are used instead.'),
+    durationMs: 10_000,
+  });
+}
+
 /** Whether this session has already warned that the saved filters failed; one line is enough. */
 let warned = false;
 
-/** How many times a person has signed in again, which tells a refusal that is already out of date. */
-let returns = 0;
-
-/** Logs the first failure of the saved filters in a session, and none after it; the person is told nothing. */
-export function warnSavedFiltersFailure(status: number): void {
+/** Logs the first failure of the saved filters in a session, and none after it. */
+function warnSavedFiltersFailure(status: number): void {
   if (warned) return;
   warned = true;
   console.warn(
@@ -49,209 +93,229 @@ export function warnSavedFiltersFailure(status: number): void {
   );
 }
 
+/** Whether the stored set moved from `before` to `now` by a save that is not this tab's own `unheard` one. */
+function hasMoved(before: Stored | undefined, now: Stored, unheard: string | undefined): boolean {
+  if (!before) return now.hasRow && now.text !== unheard;
+  const isCounted = before.revision !== null && now.revision !== null;
+  if (now.text === unheard && (!isCounted || now.revision === before.revision! + 1)) return false;
+  return isCounted ? now.revision !== before.revision : now.text !== before.text;
+}
+
 function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
   const client = createSavedFiltersClient(organizationId);
-  let known: string | undefined;
-  /** Whether a row is stored: false only after a read that found none, so the first "Clear all" still writes one. */
-  let stored = false;
-  let generation = 0;
-  /** The stored revision the server last answered; while `null` a save replaces whatever is stored. */
-  let revision: number | null = null;
-  /** The set the server last answered, which tells a choice made since from one taken back. */
-  let answered: string | undefined;
-  let waiting: { readonly saved: SavedFilters; readonly canSend: () => boolean } | null = null;
+  let choice: Choice | null = null;
+  /** Runs while the choice waits out its delay; nothing is sent meanwhile. */
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** The set to send once the write underway answers; a later one takes its place. */
-  let queued: SavedFilters | null = null;
-  /** The set being sent, until the server holds it or it is given up. */
-  let unsettled: SavedFilters | null = null;
-  /** A choice an ended session could not save, kept until its person signs in again. */
-  let held: SavedFilters | null = null;
-  let draining: Promise<void> | null = null;
-  let underway: AbortController | null = null;
+  let stored: Stored | undefined;
+  /** A set whose save failed and may have landed all the same. */
+  let unheard: string | undefined;
+  /** Counts the saves sent, so a read can tell it was overtaken. */
+  let generation = 0;
+  let underway: { readonly sent: Choice; readonly revision: number | null; readonly aborter: AbortController } | null =
+    null;
+  let isDelivering = false;
+  let isDropped = false;
+  /** Settles once nothing is being sent. */
+  let work: Promise<void> | null = null;
   const listeners = new Set<ServerSetListener>();
 
-  function hear(answer: StoredSavedFilters): void {
-    revision = answer.revision;
-    answered = savedFiltersText(answer.record?.filters ?? noSavedFilters);
+  function hear({ record, revision }: StoredSavedFilters): void {
+    const saved = record?.filters ?? noSavedFilters;
+    stored = { saved, text: savedFiltersText(saved), hasRow: record !== null, revision };
+    unheard = undefined;
   }
 
-  /** A set that failed is not remembered as stored, so the next change to it sends it again. */
-  function fail(saved: SavedFilters, status: number): void {
-    warnSavedFiltersFailure(status);
-    // The save may have landed unheard, so the last answer no longer tells a choice taken back.
-    answered = undefined;
-    if (known === savedFiltersText(saved) && !queued) known = undefined;
+  const warnUnread = (failure: ApiFailure) => isSessionRefusal(failure) || warnSavedFiltersFailure(failure.status);
+
+  /** Whether the server is known to hold the choice already. */
+  const isStored = ({ text, isClear }: Choice): boolean =>
+    unheard === undefined && stored?.text === text && (stored.hasRow || !isClear);
+
+  function stopWaiting(): void {
+    clearTimeout(timer);
+    timer = undefined;
   }
 
-  /** Keeps a choice the server does not hold, a later one in its place, for its person's next sign-in. */
-  function hold(saved: SavedFilters): void {
-    unsettled = null;
-    held = queued ?? saved;
-    queued = null;
-    known = undefined;
+  function track(task: Promise<void>): void {
+    const next: Promise<void> = Promise.all([work, task]).then(() => {
+      if (work === next) work = null;
+    });
+    work = next;
   }
 
-  /** A 401 keeps the choice and has the session read again, so the page offers the sign-in. */
-  function signedOut(saved: SavedFilters): void {
-    hold(saved);
-    void revalidateSession();
+  async function settled(): Promise<void> {
+    while (work) await work;
   }
 
-  /** One request; `null` when it was aborted, as another took its place or its person left the tab. */
-  async function put(saved: SavedFilters, expectedRevision: number | null) {
-    const sending = (underway = new AbortController());
-    const result = await client.write(saved, { expectedRevision, signal: sending.signal });
+  /** Runs a call, and once more when its refusal was only this tab's: the person is back, or never left. */
+  async function inSession<T extends SavedFiltersResult<unknown> | null>(call: () => Promise<T>): Promise<T> {
+    const answer = await call();
+    if (!answer || answer.ok || !isSessionRefusal(answer.failure)) return answer;
+    // The session is read again, so the page offers the sign-in where it has ended.
+    await revalidateSession();
+    return isSessionEnded() || isDropped ? answer : call();
+  }
+
+  /** One save; `null` when it was aborted, as another took its place or its person left the tab. */
+  async function put(sent: Choice, revision: number | null) {
+    generation += 1;
+    const sending = (underway = { sent, revision, aborter: new AbortController() });
+    const { signal } = sending.aborter;
+    const result = await client.write(sent.saved, { expectedRevision: revision, signal });
     if (underway === sending) underway = null;
-    return sending.signal.aborted ? null : result;
+    return signal.aborted ? null : result;
   }
 
-  /** After a refusal: reads again, then sends a choice made since the last answer, or takes the server's set. */
-  async function reconcile(): Promise<void> {
-    const before = answered;
-    const read = await client.read();
-    // Sent on the way out, or dropped with its person, while this was reading.
-    if (!unsettled) return;
-    // A newer choice takes the refused one's place.
-    const choice: SavedFilters = queued ?? unsettled;
-    queued = null;
-    unsettled = null;
-    if (!read.ok) return read.failure.status === 401 ? signedOut(choice) : fail(choice, read.failure.status);
-    hear(read.value);
-    const text = savedFiltersText(choice);
-    if (text === answered) return;
-    if (text !== before) {
-      unsettled = choice;
+  /** Takes a save's last answer: the server holds the choice, or it is kept for the next occasion. */
+  function finish(sent: Choice, result: SavedFiltersResult<StoredSavedFilters>): void {
+    if (result.ok) {
+      hear(result.value);
+      if (choice === sent) choice = null;
       return;
     }
-    known = answered;
-    stored = read.value.record !== null;
-    const server = read.value.record?.filters ?? noSavedFilters;
-    listeners.forEach((listener) => listener(server, choice));
+    const { status } = result.failure;
+    sent.isKept = true;
+    if (isSessionRefusal(result.failure)) return;
+    warnSavedFiltersFailure(status);
+    if (status !== 400 && status !== 409) unheard = sent.text;
   }
 
-  async function deliver(saved: SavedFilters): Promise<void> {
-    unsettled = saved;
-    for (let sends = 1; unsettled; sends += 1) {
-      const sent: SavedFilters = unsettled;
-      if (isSessionEnded()) return hold(sent);
-      const returnsBefore = returns;
-      const result = await put(sent, revision);
-      if (!result) return;
-      if (!result.ok && result.failure.status === 401) {
-        // The person signed in again while this was on its way, so it goes once more on the new session.
-        if (returns !== returnsBefore) continue;
-        return signedOut(sent);
+  /** Reads the stored set again and lets it take the place of a choice it is newer than; false when unread. */
+  async function reconcile(): Promise<boolean> {
+    const before = stored;
+    const lost = unheard;
+    const read = await inSession(() => client.read());
+    if (!read.ok) {
+      warnUnread(read.failure);
+      return false;
+    }
+    hear(read.value);
+    // Sent on the way out while this was reading.
+    if (!choice || underway || !stored) return true;
+    const isTakenBack = lost === undefined && choice.text === before?.text && !choice.isClear;
+    const isOld = choice.isKept || Date.now() - choice.madeAt > freshFor;
+    if (choice.text !== stored.text && (isOld || isTakenBack) && hasMoved(before, stored, lost))
+      yieldTo(stored.saved, choice, isTakenBack);
+    else choice.isKept = false;
+    return true;
+  }
+
+  function yieldTo(server: SavedFilters, replaced: Choice, isTakenBack: boolean): void {
+    stopWaiting();
+    choice = null;
+    listeners.forEach((listener) => listener(server, replaced.saved));
+    if (!isTakenBack) tellChoiceYielded();
+  }
+
+  /** Sends the newest choice until the server holds it, it yields, or it has to be kept. */
+  async function deliver(): Promise<void> {
+    isDelivering = true;
+    let sends = 0;
+    /** Whether the service refused a revision, as one rolled back under this tab does. */
+    let namesNone = false;
+    try {
+      while (choice && !timer && !underway) {
+        const sent = choice;
+        if (isSessionEnded()) {
+          sent.isKept = true;
+          return;
+        }
+        if (sent.isKept && !(await reconcile())) return;
+        if (choice !== sent || timer || underway) continue;
+        if (isStored(sent)) {
+          choice = null;
+          continue;
+        }
+        const revision = namesNone ? null : (stored?.revision ?? null);
+        const result = await inSession(() => put(sent, revision));
+        if (!result) return;
+        const status = result.ok ? 200 : result.failure.status;
+        if (status === 409 && (sends += 1) < maxSends && (await reconcile())) continue;
+        if (status === 400 && revision !== null) {
+          namesNone = true;
+          continue;
+        }
+        finish(sent, result);
+        if (!result.ok && choice === sent) return;
+        sends = 0;
       }
-      if (!result.ok && result.failure.status === 409 && sends < maxSends) {
-        await reconcile();
-        continue;
-      }
-      // A service rolled back under this tab refuses a revision, so the set goes once more without one.
-      if (!result.ok && result.failure.status === 400 && revision !== null) {
-        revision = null;
-        continue;
-      }
-      unsettled = null;
-      if (result.ok) hear(result.value);
-      else fail(sent, result.failure.status);
+    } finally {
+      isDelivering = false;
     }
   }
 
-  async function drain(): Promise<void> {
-    while (queued) {
-      const saved = queued;
-      queued = null;
-      await deliver(saved);
-    }
-    draining = null;
-  }
-
-  function send(saved: SavedFilters): void {
-    known = savedFiltersText(saved);
-    stored = true;
-    generation += 1;
-    held = null;
-    queued = saved;
-    draining ??= drain();
-  }
-
-  function cancel(): void {
-    clearTimeout(timer);
-    waiting = null;
-  }
-
-  /** The change still waiting, when it may be sent and is not what the server is to hold already. */
-  function due(): SavedFilters | null {
-    const change = waiting;
-    cancel();
-    return change?.canSend() && savedFiltersText(change.saved) !== known ? change.saved : null;
+  function start(): void {
+    if (choice && !isDelivering) track(deliver());
   }
 
   function flush(): void {
-    const saved = due();
-    if (saved) send(saved);
+    if (!timer) return;
+    stopWaiting();
+    start();
+  }
+
+  function take(saved: SavedFilters, isClear: boolean): void {
+    stopWaiting();
+    const text = savedFiltersText(saved);
+    // The page reports the emptied choices of a "Clear all" as a change of its own.
+    const isCleared = isClear || (choice?.isClear === true && choice.text === text);
+    choice = { saved, text, isClear: isCleared, madeAt: Date.now(), isKept: false };
   }
 
   return {
-    get known() {
-      return known;
+    async open() {
+      flush();
+      start();
+      await settled();
+      if (choice?.isKept) return { saved: choice.saved, isAnswered: false };
+      const since = generation;
+      const read = await inSession(() => client.read());
+      if (!read.ok) warnUnread(read.failure);
+      else if (since === generation) hear(read.value);
+      return { saved: (choice ?? stored)?.saved, isAnswered: read.ok };
     },
-    get generation() {
-      return generation;
-    },
-    schedule(saved, canSend, delay) {
-      cancel();
-      waiting = { saved, canSend };
+    choose(saved, delay) {
+      take(saved, false);
       timer = setTimeout(flush, delay);
     },
     flush,
     clear() {
-      cancel();
-      if (known === '' && stored) return;
-      // "Clear all" is the person's choice even where the last answer held nothing.
-      answered = undefined;
-      send(noSavedFilters);
-    },
-    adopt(read, since) {
-      if (since !== generation) return;
-      hear(read);
-      known = answered;
-      stored = read.record !== null;
-    },
-    async settled() {
-      while (draining) await draining;
+      take(noSavedFilters, true);
+      start();
     },
     unload() {
-      // A set on its way that names a revision could be refused unheard, so it is unsent too.
-      const latest = due() ?? queued ?? (underway && revision === null ? null : unsettled);
-      if (!latest) return;
-      queued = null;
-      unsettled = null;
-      underway?.abort();
-      known = savedFiltersText(latest);
-      stored = true;
-      generation += 1;
-      // Nothing hears a refusal once the tab is gone: with no revision this lands over the older set, in any order.
-      void put(latest, null).then((result) => {
-        if (result?.ok) hear(result.value);
-        else if (result) fail(latest, result.failure.status);
-      });
+      stopWaiting();
+      const left = choice;
+      if (!left) return;
+      if (isSessionEnded()) {
+        left.isKept = true;
+        return;
+      }
+      if (!underway && isStored(left)) return;
+      // One on its way that names no revision cannot be refused as stale, so it stands by itself.
+      if (underway?.sent === left && underway.revision === null) return;
+      // Nothing hears a refusal once the tab is gone, so only a kept choice names what it was made over.
+      const revision = left.isKept ? (stored?.revision ?? null) : null;
+      if (left.isKept && revision === null) return;
+      underway?.aborter.abort();
+      track(
+        put(left, revision).then((result) => {
+          if (result) finish(left, result);
+          if (choice !== left) start();
+        }),
+      );
     },
     onServerSet(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    release() {
-      if (held) send(held);
-    },
+    release: start,
     drop() {
-      cancel();
-      queued = null;
-      unsettled = null;
-      held = null;
+      stopWaiting();
+      isDropped = true;
+      choice = null;
       listeners.clear();
-      underway?.abort();
+      underway?.aborter.abort();
     },
   };
 }
@@ -280,10 +344,7 @@ function dropStores(): void {
 
 // What one person left unsent would go out on the next one's session.
 onPersonChange(dropStores);
-onSignInAgain(() => {
-  returns += 1;
-  stores.forEach((store) => store.release());
-});
+onSignInAgain(() => stores.forEach((store) => store.release()));
 
 /** Drops every store and lets the next failure warn again, as a new tab does. For tests. */
 export function forgetSavedFilters(): void {

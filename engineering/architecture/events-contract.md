@@ -88,7 +88,10 @@ session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
   revision that arrives after it is refused.
 - After a 409 the page reads again and sends its choice on the new revision; a choice taken back to the set last answered
   yields to the server's. A failed save forgets that last answer, so the next choice is sent whatever it is.
-- The save of a tab being left names no revision, and one already on its way under a revision is sent again without it.
+- A choice kept back by an ended session or a failed save reads first, and yields when `revision` moved since the page
+  last heard it.
+- The save of a tab being left names no revision, and one already on its way under a revision is sent again without it;
+  a choice kept back names the revision it was made over.
 - The page names none to a service whose answers carry no `revision`, and after a 400 to a save that names one it sends
   that save once more without it, so the app and the service roll out and back in any order.
 
@@ -98,12 +101,12 @@ session 401); every answer is `no-store`; unsafe requests carry `X-Csrf-Token`.
 |---|---|
 | Stages | `candidate` (open, the default: an untracked event reads as it) · `shortlisted` (open) · `applying`, `applied`, `confirmed` (active) · `attended` (won) · `skipped`, `rejected` (lost: out of the nearest deadlines) |
 | Stage labels | en, uz and ru, from the app's interface messages |
-| Custom fields | `participation` "How to take part" (≤ 2000), `cost` "Ocharo's cost" (≤ 500, unknown stays empty, never `0`), `sourceUrl` "Source link" (read-only: shown, never edited, kept on save) |
+| Custom fields | `participation` "How to take part" (≤ 2000), `cost` "Ocharo's cost" (≤ 500, unknown stays empty, never `0`), `sourceUrl` "Source link"; the tracking form is off, so the page shows none of these fields and a stage write keeps them |
 | Workflow in Events | the deploy writes it from `deployment/events/ocharo-workflow.json` with Events' `workflow put --spec` (`deployment/deployment.md` § Events workflow); the page only reads it and shows Ocharo's labels from the spec for what the stored one lacks |
 | Kinds | `runway` · `trade-fair` · `market` · `exhibition` · `competition` · `festival` · `conference` · `other`, labelled in en, uz and ru |
 | Scopes | derived from the country: `national` "National" (UZ) · `central-asia` "Central Asia" (KZ, KG, TJ, TM) · `international` "International" (any other country, Afghanistan, Azerbaijan and Russia included); no country reads "Scope unknown" and no chip selects it. The feed's scope chips and the calendar's scope pills share these keys and labels (`ocharoRegions()`) |
-| Calendar scopes | three pills above the calendar choose scopes (several at once; none chosen shows every event, those with no country included), narrowing the loaded window's events in the browser by each event's country through the feed's rule (`regionOfCountry`); each pill counts the window's drawn events in its scope; the choice lives in the address as `?scope=national,central-asia` |
-| Feed | skipped and rejected hidden until "Show Skipped, Rejected" or a stage filter asks; quick Shortlist and Skip on untracked cards; Ocharo's cost on each card |
+| Calendar region | the filter card's Region pills (several at once; none chosen shows every event, those with no country included) narrow the loaded window's events in the browser by each event's country; each pill counts the window's drawn events; the address keeps `?regions=national&regions=central-asia` |
+| Feed | skipped and rejected events stay out until the stage filter names them; a card's star adds it to Favorites; selected cards move to Favorites or are hidden (Skipped), with Undo |
 | Deadlines | the five nearest `application` deadlines, untracked events included, cancelled and lost-stage events left out |
 | Past, not closed | ended events in `shortlisted`, `applying`, `applied` or `confirmed`: one list call (`stages`, `to` = yesterday, `includeUndated=false`), kept when their last day has passed; Attended or Skipped is one tracking write at the revision read (OE12) |
-| Proposal | "Add event": starts shortlisted, normal priority, with an application deadline and where it was found (kept in `sourceUrl`) |
+| Proposal | off (developer, 2026-11-22); when on, "Propose an event" starts shortlisted, normal priority, with an application deadline and where it was found (`sourceUrl`) |

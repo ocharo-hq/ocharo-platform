@@ -2,6 +2,7 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
+import type { TrackingQuery } from '@wod-sdk-beta/fe-events/contracts';
 import { localIsoDate, toEventsFailure, type EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import {
@@ -38,13 +39,13 @@ export function withoutCounts(client: EventsClient): EventsClient {
   };
 }
 
-/** The Feed's client: hidden events are neither listed nor counted until the stage filter names their stage. */
-export function withoutHiddenEvents(client: EventsClient): EventsClient {
+/** The Feed's client: hidden events are listed, matched and counted in the total once `filter` names their stage. */
+export function withoutHiddenEvents(client: EventsClient, filter: () => TrackingQuery): EventsClient {
   return {
     ...client,
     listTracking: (catalog, query, signal) => client.listTracking(catalog, withoutHiddenStages(query), signal),
     getTrackingFacets: (catalog, query, signal) =>
-      client.getTrackingFacets(catalog, withoutHiddenStages(query), signal),
+      client.getTrackingFacets(catalog, withoutHiddenStages(query, filter()), signal),
   };
 }
 

@@ -36,6 +36,11 @@ export interface SavedFiltersClient {
   write(filters: SavedFilters, options?: SavedFiltersWriteOptions): Promise<SavedFiltersResult<StoredSavedFilters>>;
 }
 
+/** Whether a refusal is about the session alone: it has ended, or was renewed under this tab's antiforgery token. */
+export function isSessionRefusal({ status, problem }: ApiFailure): boolean {
+  return status === 401 || problem?.code === 'AntiforgeryValidationFailed';
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

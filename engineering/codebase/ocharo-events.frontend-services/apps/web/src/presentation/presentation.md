@@ -26,7 +26,9 @@ source and are never edited here; Ocharo Events never applies, registers or pays
   star in its top end (`EventCardActions`).
 - The selector on a card opens `EventBulkActions` below the filter card. Hide asks first about an Applied or Confirmed
   event; the bar at the bottom undoes it, and stays with "Try again" for events it could not move back. A hidden card
-  stays while the bar holds it, then leaves without a new read, and a month left empty goes with it.
+  stays while the bar holds it, then leaves without a new read, and a month left empty goes with it. Under a stage
+  filter that does not name Skipped the Feed reads its list again and the card leaves at once.
+- Once every card has left and no Hide can be undone, the page shows the kit's words for an empty Feed in their place.
 - The kit's `UndoBar` knows no bottom bar, so on a phone the page lifts it above the frame's own (`.ocharo-undo`), and a
   Hide by keyboard moves the focus into it.
 - What the kit draws under 44 px grows to it under touch, in the page's own styles.

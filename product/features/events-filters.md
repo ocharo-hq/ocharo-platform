@@ -24,6 +24,8 @@ The Events frontend composes `EventFilterCard` from the frontend SDK’s input p
   them, Search and Kind take the first row, as on a phone.
 - Under touch every control is at least 44 px. A search field too narrow for its hint reads "Search…".
 - A count whose read failed shows a dash, and Reload reads it again.
+- The count reads "matches out of total". The total holds every upcoming event the Feed can list: a skipped or rejected
+  one only while Stage names its stage.
 - Filters contains Stage, City, Source, and Date range. On the Feed, Date range offers presets such as Upcoming and
   Past. On the Calendar, it offers a custom range.
 - The saved-filter offer appears at the top when a shared link brings different choices.
@@ -45,7 +47,8 @@ and source links retain 44 px tap targets.
 
 - Forward opens editable Telegram drafts with event titles, dates, places, and links. Choose a channel and send in
   Telegram.
-- Hide moves eligible events to Skipped, and asks first when one of them is Applied or Confirmed.
+- Hide moves eligible events to Skipped, and asks first when one of them is Applied or Confirmed. Once every card of the
+  Feed is hidden and no Undo is offered, the Feed says that it has no events.
 - The bar after a Hide undoes it. An event changed by someone else meanwhile stays as they left it, and the bar says how
   many. An event that could not be moved back stays in the bar with "Try again" and "Dismiss". A Hide by keyboard moves
   the focus to the bar, which then stays open.
@@ -130,6 +133,11 @@ opening the Feed or the Calendar anywhere starts where they left off.
 - The newest choice is kept across tabs and devices: a save made over a set that has since changed elsewhere is sent
   again over the newer one. A person who had already taken that choice back is shown the set saved elsewhere instead.
   After a failed save, a lost answer included, the next choice is sent whatever it is, as what was stored is not known.
+- A choice that could not be saved at once, because the session had ended or the save failed, stays with the tab: every
+  page opened meanwhile shows it, and it is saved when its person signs in again or opens a page. It gives way when the
+  saved set changed elsewhere since, or was never read: the page then shows that set and says "Your last filter change
+  was not saved" (2026-12-23).
+- A page opened while nothing can be read shows the set last read in that tab, so a choice adds to it.
 - A service rolled back to one that counts no revisions refuses a save that names one; that save goes once more
   without it.
 - A session that ends keeps the open page, with what was typed and selected on it, while the person signs in again.
@@ -137,9 +145,9 @@ opening the Feed or the Calendar anywhere starts where they left off.
   search, selection, undo bar, notice or half-typed field of the one before, and nothing unsent is saved as theirs.
   Back and Forward open an earlier page without its filters and search, the last person's "Not now" does not answer for
   them, and a person of another organization lands on their own organization's page.
-- It is silent: a failing read or write changes nothing the person sees, the filters keep working on this device, and
-  one warning per session reaches the browser console. Nothing is read before the session is signed in with
-  `events:read`.
+- Apart from a choice that gave way it is silent: a failing read or write changes nothing the person sees, the filters
+  keep working on this device, and one warning per session reaches the browser console. Nothing is read before the
+  session is signed in with `events:read`.
 - The backend serves it at `api/organizations/{organizationId}/me/events-filters` (`GET`, `PUT` with `{ "filters": { … },
   "expectedRevision": 3 }`, `DELETE`); the replay server keeps it in memory and counts no revision.
 

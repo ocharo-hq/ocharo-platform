@@ -18,6 +18,7 @@ routes). The test names tell each case; this page says where a subject lives. Sc
 - `BulkHideOverlap`: Undo pressed while the next bulk Hide is being written.
 - `FeedCounts`: counts that failed to load, read again by Reload and by the return to the tab.
 - `EventsHiddenCards`: skipped events stay out until the stage filter names them; a hidden card leaves after the undo.
+- `EventsHiddenCounts`: the total beside the matches, hidden stages named or not; the words once every card was hidden.
 - `EventsFirstPaint`: what a page shows before its first read answers.
 - `UsePastToClose`, `PastEventsStrip`: "Past, not closed" (OE12), the read and its strip.
 
@@ -39,6 +40,9 @@ routes). The test names tell each case; this page says where a subject lives. Sc
   calls, through the order of reads and writes, to what a page does with it.
 - `SavedFiltersRevision`: the revision a save names, a stale one read again and resent or yielded, a lost answer, a
   service rolled back, the tab being left.
+- `SavedFiltersSequence`: the store's rule over scripted and random walks of choices, refusals, sessions, pages, people
+  and other devices, checked after each step: no choice lost silently, none over a newer one, none with another person.
+- `SavedFiltersKept`: a choice kept back, one situation at a time.
 
 ## Frame and the rest
 
@@ -51,6 +55,7 @@ routes). The test names tell each case; this page says where a subject lives. Sc
   nothing of theirs is sent, their history entries lose filters and search, and another organization gets its own page.
 - `EventsSessionExpiry`: a session that ends keeps the open page, its typed digest, selection and undo bar.
 - `EventsSignedOut`: signed out, the sections and the banner stay, and a filter changed then is saved on sign-in.
+- `EventsKeptFilters`: the Feed left and opened again signed out keeps the saved filters; a newer set elsewhere wins.
 - `EventsOwnAppEntry`: Events keeps its own entry in the app menu when no address is configured for it.
 - `UiMessages`, `UseUiLocale`: the interface is English only (developer, 2026-11-20); a new string needs English alone.
 - `ReplayQuery`: the replay server's query engine (`dev/ReplayQuery.ts`).

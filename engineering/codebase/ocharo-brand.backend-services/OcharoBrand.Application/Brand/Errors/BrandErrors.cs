@@ -38,7 +38,7 @@ public static class BrandErrors
     public static AppError ImageTypeUnsupported() =>
         Coded(AppErrorType.UnsupportedMediaType, "Only PNG, JPEG and WebP images are accepted.", BrandErrorCodes.ImageTypeUnsupported);
 
-    /// <summary>An upload over <see cref="LogoConstants.MaxImagePixels"/> or <see cref="LogoConstants.MaxImageSide"/>.</summary>
+    /// <summary>An upload over the pixel count or the side an image may have.</summary>
     public static AppError ImageDimensionsTooLarge() => Coded(
         AppErrorType.Validation,
         $"Choose an image of up to {LogoConstants.MaxImagePixels / 1_000_000} megapixels and {LogoConstants.MaxImageSide} pixels a side.",
@@ -46,7 +46,7 @@ public static class BrandErrors
 
     /// <summary>An upload whose bytes are damaged or incomplete, or that holds more than one frame.</summary>
     public static AppError ImageInvalid() =>
-        AppErrorFactory.Validation("Use a complete single-frame PNG, JPEG or WebP image within 20 megapixels and 8192 pixels a side.");
+        AppErrorFactory.Validation("Use a complete single-frame PNG, JPEG or WebP image.");
 
     /// <summary>A stored file WoD Files no longer holds.</summary>
     public static AppError FilesGone() => AppErrorFactory.NotFound("The file is gone from WoD Files.");

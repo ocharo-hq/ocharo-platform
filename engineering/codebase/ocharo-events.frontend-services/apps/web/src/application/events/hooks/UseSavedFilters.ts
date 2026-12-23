@@ -4,18 +4,15 @@ import { useRoute } from 'vue-router';
 import { sharedLinkQueryKey } from '@/domain/events/parsers/EventFilterQuery';
 import {
   holdsSavedFilterKeys,
-  isNoSavedFilters,
-  noSavedFilters,
   savedFilterKeys,
   savedFiltersOf,
   savedFiltersQuery,
   savedFiltersText,
   type SavedFilters,
 } from '@/domain/events/models/SavedFilters';
-import { holdTab, lastSignedInUser } from '@/integration/common/IdentitySession';
-import { createSavedFiltersClient } from '@/integration/events/SavedFiltersClient';
+import { holdTab, lastSignedInUser, onSignInAgain } from '@/integration/common/IdentitySession';
 
-import { savedFiltersStore, warnSavedFiltersFailure } from '../SavedFiltersStore';
+import { savedFiltersStore } from '../SavedFiltersStore';
 import type { AddressFilterQuery } from './UseAddressFilters';
 
 /** How long a change waits for the next one before it is saved, in ms: a run of clicks is one write. */
@@ -101,45 +98,39 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   /** Whether an address brought other filters since the page opened. */
   let followed = false;
   let disposed = false;
+  /** Whether the stored set was read; until then the page asks again as its person signs in. */
+  let answered = false;
   let stopListening: (() => void) | undefined;
 
-  /** Shows the set saved elsewhere in place of a choice taken back, when the page still holds that choice. */
-  function takeServerSet(server: SavedFilters, replaced: SavedFilters): void {
-    if (heldText() !== savedFiltersText(replaced)) return;
+  /** Shows a saved set in place of the five keys' values; the search, the dates and the sort stay. */
+  function show(saved: SavedFilters): void {
     const owned: readonly string[] = savedFilterKeys;
     const others = Object.entries(definedQuery(options.write())).filter(([key]) => !owned.includes(key));
-    options.read({ ...Object.fromEntries(others), ...savedFiltersQuery(server) });
+    options.read({ ...Object.fromEntries(others), ...savedFiltersQuery(saved) });
     baseline = heldText();
   }
 
-  async function readSaved(): Promise<void> {
-    const shared = store();
-    stopListening = shared.onServerSet(takeServerSet);
-    // A change another page left behind reaches the server before the set is read.
-    shared.flush();
-    await shared.settled();
-    const since = shared.generation;
-    const result = await createSavedFiltersClient(options.organizationId()).read();
-    if (!result.ok) return warnSavedFiltersFailure(result.failure.status);
-    shared.adopt(result.value, since);
-    if (disposed || changed || followed || heldText() !== baseline) return;
-    if (fromLink) return askAboutLink();
-    const saved = result.value.record?.filters ?? noSavedFilters;
-    if (since !== shared.generation || isNoSavedFilters(saved)) return;
-    options.read({ ...definedQuery(options.write()), ...savedFiltersQuery(saved) });
-    baseline = heldText();
+  async function open(): Promise<void> {
+    const opened = await store().open();
+    if (disposed || !ready()) return;
+    answered = opened.isAnswered;
+    if (!opened.saved || changed || followed || heldText() !== baseline) return;
+    const text = savedFiltersText(opened.saved);
+    if (fromLink) {
+      if (answered) askAboutLink(text);
+    } else if (text !== baseline) show(opened.saved);
   }
 
-  /** Offers to save a link's filters, unless they are the saved set, hold nothing or were declined. */
-  function askAboutLink(): void {
+  /** Offers to save a link's filters, unless they are the `saved` set, hold nothing or were declined. */
+  function askAboutLink(saved: string): void {
     const text = heldText();
-    if (text === '' || text === store().known || wasDeclined(options.organizationId(), text)) return;
+    if (text === '' || text === saved || wasDeclined(options.organizationId(), text)) return;
     offeredText = text;
     offered.value = true;
   }
 
   function save(delay: number): void {
-    if (options.organizationId() !== '') store().schedule(held(), ready, delay);
+    if (ready()) store().choose(held(), delay);
   }
 
   /** The card's "Clear all": the defaults are written at once, and never again for the emptied choices. */
@@ -153,7 +144,7 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   function acceptOffer(): void {
     offered.value = false;
     save(0);
-    store().flush();
+    if (ready()) store().flush();
   }
 
   /** "Not now": nothing is written, and this tab does not ask about this set again. */
@@ -175,10 +166,17 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     (isReady) => {
       if (!isReady || started) return;
       started = true;
-      void readSaved();
+      // A choice that yields takes the page with it only where the page still shows it.
+      stopListening = store().onServerSet((server, replaced) => {
+        if (heldText() === savedFiltersText(replaced)) show(server);
+      });
+      void open();
     },
     { immediate: true },
   );
+  const stopReturns = onSignInAgain(() => {
+    if (started && !answered) void open();
+  });
 
   watch(heldText, (text) => {
     if (text === baseline) return;
@@ -191,7 +189,8 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   onScopeDispose(() => {
     disposed = true;
     stopListening?.();
-    if (options.organizationId() !== '') store().flush();
+    stopReturns();
+    if (ready()) store().flush();
   });
 
   return { clear, offer: readonly(offered), acceptOffer, declineOffer, follow };

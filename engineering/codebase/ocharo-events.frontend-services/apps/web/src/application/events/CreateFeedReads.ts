@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue';
+import { shallowReactive, shallowRef } from 'vue';
 import type { TrackedEventModel, TrackingModel, TrackingPage, TrackingQuery } from '@wod-sdk-beta/fe-events/contracts';
 import type { EventsClient, EventsResult } from '@wod-sdk-beta/fe-events/kit';
 
@@ -30,19 +30,23 @@ export function createFeedReads(
   let writes: TrackingWrites | null = null;
   /** Whether the last read of the counts shown failed, so none is on its way. */
   const countsFailed = shallowRef(false);
-  /** The tracking revision of each event the Feed lists, `null` for an untracked one. */
-  const revisions = new Map<string, number | null>();
+  /** The events the Feed lists, each at its newest tracking, `null` for an untracked one. */
+  const listing = shallowReactive(new Map<string, TrackingModel | null>());
+  /** Whether the Feed holds its whole list: the last page has answered and no new list is on its way. */
+  const isWhole = shallowRef(false);
 
   const remembering: EventsClient = {
     ...client,
     listTracking: async (catalog, query, signal) => {
+      isWhole.value = false;
       const result = await client.listTracking(catalog, query, signal);
       if (!result.ok) return result;
       if (query && !query.cursor) {
         page = { catalog, query, answer: rowsOf(result.value) };
-        revisions.clear();
+        listing.clear();
       }
-      for (const [id, , revision] of rowsOf(result.value)) revisions.set(id, revision);
+      for (const { event, tracking } of result.value.items) listing.set(event.id, tracking ?? null);
+      isWhole.value = !result.value.nextCursor && !signal?.aborted;
       listed?.(result.value.items);
       return result;
     },
@@ -65,14 +69,14 @@ export function createFeedReads(
           row[0] !== eventId ? [row] : gone ? [] : [[row[0], row[1], result.value.revision] as const],
         );
       }
-      if (revisions.has(eventId)) revisions.set(eventId, result.value.revision);
+      if (listing.has(eventId)) listing.set(eventId, result.value);
       return result;
     },
   };
 
   /** Whether the Feed lists the event at this tracking, so a write through it is made at the same revision. */
   function lists(eventId: string, tracking: TrackingModel | null): boolean {
-    return revisions.get(eventId) === (tracking?.revision ?? null);
+    return listing.has(eventId) && (listing.get(eventId)?.revision ?? null) === (tracking?.revision ?? null);
   }
 
   /** Runs `write`, one at a time, and answers what each tracking write the Feed sent meanwhile came to. */
@@ -99,6 +103,6 @@ export function createFeedReads(
     return facets?.ok === true && JSON.stringify(facets.value) !== held?.answer;
   }
 
-  return { client: remembering, countsFailed, lists, writesOf, changed };
+  return { client: remembering, countsFailed, listing, isWhole, lists, writesOf, changed };
 }
 export type FeedReads = ReturnType<typeof createFeedReads>;
