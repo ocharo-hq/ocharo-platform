@@ -12,6 +12,9 @@ build runs the `media verify` verb as that same user: it decodes a known PNG thr
 validator and verifies its hash without contacting PostgreSQL or starting HTTP. This catches missing
 native dependencies and incompatible native/managed library versions before the image is accepted.
 
+Each .NET image keeps the native files of its own platform alone, which leaves about 0.45 GB (measured on arm64). Its
+build restores the NuGet and pnpm packages from BuildKit cache mounts before it copies the sources.
+
 Compose names the local stack `brand-workspace`. PostgreSQL stores its data in the
 `brand-workspace_postgres-data` volume. A one-shot `migrate` service runs the API's `migrate` verb;
 both ordinary hosts wait for its successful completion. The API, `Production` here, only verifies the schema as it
@@ -176,8 +179,8 @@ CI restores and image builds read the WoD SDK packages from GitHub Packages with
 ## Target settings
 
 Pipelines mounts each service's target settings file at `/app/appsettings.Target.json`; the
-backend SDK (`11.0.23-beta`) reads it. Both environments run as .NET `Production`: `deploy.yml` leaves
-`dotnetEnvironment` off. `deploy.yml` is descriptor 2 and types its keys under `settings.keys` (pipelines
+backend SDK (`11.0.23-beta`) reads it. Dev runs as .NET `Development` and prod as `Production`: `deploy.yml` sets
+`dotnetEnvironment: true`. `deploy.yml` is descriptor 2 and types its keys under `settings.keys` (pipelines
 `v0.10.0`; generated and linked keys from `v0.14.0`; `configCheck:` from `v0.15.0`): the runner refuses a deploy missing
 a required key, and Wheelhouse checks each saved value against its type and keeps a secret in its vault.
 
@@ -286,12 +289,13 @@ fragment:
 | `OcharoApps:Atlas` | `OCHARO_ATLAS_URL` | Atlas public site |
 | `OcharoApps:Wear` | `OCHARO_WEAR_URL` | Wear public site |
 | `OcharoApps:Blog` | `OCHARO_BLOG_URL` | Blog public site |
+| `OcharoApps:Events` | `OCHARO_EVENTS_URL` | Events |
 
-- Dev and prod values are each environment's site URL as Wheelhouse binds it, such as Desk's own `app` site for
-  `OcharoApps:Desk`.
-- A key left unset keeps the build-time `VITE_OCHARO_*` value. With neither, Desk, Brand and Events leave that app out of
-  the menu, and only their development builds use the local-run `localhost` address. Catalogue still falls back to that
-  address in every build, so on a deployed target set every key a menu should link to.
+- Brand, Catalogue and Events read the same keys. `deploy.yml` links most of them to a site of this repository or a
+  sibling's; the owner types `OcharoApps:Editorial`, `:Atlas` and `:Wear` per environment.
+- A key left unset keeps the build-time `VITE_OCHARO_*` value. With neither, Desk, Brand, Catalogue and Events leave that
+  app out of the menu; only a development build uses the local-run `localhost` address. Over HTTPS, Desk and Catalogue
+  still list themselves at the address they are served from.
 - Desk leaves out a malformed value and logs a startup warning naming the setting; the menu omits that app.
 - A changed address takes effect on the next page load; no rebuild or redeploy of the image is needed.
 

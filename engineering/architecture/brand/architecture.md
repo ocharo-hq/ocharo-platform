@@ -37,11 +37,11 @@ flowchart LR
   member of `Brand:OrganizationId`: writes `brand:edit`, publishing, appearances and logo approval `brand:approve`, every unsafe request
   `X-Csrf-Token` (Ocharo's Identity, 2026-11-03).
 - `GET /api/runtime-config` — anonymous, `no-store`: the suite's `OCHARO_*_URL` app links from the optional `OcharoApps:*`
-  settings (Desk, Catalogue, Studio, Marketing, Editorial, Brand, Atlas, Wear, Blog). Only absolute HTTPS values without
-  credentials, query or fragment are served; startup logs one warning naming every rejected setting.
+  settings (Desk, Catalogue, Studio, Marketing, Editorial, Brand, Atlas, Wear, Blog, Events). Only absolute HTTPS values
+  without credentials, query or fragment are served; startup logs one warning naming every rejected setting.
 - `GET /api/system/status` — anonymous, `no-store`: `{ service, status: "live", version }`. It, `/health` (the be sdk's,
-  with the PostgreSQL readiness check) and runtime config are exempt from the Ocharo SSO boundary; with SSO off they stay
-  behind the pilot boundary like every other route.
+  with the PostgreSQL readiness check) and runtime config need no sign-in, as a read of `/api/public` needs none. Every
+  other `/api` route but `/api/identity/*` needs a member of `Brand:OrganizationId`, signed in through Ocharo's Identity.
 
 ## Storage
 

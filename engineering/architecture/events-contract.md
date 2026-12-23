@@ -35,6 +35,7 @@ anything else answers 404. Unsafe requests carry `X-Csrf-Token`. Answers are Eve
 | GET | `catalogs/{catalog}/events/{id}` | — | read |
 | GET | `catalogs/{catalog}/events/{id}/images/{index}` | 302 to a short-lived signed WoD Files URL of SCFD's stored copy of `facts.images[index]`, else to the image's own https `url`; no body | read |
 | POST | `catalogs/{catalog}/candidates` | `EventSpec` (`facts`) | `events:track` |
+| GET | `catalogs/{catalog}/freshness` | —; answers `lastReceivedAtUtc`, `newestObservedAtUtc` and `failingSources`; the page no longer reads it | read |
 | GET | `workflow` | — | read |
 | PUT | `workflow` | `WorkflowSpec` | `events:admin` |
 | GET | `catalogs/{catalog}/events.ics` | event filters (`from`, `kind`, `text`, `country`, `review`) | read |

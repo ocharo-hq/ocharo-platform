@@ -15,11 +15,11 @@ Its source lives under `engineering/codebase/ocharo-catalogue.{frontend,backend}
 Products, prices, translations, collections, named catalogues and both designers are edited there.
 Desk at `8264` remains a separate operator workspace. A Desk link is not a Catalogue implementation.
 
-Catalogue retains its existing SQLite products, media hashes and product revision history.
-New design/release tables are added idempotently; this work does not adopt or overwrite live data.
-No automatic synchronization with Desk Commerce exists. Do not edit the same brand in both stores
-and imply they are synchronized. Authentication and canonical-store consolidation remain explicit
-integration work before deploying Catalogue's loopback-only write APIs publicly.
+Catalogue keeps its products, media hashes and product revision history in schema `catalogue` of Ocharo's
+PostgreSQL database. `import-sqlite` copies the retired SQLite store once; while that store waits, the catalogue
+routes answer 503. No automatic synchronization with Desk Commerce exists. Do not edit the same brand in both
+stores and imply they are synchronized. Catalogue signs in through Ocharo's Identity, and its published reader
+stays anonymous; consolidating the two stores remains open integration work.
 
 Routes: `/` products; `/catalogues` saved gallery; `/catalogues/{id}/web` responsive designer;
 `/catalogues/{id}/pdf` page designer; `/c/{slug}?locale=en` published reader.
