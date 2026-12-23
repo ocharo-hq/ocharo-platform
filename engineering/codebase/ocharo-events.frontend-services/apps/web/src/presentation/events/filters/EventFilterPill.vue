@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { CircleHelp } from 'lucide-vue-next';
+import { PointerType, usePointerType } from '@wod-sdk-beta/fe/foundation/device';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
@@ -21,10 +23,13 @@ const props = defineProps<{
 defineSlots<{ tooltip?(): unknown }>();
 /** The event count in the icon button's accessible name. */
 const countLine = useEventCountLine(() => props.option.count);
+/** A tapped pill keeps focus, and so its card: below the pill it covers no notice above the filters. */
+const pointer = usePointerType();
+const hintPlacement = computed(() => (pointer.value === PointerType.Coarse ? 'bottom' : 'top'));
 </script>
 
 <template>
-  <Tooltip :open-delay="pillHintOpenDelay" :fade-duration="pillHintFadeDuration">
+  <Tooltip :placement="hintPlacement" :open-delay="pillHintOpenDelay" :fade-duration="pillHintFadeDuration">
     <ToggleInput
       :value="option.value"
       :aria-label="countLine ? `${option.label}, ${countLine}` : option.label"

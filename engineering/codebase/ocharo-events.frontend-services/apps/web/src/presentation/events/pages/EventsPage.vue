@@ -136,9 +136,11 @@ const filters = useEventsFilters({
   multipleRegions: true,
 });
 const { search, selection, sort, preset, customRange, facetDefinitions, matchCount } = filters;
-/** The events the matches are of; left out while the total read is still of a filter that listed fewer. */
+/** The upcoming events the matches are among: none for dates reaching into the past, or while it lags behind them. */
 const totalCount = computed(() => {
   const total = filters.totalCount.value;
+  const { from } = filters.trackingQuery.value;
+  if (!from || from < today.value) return undefined;
   return total !== undefined && total < (matchCount.value ?? 0) ? undefined : total;
 });
 // The total holds the hidden stages the filter names, so it is read again, with the matches, as those change.

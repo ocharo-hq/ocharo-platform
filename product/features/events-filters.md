@@ -25,7 +25,7 @@ The Events frontend composes `EventFilterCard` from the frontend SDK’s input p
 - Under touch every control is at least 44 px. A search field too narrow for its hint reads "Search…".
 - A count whose read failed shows a dash, and Reload reads it again.
 - The count reads "matches out of total". The total holds every upcoming event the Feed can list: a skipped or rejected
-  one only while Stage names its stage.
+  one only while Stage names its stage. A date range that reaches into the past has no total: the matches stand alone.
 - Filters contains Stage, City, Source, and Date range. On the Feed, Date range offers presets such as Upcoming and
   Past. On the Calendar, it offers a custom range.
 - The saved-filter offer appears at the top when a shared link brings different choices.
@@ -107,8 +107,11 @@ opening the Feed or the Calendar anywhere starts where they left off.
   `stages`, `cities` and `sources`. The search text, the date preset and the sort are not saved.
 - One saved set per person and organization serves the Feed and the Calendar: a filter set on one is there on the other.
 - Opening a page with none of the five keys in its address reads the saved set and applies it, so the address then shows
-  it. A choice made before the saved set arrives wins over it. A new tab opened with no filter keys reads the saved set
-  from the server in the same way.
+  it. A new tab opened with no filter keys reads the saved set from the server in the same way.
+- A choice made before the saved set arrives does not replace it (2026-12-23): the page shows at once what the tab
+  already holds, and the choice builds on that. After a first read that failed, a choice is kept back: it gives way to a
+  stored set, and the page says so. One case still replaces it: a new tab whose first read is still on its way holds
+  nothing, so a choice made then wins.
 - An address that holds filters, such as a shared link, wins: the saved set is not applied and nothing is written until
   the person answers or changes a filter. A refresh of the same tab keeps the same filters, since the address holds
   them.
@@ -163,7 +166,8 @@ count.
 - A chosen pill is filled; a chosen dropdown row carries a check, and the kind shows in the field as an icon-only chip.
 - The hint card (a pill's, or a dropdown row's, which opens beside the row) holds the icon, the label, the one-liner and
   the number of events in view. It opens after 350 ms on hover or focus (`pillHintOpenDelay`), changed on 2026-12-10
-  from the 5 seconds of 2026-11-22; see the tooltip convention in the backlog.
+  from the 5 seconds of 2026-11-22; see the tooltip convention in the backlog. Under touch a pill's card opens below it,
+  as a tapped pill keeps it open and the sign-in notice stands above (2026-12-23).
 - On a phone there is no hover: the tooltip is reached by long press, or the pill shows its icon and count only.
 
 ## Delivery order

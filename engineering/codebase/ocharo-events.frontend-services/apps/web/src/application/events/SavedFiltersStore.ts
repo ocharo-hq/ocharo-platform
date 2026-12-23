@@ -24,6 +24,8 @@ export interface OpenedFilters {
 
 /** Defines one organization's saved filters for every page of the tab. */
 export interface SavedFiltersStore {
+  /** The unsaved choice, else the set last answered: what a page shows while it reads. */
+  known(): SavedFilters | undefined;
   /** Saves what an earlier page left unsaved, then reads the set a page opens with. */
   open(): Promise<OpenedFilters>;
   /** Takes the person's newest choice and saves it after `delay` ms, in place of one not saved yet. */
@@ -49,7 +51,7 @@ interface Choice {
   /** Whether it is "Clear all", which also writes where nothing was ever stored. */
   readonly isClear: boolean;
   readonly madeAt: number;
-  /** Whether it had to wait for its session or for the service, so a set saved since is newer. */
+  /** Whether it waits for its session or the service, or stands on a set never read: a stored one may be newer. */
   isKept: boolean;
 }
 
@@ -93,11 +95,11 @@ function warnSavedFiltersFailure(status: number): void {
   );
 }
 
-/** Whether the stored set moved from `before` to `now` by a save that is not this tab's own `unheard` one. */
-function hasMoved(before: Stored | undefined, now: Stored, unheard: string | undefined): boolean {
-  if (!before) return now.hasRow && now.text !== unheard;
+/** Whether the stored set moved from `before` to `now` by a save that is none of this tab's own `unheard` ones. */
+function hasMoved(before: Stored | undefined, now: Stored, unheard: readonly string[]): boolean {
+  if (!before) return now.hasRow && !unheard.includes(now.text);
   const isCounted = before.revision !== null && now.revision !== null;
-  if (now.text === unheard && (!isCounted || now.revision === before.revision! + 1)) return false;
+  if (unheard.includes(now.text) && (!isCounted || now.revision! <= before.revision! + unheard.length)) return false;
   return isCounted ? now.revision !== before.revision : now.text !== before.text;
 }
 
@@ -107,8 +109,10 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
   /** Runs while the choice waits out its delay; nothing is sent meanwhile. */
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stored: Stored | undefined;
-  /** A set whose save failed and may have landed all the same. */
-  let unheard: string | undefined;
+  /** The sets whose saves were never answered for, each of which may have landed all the same. */
+  let unheard: readonly string[] = [];
+  /** Whether a read has failed; until one succeeds, a choice may stand on less than what is stored. */
+  let hasFailedRead = false;
   /** Counts the saves sent, so a read can tell it was overtaken. */
   let generation = 0;
   let underway: { readonly sent: Choice; readonly revision: number | null; readonly aborter: AbortController } | null =
@@ -122,14 +126,19 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
   function hear({ record, revision }: StoredSavedFilters): void {
     const saved = record?.filters ?? noSavedFilters;
     stored = { saved, text: savedFiltersText(saved), hasRow: record !== null, revision };
-    unheard = undefined;
+    unheard = [];
   }
 
-  const warnUnread = (failure: ApiFailure) => isSessionRefusal(failure) || warnSavedFiltersFailure(failure.status);
+  function noteUnread(failure: ApiFailure): void {
+    hasFailedRead = true;
+    // The unsaved choice stands on the same unread set.
+    if (!stored && choice) choice.isKept = true;
+    if (!isSessionRefusal(failure)) warnSavedFiltersFailure(failure.status);
+  }
 
   /** Whether the server is known to hold the choice already. */
   const isStored = ({ text, isClear }: Choice): boolean =>
-    unheard === undefined && stored?.text === text && (stored.hasRow || !isClear);
+    !unheard.length && stored?.text === text && (stored.hasRow || !isClear);
 
   function stopWaiting(): void {
     clearTimeout(timer);
@@ -177,7 +186,7 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     sent.isKept = true;
     if (isSessionRefusal(result.failure)) return;
     warnSavedFiltersFailure(status);
-    if (status !== 400 && status !== 409) unheard = sent.text;
+    if (status !== 400 && status !== 409) unheard = [...unheard, sent.text];
   }
 
   /** Reads the stored set again and lets it take the place of a choice it is newer than; false when unread. */
@@ -186,13 +195,13 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     const lost = unheard;
     const read = await inSession(() => client.read());
     if (!read.ok) {
-      warnUnread(read.failure);
+      noteUnread(read.failure);
       return false;
     }
     hear(read.value);
     // Sent on the way out while this was reading.
     if (!choice || underway || !stored) return true;
-    const isTakenBack = lost === undefined && choice.text === before?.text && !choice.isClear;
+    const isTakenBack = !lost.length && choice.text === before?.text && !choice.isClear;
     const isOld = choice.isKept || Date.now() - choice.madeAt > freshFor;
     if (choice.text !== stored.text && (isOld || isTakenBack) && hasMoved(before, stored, lost))
       yieldTo(stored.saved, choice, isTakenBack);
@@ -220,8 +229,9 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
           sent.isKept = true;
           return;
         }
-        if (sent.isKept && !(await reconcile())) return;
+        const isRead = !sent.isKept || (await reconcile());
         if (choice !== sent || timer || underway) continue;
+        if (!isRead) return;
         if (isStored(sent)) {
           choice = null;
           continue;
@@ -259,10 +269,11 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     const text = savedFiltersText(saved);
     // The page reports the emptied choices of a "Clear all" as a change of its own.
     const isCleared = isClear || (choice?.isClear === true && choice.text === text);
-    choice = { saved, text, isClear: isCleared, madeAt: Date.now(), isKept: false };
+    choice = { saved, text, isClear: isCleared, madeAt: Date.now(), isKept: hasFailedRead && !stored };
   }
 
   return {
+    known: () => (choice ?? stored)?.saved,
     async open() {
       flush();
       start();
@@ -270,7 +281,7 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
       if (choice?.isKept) return { saved: choice.saved, isAnswered: false };
       const since = generation;
       const read = await inSession(() => client.read());
-      if (!read.ok) warnUnread(read.failure);
+      if (!read.ok) noteUnread(read.failure);
       else if (since === generation) hear(read.value);
       return { saved: (choice ?? stored)?.saved, isAnswered: read.ok };
     },
@@ -297,7 +308,11 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
       // Nothing hears a refusal once the tab is gone, so only a kept choice names what it was made over.
       const revision = left.isKept ? (stored?.revision ?? null) : null;
       if (left.isKept && revision === null) return;
-      underway?.aborter.abort();
+      if (underway) {
+        // Its answer is never heard now, and it may have landed.
+        unheard = [...unheard, underway.sent.text];
+        underway.aborter.abort();
+      }
       track(
         put(left, revision).then((result) => {
           if (result) finish(left, result);

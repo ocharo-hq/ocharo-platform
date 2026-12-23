@@ -24,9 +24,19 @@ const actions: Record<string, () => Promise<unknown> | void> = {
   'another person signs in': () => world.signIn(world.atTab === 'anna' ? 'boris' : 'anna'),
   'saves refused': () => void (world.refuses = 'saves'),
   'everything refused': () => void (world.refuses = 'everything'),
-  'outage over': () => void (world.refuses = 'nothing'),
+  'outage over': () => {
+    world.refuses = 'nothing';
+    world.losesAll = false;
+  },
   'answer lost': () => void (world.loses = true),
+  'answers lost': () => void (world.losesAll = true),
   'saved elsewhere': () => world.saveElsewhere(),
+  'link page': () => world.openLink(),
+  'save the link': () => world.saveLink(),
+  'new tab': () => world.openNewTab(),
+  'reads slow': () => world.holdReads(),
+  'reads answer': () => world.answerReads(),
+  'reads fail': () => world.answerReads(true),
 };
 
 /** Walks the steps in order over a new tab; the rules are checked after each, and again once all is well. */
@@ -67,6 +77,12 @@ describe('a person’s choices step by step: none lost silently, none over a new
     [['session ends', 'choose, save', 'another person signs in', 'session ends', 'another person signs in']],
     [['choose, save', 'session ends', 'clear all', 'change page', 'saved elsewhere', 'same person signs in']],
     [['saves refused', 'choose, save', 'saved elsewhere', 'outage over', 'tab left', 'change page']],
+    [['answer lost', 'choose, save', 'saves refused', 'choose, save', 'outage over', 'change page']],
+    [['saves refused', 'choose, save', 'reads slow', 'change page', 'choose, save', 'reads fail', 'saved elsewhere']],
+    [['choose, save', 'reads slow', 'change page', 'choose, save', 'reads answer']],
+    [['choose, save', 'reads slow', 'new tab', 'reads fail', 'choose, save', 'change page']],
+    [['choose, save', 'link page', 'choose, save', 'link page', 'save the link', 'link page', 'clear all']],
+    [['answers lost', 'choose, save', 'clear all', 'change page', 'saved elsewhere', 'outage over', 'change page']],
   ])('%s', (steps) => walk(steps));
 
   it('hold on each of 300 random walks', async () => {

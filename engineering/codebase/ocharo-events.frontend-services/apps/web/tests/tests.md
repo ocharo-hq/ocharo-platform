@@ -40,9 +40,13 @@ routes). The test names tell each case; this page says where a subject lives. Sc
   calls, through the order of reads and writes, to what a page does with it.
 - `SavedFiltersRevision`: the revision a save names, a stale one read again and resent or yielded, a lost answer, a
   service rolled back, the tab being left.
-- `SavedFiltersSequence`: the store's rule over scripted and random walks of choices, refusals, sessions, pages, people
-  and other devices, checked after each step: no choice lost silently, none over a newer one, none with another person.
+- `SavedFiltersSequence`: the store's rule over scripted and random walks of choices, refusals, lost answers, slow and
+  failed reads, sessions, pages, link pages, new tabs, people and other devices, checked after each step: no choice lost
+  silently, none over a newer one or over a set its tab never read, none with another person.
 - `SavedFiltersKept`: a choice kept back, one situation at a time.
+- `SavedFiltersEarlyPick`, `EventsReopenedFilters`: a pick made before the read answers, or after it failed.
+- `SavedFiltersFailedSaves`: two saves never answered, and a choice made while a kept one is read about.
+- `EventsPastTotal`, `EventPillHintPlacement`: no total for dates reaching into the past; where a pill's card opens.
 
 ## Frame and the rest
 

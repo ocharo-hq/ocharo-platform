@@ -438,12 +438,13 @@ describe('a failing call', () => {
     saved.clear();
     await flushPromises();
 
-    expect(methods()).toEqual(['GET', 'PUT', 'PUT', 'PUT']);
+    // A set never read is never written over: each choice reads again first.
+    expect(methods()).toEqual(['GET', 'GET', 'GET', 'GET']);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(held.value).toEqual({});
   });
 
-  it('does not throw when the connection is refused, and writes again at the next change', async () => {
+  it('does not throw when the connection is refused, and warns once', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal(
       'fetch',
@@ -575,7 +576,9 @@ describe('the offer to save the filters of a link', () => {
     expect(saved.offer.value).toBe(false);
     await choose({ kinds: ['runway', 'market'] });
     await wait(savedFiltersDelay);
-    expect(writes()).toHaveLength(1);
+    expect(held.value).toEqual({ kinds: ['runway', 'market'] });
+    // The stored set was never read, so the pick is kept rather than written over it.
+    expect(writes()).toEqual([]);
   });
 
   it('Save writes the link’s filters now, once, and the question goes', async () => {

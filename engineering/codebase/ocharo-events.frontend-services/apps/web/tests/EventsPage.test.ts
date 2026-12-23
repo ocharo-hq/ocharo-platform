@@ -1494,7 +1494,8 @@ describe('saved filters on the feed', () => {
 
     expect(query().kinds).toEqual(['runway', 'trade-fair']);
     expect(lastList().getAll('kinds')).toEqual(['runway', 'trade-fair']);
-    expect(savedCalls().map((item) => item.method)).toEqual(['GET', 'PUT', 'PUT']);
+    // A set never read is never written over: each choice reads again first.
+    expect(savedCalls().map((item) => item.method)).toEqual(['GET', 'GET', 'GET']);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 });

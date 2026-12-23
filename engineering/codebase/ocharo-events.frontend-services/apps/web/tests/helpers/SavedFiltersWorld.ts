@@ -22,15 +22,19 @@ interface Made {
   readonly person: Person;
   readonly cities: string;
   readonly step: number;
+  /** Whether it was made after a read failed, in a tab that had never read the stored set. */
+  readonly isBlind: boolean;
   isStored: boolean;
   isTold: boolean;
 }
-/** What a person's row holds, who wrote it and in which step the set was chosen. */
+/** What a person's row holds, who wrote it, in which step the set was chosen and in which tab. */
 interface Row {
   readonly filters: SavedSet;
   readonly revision: number;
   readonly from: 'here' | 'elsewhere';
   readonly step: number;
+  /** The tab that wrote it; a set saved elsewhere names none. */
+  readonly tab?: number;
 }
 /** One save as the server received it. */
 interface Save {
@@ -56,6 +60,8 @@ export class SavedFiltersWorld {
   refuses: 'nothing' | 'saves' | 'everything' = 'nothing';
   /** Whether the next save is stored and its answer then lost. */
   loses = false;
+  /** Whether every save is, until the outage is over. */
+  losesAll = false;
   /** Whether the session was renewed in another tab, so this one's antiforgery token is refused. */
   isRenewed = false;
   step = 0;
@@ -68,9 +74,17 @@ export class SavedFiltersWorld {
   private count = 0;
   /** The newest set the tab knows as stored or sent: what the server last answered, or a save it never heard of. */
   private answered = '';
+  private tab = 1;
+  /** Whether the tab has had an answer that holds the stored set, and whether a read failed before that. */
+  private knows = false;
+  private readFailed = false;
+  /** The reads waiting for their answer; null while each is answered at once. */
+  private heldReads: ((isRefused: boolean) => void)[] | null = null;
+  /** Whether the page shows the filters of its own address, on which nothing has been chosen yet. */
+  private isLinked = false;
   private page: VueWrapper | null = null;
   private filters: Ref<AddressFilterQuery> = ref({});
-  private clearAll = () => {};
+  private controls: ReturnType<typeof useSavedFilters> | undefined;
   private stopSession = () => {};
 
   /** The cities the page shows chosen. */
@@ -90,7 +104,11 @@ export class SavedFiltersWorld {
   async start(): Promise<void> {
     window.sessionStorage.clear();
     forgetSavedFilters();
-    vi.stubGlobal('fetch', async (_: unknown, init?: RequestInit) => this.answer(init));
+    vi.stubGlobal('fetch', async (_: unknown, init?: RequestInit) => {
+      if (init?.method === 'PUT') return this.write(init);
+      const held = this.heldReads;
+      return this.read(held ? await new Promise<boolean>((answer) => held.push(answer)) : false);
+    });
     vi.spyOn(feedbackBus, 'notify').mockImplementation(({ title }) => {
       this.told.push(String(title));
       const newest = this.made.at(-1);
@@ -125,8 +143,13 @@ export class SavedFiltersWorld {
     );
   }
 
-  private answer(init?: RequestInit): Response {
-    if (init?.method !== 'PUT') return this.refusal(false) ?? this.row();
+  private read(isRefused: boolean): Response {
+    const refusal = isRefused ? this.problem(500) : this.refusal(false);
+    if (!refusal) return this.row();
+    if (!this.knows) this.readFailed = true;
+    return refusal;
+  }
+  private write(init: RequestInit): Response {
     const body = JSON.parse(String(init.body)) as { filters: SavedSet; expectedRevision?: number };
     const cities = textOf(body.filters.cities);
     const stale = (body.expectedRevision ?? this.revision) !== this.revision;
@@ -134,7 +157,7 @@ export class SavedFiltersWorld {
     this.saves.push({ cities, expectedRevision: body.expectedRevision, status: refusal?.status ?? 200 });
     if (refusal) return refusal;
     this.store(body.filters);
-    if (!this.loses) return this.row();
+    if (!this.loses && !this.losesAll) return this.row();
     this.loses = false;
     this.answered = cities;
     throw new TypeError('Failed to fetch');
@@ -151,6 +174,7 @@ export class SavedFiltersWorld {
   private row(): Response {
     const row = this.rows.get(this.session!);
     this.answered = textOf(row?.filters.cities);
+    this.knows = true;
     return Response.json({ data: row ? { filters: row.filters, updatedAtUtc: at } : null, revision: this.revision });
   }
   private store(filters: SavedSet): void {
@@ -161,34 +185,39 @@ export class SavedFiltersWorld {
     if (choice?.person !== person) this.broken.push(`step ${this.step}: ${person} was given "${cities}"`);
     if (choice && replaced && replaced.step > choice.step)
       this.broken.push(`step ${this.step}: the choice of step ${choice.step} replaced a newer one, ${replaced.from}`);
+    if (choice?.isBlind && replaced && replaced.tab !== this.tab)
+      this.broken.push(`step ${this.step}: the choice of step ${choice.step} replaced a set its tab never read`);
     if (choice) choice.isStored = true;
     this.rows.set(person, {
       filters,
       revision: this.revision + 1,
       from: 'here',
       step: choice?.step ?? this.step,
+      tab: this.tab,
     });
   }
 
-  async openPage(): Promise<void> {
-    const router = await eventsRouter(`/organizations/${ORG}/events`);
-    const filters = (this.filters = ref<AddressFilterQuery>({}));
-    let clear = () => {};
+  /** Opens a page; its address names `linked` as a city, or no filter at all. */
+  async openPage(linked = ''): Promise<void> {
+    const router = await eventsRouter(`/organizations/${ORG}/events${linked && `?cities=${linked}`}`);
+    const filters = (this.filters = ref<AddressFilterQuery>(linked ? { cities: [linked] } : {}));
+    let controls!: ReturnType<typeof useSavedFilters>;
     this.page = mount(
       defineComponent({
         setup() {
-          ({ clear } = useSavedFilters({
+          controls = useSavedFilters({
             organizationId: () => ORG,
             canRead: () => true,
             write: () => filters.value,
             read: (query) => (filters.value = { ...query }),
-          }));
+          });
           return () => null;
         },
       }),
       { global: { plugins: [router] } },
     );
-    this.clearAll = clear;
+    this.controls = controls;
+    this.isLinked = linked !== '';
     await flushPromises();
   }
   async closePage(): Promise<void> {
@@ -203,7 +232,16 @@ export class SavedFiltersWorld {
   }
 
   private async show(cities: readonly string[]): Promise<void> {
-    this.made.push({ person: this.atTab, cities: textOf(cities), step: this.step, isStored: false, isTold: false });
+    const isBlind = !this.knows && this.readFailed;
+    this.isLinked = false;
+    this.made.push({
+      person: this.atTab,
+      cities: textOf(cities),
+      step: this.step,
+      isBlind,
+      isStored: false,
+      isTold: false,
+    });
     this.filters.value = { ...this.filters.value, cities };
     await flushPromises();
   }
@@ -220,7 +258,7 @@ export class SavedFiltersWorld {
   async clear(): Promise<void> {
     if (!this.shown) return;
     const cleared = this.show([]);
-    this.clearAll();
+    this.controls!.clear();
     await cleared;
     await this.pause();
   }
@@ -228,10 +266,57 @@ export class SavedFiltersWorld {
   async changePage(): Promise<void> {
     await this.closePage();
     await this.openPage();
-    const isReachable = this.session && this.refuses !== 'everything';
+    const isReachable = this.session && this.refuses !== 'everything' && !this.heldReads;
     const expected = this.unsaved?.cities ?? (isReachable ? this.stored : this.answered);
     if (this.shown !== expected)
       this.broken.push(`step ${this.step}: a page opened with "${this.shown}", not "${expected}"`);
+  }
+  /** Leaves for a page whose address holds filters of its own, as a link's does. */
+  async openLink(): Promise<void> {
+    await this.closePage();
+    const linked = `l${(this.count += 1)}`;
+    await this.openPage(linked);
+    if (this.shown !== linked)
+      this.broken.push(`step ${this.step}: a link's page opened with "${this.shown}", not "${linked}"`);
+  }
+  /** "Save" on the notice of a link's page, where it shows. */
+  async saveLink(): Promise<void> {
+    if (!this.isLinked || !this.controls!.offer.value) return;
+    const shown = this.shown.split(',');
+    const saved = this.show(shown);
+    this.controls!.acceptOffer();
+    await saved;
+    await this.pause();
+  }
+  /** Closes the tab and opens the app in a new one, which holds nothing of the old one. */
+  async openNewTab(): Promise<void> {
+    await this.leaveTab();
+    await this.closePage();
+    forgetSavedFilters();
+    window.sessionStorage.clear();
+    // What the old tab had still to send went with it.
+    for (const made of this.made) made.isTold = true;
+    this.forget();
+    this.tab += 1;
+    await this.openPage();
+  }
+  /** What the tab knows of the stored set is gone, and no read of its old pages is answered. */
+  private forget(): void {
+    this.answered = '';
+    this.knows = false;
+    this.readFailed = false;
+    if (this.heldReads) this.heldReads = [];
+  }
+  /** Holds every read from here on, until `answerReads`. */
+  holdReads(): void {
+    this.heldReads ??= [];
+  }
+  /** Answers the reads held, or refuses them with a 500, and holds no more. */
+  async answerReads(isRefused = false): Promise<void> {
+    const held = this.heldReads;
+    this.heldReads = null;
+    held?.forEach((answer) => answer(isRefused));
+    await flushPromises();
   }
   /** The tab goes to the browser's page cache, or is closed. */
   async leaveTab(): Promise<void> {
@@ -258,7 +343,7 @@ export class SavedFiltersWorld {
     this.atTab = person;
     if (isOther) {
       this.made = [];
-      this.answered = '';
+      this.forget();
     }
     this.tellSession();
     // The frame builds the open place anew for another person.
@@ -270,6 +355,8 @@ export class SavedFiltersWorld {
   }
   /** The person saves at another device; what they chose here before has gone out by then. */
   async saveElsewhere(city = `e${(this.count += 1)}`): Promise<void> {
+    // A choice that waits on a read cannot have gone out.
+    if (this.heldReads && this.unsaved) await this.answerReads();
     await this.pause();
     const revision = (this.rows.get(this.atTab)?.revision ?? 0) + 1;
     this.rows.set(this.atTab, {
@@ -280,12 +367,12 @@ export class SavedFiltersWorld {
     });
   }
 
-  /** Runs one step; an unsaved choice must still stand on the page after it. */
+  /** Runs one step; an unsaved choice must still stand on the page after it, unless a link brought that page. */
   async take(action: () => Promise<void>): Promise<void> {
     this.step += 1;
     await action();
     const { unsaved } = this;
-    if (unsaved && this.shown !== unsaved.cities)
+    if (unsaved && !this.isLinked && this.shown !== unsaved.cities)
       this.broken.push(`step ${this.step}: the page shows "${this.shown}", not the unsaved "${unsaved.cities}"`);
   }
   /** The outage ends and the tab's person is back: what was unsaved must be stored now, or told to have yielded. */
@@ -293,6 +380,8 @@ export class SavedFiltersWorld {
     await this.take(async () => {
       this.refuses = 'nothing';
       this.loses = false;
+      this.losesAll = false;
+      await this.answerReads();
       await this.signIn(this.atTab);
       await this.changePage();
       if (this.unsaved) this.broken.push(`the choice of step ${this.unsaved.step} was lost`);

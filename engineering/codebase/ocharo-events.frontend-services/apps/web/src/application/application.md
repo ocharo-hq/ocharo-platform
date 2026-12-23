@@ -52,21 +52,25 @@ Both pages save through one `SavedFiltersStore` per organization and tab, which 
 
 1. The person's newest choice is the one unsaved choice; the tab keeps it until the server answers that it holds it.
 2. Sent as it is made, it wins: refused as stale, it goes again over the newer set, unless its person took it back.
-3. Kept back (session over, save failed, device asleep), it yields if the stored set moved since, and that is told.
-4. A page opens on the unsaved choice, else the stored set, else the one last answered: no choice starts from less.
+3. Kept back (session over, save or first read failed, device asleep), it yields if the stored set moved; that is told.
+4. A page opens on the unsaved choice, else the stored set, else the one last answered: only a new tab starts from less.
 5. Another person or organization at the tab drops it unsent, and a page of the last one reads and saves no more.
 
 How the store and `UseSavedFilters` keep them:
 
 - `UseSavedFilters` applies the set a page opens with through the page's own filter state, and offers once to save a
-  link's filters. A tab remembers "Not now" per person.
+  link's filters. A tab remembers "Not now" per person. What the tab holds is shown before the read, so a choice made
+  while it is out builds on that.
 - A choice waits 600 ms, one write runs at a time, only the newest set follows it, and a page reads only after the
   writes before it have answered. A set equal to the stored one is not written again.
 - A write names the revision the server last answered, and none while none was answered. A stale one (409) reads again;
   a choice taken back to the set last answered then yields without a word. Three refusals keep the choice.
 - A kept choice is tried when its person signs in again, when a page opens, and as the tab is left, naming its revision.
-  It reads first. The set moved when its revision did, or its content where the service counts none; this tab's own save
-  whose answer was lost is no move, and where nothing was ever read any stored set counts as newer.
+  It reads first. The set moved when its revision did, or its content where the service counts none; none of this tab's
+  own unanswered saves is a move, and where nothing was ever read any stored set counts as newer.
+- Every save never answered for is remembered until the next answer, one cut off by leaving the tab included, and each
+  may account for one revision. A newer choice made while a kept one is read about goes on, read or not.
+- Until a tab has had an answer, a failed read keeps back the choice that waits and every later one.
 - Refused by a 401 or an outdated antiforgery token, a call reads the session again and goes once more if its person is
   still, or again, signed in. A page that opened without an answer reads again when its person is back.
 - After a failed save, a lost answer included, no later choice counts as taken back: what is stored is not known.
@@ -82,7 +86,8 @@ How the store and `UseSavedFilters` keep them:
   card listed has left and none is to come: the kit still counts those cards, so the page then says that none is there.
 - `withoutHiddenEvents` is what the Feed lists, counts and downloads through: skipped and rejected events stay out
   until the stage filter names them. The total follows the same filter: it counts a hidden stage while that is named, is
-  read again when that changes, and is left out while the one read last is smaller than the matches.
+  read again when that changes, and is left out while the one read last is smaller than the matches. It is of the
+  upcoming events, so dates that reach into the past have none.
 - It also knows when the counts failed to load. The kit's Reload reads the list alone, so the page then reads the counts
   again as soon as the list answers; a return to the tab reads them again too, and moves nothing else.
 - The Feed does not start over under a selection, once it is scrolled, or while the keyboard stands on a card.

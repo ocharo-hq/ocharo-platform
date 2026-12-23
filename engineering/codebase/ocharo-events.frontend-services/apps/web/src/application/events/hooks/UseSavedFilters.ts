@@ -110,11 +110,17 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     baseline = heldText();
   }
 
+  /** Whether the person or an address has set the filters since the page last showed a saved set. */
+  const isTouched = () => changed || followed || heldText() !== baseline;
+
   async function open(): Promise<void> {
+    // Shown before the wait, so a pick made meanwhile adds to it.
+    const known = store().known();
+    if (known && !fromLink && !isTouched()) show(known);
     const opened = await store().open();
     if (disposed || !ready()) return;
     answered = opened.isAnswered;
-    if (!opened.saved || changed || followed || heldText() !== baseline) return;
+    if (!opened.saved || isTouched()) return;
     const text = savedFiltersText(opened.saved);
     if (fromLink) {
       if (answered) askAboutLink(text);
