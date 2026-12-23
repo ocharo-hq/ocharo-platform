@@ -16,16 +16,8 @@ using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Events.Controllers;
 
-/// <summary>
-/// Exposes the Events page's reads and writes: WoD Events' tracking (list, facets, summary), event, proposal, workflow,
-/// calendar and intake freshness routes, mirrored under the organization so the page's <c>fe-events</c> client reaches
-/// them with <c>{prefix}/api/events/v1/…</c>, its prefix being <c>/api/organizations/{organizationId}/events-api</c> (OE07),
-/// as the digest routes are mirrored for the Telegram delivery page. Each route passes its query or body to Events as the
-/// kit sent it and answers Events' model in the SDK envelope, so no wire of Ocharo's own sits between the page and Events.
-/// </summary>
-/// <remarks>Reads need <c>events:read</c> (the organization filter); tracking writes and proposals <c>events:track</c>;
-/// the workflow write <c>events:admin</c>; a person without one answers 403 before Events, which checks again. Another
-/// organization, or a catalog other than the page's, answers 404.</remarks>
+/// <summary>Exposes the Events page's reads and writes: WoD Events' routes, mirrored per organization.</summary>
+/// <remarks>Permissions and refusals are described in <c>Events/Events.md</c>.</remarks>
 [ApiController]
 [Route("api/organizations/{organizationId:guid}/events-api/api/events/v1")]
 [Authorize]
@@ -35,11 +27,14 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     /// <summary>Holds the calendar file's media type.</summary>
     private const string CalendarMediaType = "text/calendar; charset=utf-8";
 
-    /// <summary>Holds how long a browser may reuse an image's redirect: a minute, within the signed link's five.</summary>
+    /// <summary>Holds how long a browser may reuse an image's redirect, within the signed link's life.</summary>
     private const int ImageRedirectMaxAgeSeconds = 60;
 
-    /// <summary>Lists the catalog's published events with the organization's tracking: one Events call with the page's
-    /// filters and cursor.</summary>
+    /// <summary>Lists the catalog's published events with the organization's tracking.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="parameters">The page's filters, cursor and sort.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/tracking")]
     public async Task<IActionResult> ListTracking(
         string catalog,
@@ -51,9 +46,11 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
         return Answer(await sender.SendAsync(query, cancellationToken));
     }
 
-    /// <summary>Counts what each filter chip of the tracking list would list, for the list's own query: one Events call, each
-    /// facet counted without its own selection, the total beside them. The list's filters bind as they do there; the
-    /// cursor, the limit and the sort play no part.</summary>
+    /// <summary>Counts what each filter chip of the tracking list would list, for the list's own query.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="parameters">The list's filters.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/tracking/facets")]
     public async Task<IActionResult> TrackingFacets(
         string catalog,
@@ -65,7 +62,11 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
         return Answer(await sender.SendAsync(query, cancellationToken));
     }
 
-    /// <summary>Counts the organization's tracking per stage and lists the nearest open deadlines of the kinds named.</summary>
+    /// <summary>Counts the organization's tracking per stage and lists the nearest open deadlines.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="parameters">The day and the deadline kinds.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/tracking/summary")]
     public async Task<IActionResult> TrackingSummary(
         string catalog,
@@ -78,6 +79,10 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Gets one event with the organization's tracking.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="eventId">The event.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/tracking/{eventId:guid}")]
     public async Task<IActionResult> GetTracking(
         string catalog,
@@ -88,6 +93,11 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Starts or changes the organization's tracking of an event at the revision the page read.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="eventId">The event.</param>
+    /// <param name="spec">The tracking to store.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpPut("catalogs/{catalog}/tracking/{eventId:guid}")]
     public async Task<IActionResult> PutTracking(
         string catalog,
@@ -104,6 +114,11 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Stops tracking an event at the revision the page read.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="eventId">The event.</param>
+    /// <param name="expectedRevision">The revision the page read; required.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpDelete("catalogs/{catalog}/tracking/{eventId:guid}")]
     public async Task<IActionResult> DeleteTracking(
         string catalog,
@@ -120,6 +135,10 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Lists the stage changes of the organization's tracking of an event, oldest first.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="eventId">The event.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/tracking/{eventId:guid}/history")]
     public async Task<IActionResult> TrackingHistory(
         string catalog,
@@ -130,6 +149,10 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Gets one event of the catalog.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The event.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/events/{id:guid}")]
     public async Task<IActionResult> GetEvent(
         string catalog,
@@ -139,11 +162,12 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
         return Answer(await sender.SendAsync(new GetEventQuery(catalog, id), cancellationToken));
     }
 
-    /// <summary>Redirects to an event's image: SCFD's stored copy, as a short-lived signed WoD Files URL, else the image's own
-    /// source link. The route reads the event and takes the file id from <c>facts.images[index].fileRef</c>, never from the
-    /// browser. Files left unconfigured, failing or slow answers 302 to the image's <c>url</c> instead (only an absolute https
-    /// link), so a card keeps the source photo until the copy is served. 404 when the index is out of range, the image has no
-    /// <c>fileRef</c> or no usable source link.</summary>
+    /// <summary>Redirects to an event's image: SCFD's copy by a signed Files URL, else its source link.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The event.</param>
+    /// <param name="index">The image's position in the event's <c>facts.images</c>.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>302, or a problem.</returns>
     [HttpGet("catalogs/{catalog}/events/{id:guid}/images/{index:int}")]
     public async Task<IActionResult> GetEventImage(
         string catalog,
@@ -153,6 +177,7 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     {
         var result = await sender.SendAsync(
             new GetEventImageQuery(
+                OrganizationAccessFilter.GetAccess(HttpContext).OrganizationId,
                 catalog,
                 id,
                 index),
@@ -167,7 +192,11 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
         }, failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Proposes an event; Events publishes a member's proposal in Ocharo's private catalog at once (OE03).</summary>
+    /// <summary>Proposes an event, which Events publishes at once in Ocharo's private catalog (OE03).</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="spec">The proposed event.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpPost("catalogs/{catalog}/candidates")]
     public async Task<IActionResult> Propose(
         string catalog,
@@ -180,14 +209,18 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Gets the organization's workflow: its stages, default stage and custom fields.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("workflow")]
     public async Task<IActionResult> GetWorkflow(CancellationToken cancellationToken)
     {
         return Answer(await sender.SendAsync(new GetWorkflowQuery(), cancellationToken));
     }
 
-    /// <summary>Writes the organization's workflow at the revision the caller read, for an admin's own edit. No page calls
-    /// it: the deploy writes Ocharo's stage labels, classes and custom fields with Events' <c>workflow put --spec</c>.</summary>
+    /// <summary>Writes the organization's workflow, for an admin's own edit; no page calls it.</summary>
+    /// <param name="spec">The workflow to store.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpPut("workflow")]
     public async Task<IActionResult> PutWorkflow([FromBody] WorkflowSpec spec, CancellationToken cancellationToken)
     {
@@ -197,6 +230,10 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Exports the catalog's published events the filters select as an iCalendar file, no envelope.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="parameters">The events to export.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The file, or a problem.</returns>
     [HttpGet("catalogs/{catalog}/events.ics")]
     public async Task<IActionResult> ExportCalendar(
         string catalog,
@@ -215,9 +252,10 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Gets how fresh the catalog's intake is: when its sources last received records, the newest observed time and
-    /// how many sources fail (E24). Events reads it for the signed-in member's organization, so the page can tell a quiet
-    /// week from a stalled pull.</summary>
+    /// <summary>Gets how fresh the catalog's intake is, to tell a quiet week from a stalled pull.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     [HttpGet("catalogs/{catalog}/freshness")]
     public async Task<IActionResult> Freshness(string catalog, CancellationToken cancellationToken)
     {
@@ -225,12 +263,16 @@ public sealed class EventsApiController(ISender sender) : ControllerBase
     }
 
     /// <summary>Refuses a tracking write or a proposal by a person without <c>events:track</c>.</summary>
+    /// <returns>The 403 problem; null when the person may track.</returns>
     private IActionResult? RefuseUntracked() =>
         OrganizationAccessFilter.GetAccess(HttpContext).CanTrack
             ? null
             : this.ToProblem(OcharoEventsErrors.Forbidden("An editor or owner role is required."));
 
     /// <summary>Answers the call in the SDK envelope, or its failure as a problem.</summary>
+    /// <param name="result">The dispatched call's answer.</param>
+    /// <param name="status">The status of a success.</param>
+    /// <returns>Events' answer in the SDK envelope, or its failure as a problem.</returns>
     private IActionResult Answer<T>(AppResult<T> result, int status = StatusCodes.Status200OK) where T : notnull
     {
         return result.Match<IActionResult>(

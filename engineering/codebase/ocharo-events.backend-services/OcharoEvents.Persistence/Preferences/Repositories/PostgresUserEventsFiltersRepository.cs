@@ -8,12 +8,9 @@ using WoD.Sdk.Beta.Be.Foundation.Serialization;
 
 namespace OcharoEvents.Persistence.Preferences.Repositories;
 
-/// <summary>Accesses the Events filters people saved, in <c>ocharo_events.user_events_filters</c>: one row for each person and
-/// organization, its <c>filters</c> column a JSON document of the five lists.</summary>
-/// <remarks>It reaches its table as the key ring does, through the shared <see cref="NpgsqlDataSource"/>. The document is
-/// written and read with the stored-JSON preset, <see cref="StoredJsonConstants.Default"/>. Only this service writes it, so a
-/// stored document that no longer reads as filters is a defect and throws; it is never taken for "nothing saved".</remarks>
-public sealed class UserEventsFiltersRepository(NpgsqlDataSource dataSource) : IUserEventsFiltersRepository
+/// <summary>Accesses the Events filters people saved, one row per person and organization.</summary>
+/// <remarks>The <c>filters</c> column is stored JSON; a document that no longer reads as filters throws.</remarks>
+public sealed class PostgresUserEventsFiltersRepository(NpgsqlDataSource dataSource) : IUserEventsFiltersRepository
 {
     private const string Table = $"{EventsDatabaseConstants.Schema}.user_events_filters";
 
@@ -29,17 +26,23 @@ public sealed class UserEventsFiltersRepository(NpgsqlDataSource dataSource) : I
             return null;
         var filters = JsonSerializer.Deserialize<EventsFilters>(reader.GetString(0), StoredJsonConstants.Default)
             ?? throw new InvalidOperationException($"A saved events filters document in {Table} is not an object.");
-        return new SavedEventsFiltersModel { Filters = filters, UpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(1) };
+        return new SavedEventsFiltersModel
+        {
+            Filters = filters,
+            UpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(1),
+        };
     }
 
     /// <inheritdoc />
-    public async Task SaveAsync(string userId, Guid organizationId, SavedEventsFiltersModel saved, CancellationToken token)
+    public async Task SaveAsync(
+        string userId, Guid organizationId, SavedEventsFiltersModel saved, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(saved);
         await using var command = dataSource.CreateCommand(
             $"""
             INSERT INTO {Table} (user_id, organization_id, filters, updated_at_utc) VALUES ($1, $2, $3, $4)
-            ON CONFLICT (user_id, organization_id) DO UPDATE SET filters = EXCLUDED.filters, updated_at_utc = EXCLUDED.updated_at_utc
+            ON CONFLICT (user_id, organization_id) DO UPDATE SET filters = EXCLUDED.filters,
+                updated_at_utc = EXCLUDED.updated_at_utc
             """);
         command.Parameters.AddWithValue(userId);
         command.Parameters.AddWithValue(organizationId);
@@ -55,7 +58,8 @@ public sealed class UserEventsFiltersRepository(NpgsqlDataSource dataSource) : I
     /// <inheritdoc />
     public async Task DeleteAsync(string userId, Guid organizationId, CancellationToken token)
     {
-        await using var command = dataSource.CreateCommand($"DELETE FROM {Table} WHERE user_id = $1 AND organization_id = $2");
+        await using var command = dataSource.CreateCommand(
+            $"DELETE FROM {Table} WHERE user_id = $1 AND organization_id = $2");
         command.Parameters.AddWithValue(userId);
         command.Parameters.AddWithValue(organizationId);
         await command.ExecuteNonQueryAsync(token);

@@ -1,7 +1,8 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using OcharoEvents.Infrastructure.Events.Services;
+using OcharoEvents.Infrastructure.Events.Settings;
 using WoD.Sdk.Beta.Be.Events.CatalogEvents;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Urls;
@@ -10,12 +11,10 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 
-/// <summary>How the event image route finds where a browser gets an image: the Files request is built from the event's own
-/// <c>facts.images[index].fileRef</c>; an index out of range and an image with no <c>fileRef</c> answer not found; and with Files
-/// unconfigured, failing, throwing or slow, the route answers the image's own https source link, or not found when that is not
-/// an absolute https link, so a card keeps its source photo until the copy is served.</summary>
+/// <summary>Where the image route sends a browser: the copy's signed URL, else the source link.</summary>
 public sealed class EventImagesServiceTests
 {
+    private static readonly Guid Organization = Guid.Parse("5f0c9b1e-4a7d-4c2e-9b8a-1d2e3f405162");
     private static readonly Guid EventId = Guid.Parse("22222222-2222-4222-8222-222222222222");
     private static readonly Guid Copy = Guid.Parse("0197a8a0-1111-7aaa-8bbb-000000000001");
     private const string Source = "https://source.example.test/b.jpg";
@@ -25,7 +24,8 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([new EventImage { Url = "https://source.example.test/a.jpg" }, WithCopy(Copy)]);
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 1, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 1, CancellationToken.None);
 
         LinkOf(link).Should().Be(Harness.LinkFor(Copy));
         harness.Catalog.Reads.Should().Equal(("ocharo-fashion", EventId));
@@ -43,7 +43,8 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([new EventImage { Url = "https://source.example.test/a.jpg" }, WithCopy(Copy)]);
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, index, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, index, CancellationToken.None);
 
         ErrorOf(link).Type.Should().Be(AppErrorType.NotFound);
         harness.Files.Issued.Should().BeEmpty();
@@ -56,7 +57,8 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([new EventImage { Url = Source, FileRef = fileRef }]);
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         ErrorOf(link).Type.Should().Be(AppErrorType.NotFound);
         harness.Files.Issued.Should().BeEmpty();
@@ -69,9 +71,10 @@ public sealed class EventImagesServiceTests
     [InlineData("not a url", "test-read-only-key")]
     public async Task GetImageLinkAsync_ShouldAnswerTheSourceLink_WhenFilesIsNotConfigured(string? baseUrl, string? apiKey)
     {
-        var harness = new Harness([WithCopy(Copy)], new FilesServiceOptions { BaseUrl = baseUrl, ApiKey = apiKey });
+        var harness = new Harness([WithCopy(Copy)], new FilesSettings { BaseUrl = baseUrl, ApiKey = apiKey });
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(new Uri(Source));
         harness.Catalog.Reads.Should().Equal(("ocharo-fashion", EventId));
@@ -83,7 +86,8 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([new EventImage { Url = Source, FileRef = "not-a-guid" }]);
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(new Uri(Source));
         harness.Files.Issued.Should().BeEmpty();
@@ -95,7 +99,8 @@ public sealed class EventImagesServiceTests
         var harness = new Harness([WithCopy(Copy)]);
         harness.Files.Failure = AppErrorFactory.ExternalUnavailable("internal detail from files");
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(new Uri(Source));
         harness.Files.Issued.Should().ContainSingle();
@@ -107,7 +112,8 @@ public sealed class EventImagesServiceTests
         var harness = new Harness([WithCopy(Copy)]);
         harness.Files.Throws = new HttpRequestException("connection refused");
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(new Uri(Source));
     }
@@ -115,7 +121,7 @@ public sealed class EventImagesServiceTests
     [Fact]
     public async Task GetImageLinkAsync_ShouldAnswerTheSourceLink_WhenFilesAnswersTooLate()
     {
-        var harness = new Harness([WithCopy(Copy)], new FilesServiceOptions
+        var harness = new Harness([WithCopy(Copy)], new FilesSettings
         {
             BaseUrl = "https://files.example.test/",
             ApiKey = "test-read-only-key",
@@ -123,7 +129,8 @@ public sealed class EventImagesServiceTests
         });
         harness.Files.Hangs = true;
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(new Uri(Source));
     }
@@ -135,7 +142,8 @@ public sealed class EventImagesServiceTests
         harness.Files.Hangs = true;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
-        var call = () => harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, cancellation.Token);
+        var call = () => harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, cancellation.Token);
 
         await call.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -149,13 +157,16 @@ public sealed class EventImagesServiceTests
     [InlineData("")]
     public async Task GetImageLinkAsync_ShouldAnswerNotFound_WhenFilesIsOutAndTheSourceIsNotAnAbsoluteHttpsLink(string url)
     {
-        var unconfigured = new Harness([new EventImage { Url = url, FileRef = Copy.ToString("D") }], new FilesServiceOptions());
+        var unconfigured = new Harness(
+            [new EventImage { Url = url, FileRef = Copy.ToString("D") }], new FilesSettings());
         var failing = new Harness([new EventImage { Url = url, FileRef = Copy.ToString("D") }]);
         failing.Files.Failure = AppErrorFactory.ExternalUnavailable("down");
 
-        ErrorOf(await unconfigured.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None))
+        ErrorOf(await unconfigured.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None))
             .Type.Should().Be(AppErrorType.NotFound);
-        ErrorOf(await failing.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None))
+        ErrorOf(await failing.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None))
             .Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -164,7 +175,8 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([new EventImage { Url = "http://source.example.test/b.jpg", FileRef = Copy.ToString("D") }]);
 
-        var link = await harness.Service.GetImageLinkAsync("ocharo-fashion", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(
+            Organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
 
         LinkOf(link).Should().Be(Harness.LinkFor(Copy));
     }
@@ -174,11 +186,25 @@ public sealed class EventImagesServiceTests
     {
         var harness = new Harness([WithCopy(Copy)]);
 
-        var link = await harness.Service.GetImageLinkAsync("another", EventId, 0, CancellationToken.None);
+        var link = await harness.Service.GetImageLinkAsync(Organization, "another", EventId, 0, CancellationToken.None);
 
         ErrorOf(link).Type.Should().Be(AppErrorType.NotFound);
         harness.Catalog.Reads.Should().BeEmpty();
         harness.Files.Issued.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetImageLinkAsync_ShouldNotReuseALink_AcrossOrganizations()
+    {
+        var harness = new Harness([WithCopy(Copy)]);
+        var other = Guid.Parse("9a1d4e77-0c2b-4f7e-8a51-3b6c9d0e1f24");
+
+        foreach (var organization in new[] { Organization, other })
+            await harness.Service.GetImageLinkAsync(
+                organization, "ocharo-fashion", EventId, 0, CancellationToken.None);
+
+        harness.Catalog.Reads.Should().HaveCount(2);
+        harness.Files.Issued.Should().HaveCount(2);
     }
 
     private static EventImage WithCopy(Guid file) => new() { Url = Source, FileRef = file.ToString("D") };
@@ -187,21 +213,21 @@ public sealed class EventImagesServiceTests
 
     private static AppError ErrorOf(Result<Uri> result) => result.Should().BeOfType<Result<Uri>.Failure>().Which.Error;
 
-    /// <summary>The service over a fake Events read of one event and a fake Files; the brokers the page's mirror does not
-    /// use here are never called.</summary>
+    /// <summary>The service over a fake Events read of one event and a fake Files.</summary>
     private sealed class Harness
     {
-        public Harness(IReadOnlyList<EventImage> images, FilesServiceOptions? files = null)
+        public Harness(IReadOnlyList<EventImage> images, FilesSettings? files = null)
         {
             Catalog = new FakeCatalogEvents(images);
+            var settings = new EventsSettings { BaseUrl = "https://events.example.test/" };
             var events = new EventsApiService(
                 tracking: null!, Catalog, workflows: null!, calendar: null!, intake: null!,
-                Options.Create(new EventsServiceOptions { BaseUrl = "https://events.example.test/", Catalog = "ocharo-fashion" }));
+                new EventsCallService(settings, NullLogger<EventsCallService>.Instance));
             var provider = new ServiceCollection().AddSingleton<IFileUrlsBroker>(Files).BuildServiceProvider();
             Service = new EventImagesService(
-                events, provider,
-                Options.Create(files ?? new FilesServiceOptions { BaseUrl = "https://files.example.test/", ApiKey = "test-read-only-key" }),
-                NullLogger<EventImagesService>.Instance);
+                events, provider, settings,
+                files ?? new FilesSettings { BaseUrl = "https://files.example.test/", ApiKey = "test-read-only-key" },
+                new MemoryCache(new MemoryCacheOptions()), NullLogger<EventImagesService>.Instance);
         }
 
         public FakeCatalogEvents Catalog { get; }

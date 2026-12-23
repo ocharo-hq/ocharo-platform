@@ -2,7 +2,7 @@ using OcharoEvents.Infrastructure.RuntimeConfig.Settings;
 
 namespace OcharoEvents.Tests.Unit;
 
-/// <summary>Which configured Ocharo app addresses the runtime config may publish: only plain absolute HTTPS links.</summary>
+/// <summary>Which configured app addresses the runtime config may publish: plain absolute HTTPS links only.</summary>
 public sealed class OcharoAppsSettingsExtensionsTests
 {
     [Theory]

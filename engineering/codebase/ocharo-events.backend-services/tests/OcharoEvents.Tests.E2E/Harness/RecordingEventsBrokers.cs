@@ -8,12 +8,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
-/// <summary>
-/// Stands in for WoD Events behind the Events page's mirror (OE07): each broker call is recorded with what the mirror
-/// passed (the catalog, the query, the spec) and answers the canned model a test set, so a test proves a route reaches
-/// Events once, with the kit's filters and cursor unchanged. The mirror keeps no rule of its own to fake: Events' rules
-/// are proven by its own conformance suites (<c>WoD.Sdk.Beta.Be.Events.Testing</c>).
-/// </summary>
+/// <summary>Stands in for WoD Events behind the mirror: records each broker call and answers what a test set.</summary>
 internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEventsBroker, IEventWorkflowsBroker, IEventCalendarBroker,
     IEventIntakeBroker
 {
@@ -28,8 +23,7 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
     /// <summary>Gets or sets the page the tracking list answers.</summary>
     public TrackingPage Page { get; set; } = new([], null);
 
-    /// <summary>Gets or sets the tracked events the facets read counts: the fake's own data, over which the counts are
-    /// computed for the query the mirror passed, each facet without its own selection; empty by default.</summary>
+    /// <summary>Gets or sets the tracked events the facets read counts; empty by default.</summary>
     public List<TrackedEventModel> Tracked { get; set; } = [];
 
     /// <summary>Gets or sets the workflow the workflow read answers.</summary>
@@ -40,7 +34,7 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
         Revision = 3,
     };
 
-    /// <summary>Gets or sets the freshness the intake read answers: a pull a few hours ago, no source failing.</summary>
+    /// <summary>Gets or sets the freshness the intake read answers: a pull hours ago, none failing.</summary>
     public IntakeFreshnessModel Freshness { get; set; } = new()
     {
         LastReceivedAtUtc = At.AddHours(-2),
@@ -48,11 +42,15 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
         FailingSources = 0,
     };
 
-    /// <summary>Gets or sets the images the single-event read answers with, as SCFD's copies reach Events: each the source
-    /// <c>url</c> and, for a copy, its Files <c>fileRef</c>.</summary>
+    /// <summary>Gets or sets the images the single-event read answers with.</summary>
     public IReadOnlyList<EventImage> Images { get; set; } = [];
 
     /// <summary>Builds a published event of the catalog with a title in one language.</summary>
+    /// <param name="id">The event.</param>
+    /// <param name="title">The title.</param>
+    /// <param name="language">The title's language.</param>
+    /// <param name="images">The images.</param>
+    /// <returns>The event.</returns>
     public static EventModel Event(Guid id, string title, string language = "und", IReadOnlyList<EventImage>? images = null) => new()
     {
         Id = id,
@@ -72,6 +70,10 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
     };
 
     /// <summary>Builds the organization's tracking of an event.</summary>
+    /// <param name="eventId">The event.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="revision">The revision.</param>
+    /// <returns>The tracking.</returns>
     public static TrackingModel Tracking(Guid eventId, string stage, int revision = 1) => new()
     {
         Id = Guid.NewGuid(),
@@ -102,9 +104,11 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
         Answer<IReadOnlyList<TrackingHistoryEntryModel>>(nameof(GetHistoryAsync), catalog, eventId,
             [new TrackingHistoryEntryModel { ToStage = "shortlisted", AtUtc = At }]);
 
-    /// <summary>Counts <see cref="Tracked"/> as Events counts a tracking list's chips: the total honours the whole query,
-    /// and the stage, kind, city and country facets each leave out their own selection. Priorities, sources and the open
-    /// deadline are Events' own rules, proven by its conformance suites, and answer empty here.</summary>
+    /// <summary>Counts the fake's events as Events counts a list's chips.</summary>
+    /// <param name="catalog">The catalog the call names.</param>
+    /// <param name="query">The list's query.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The counts.</returns>
     public Task<Result<TrackingFacetsModel>> GetFacetsAsync(string catalog, TrackingQuery query, CancellationToken cancellationToken = default)
     {
         IEnumerable<TrackedEventModel> Without(Facet facet) => Tracked.Where(item => Matches(item, query, facet));
@@ -166,7 +170,9 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
     public Task<Result<IntakeFreshnessModel>> GetFreshnessAsync(string catalog, CancellationToken cancellationToken = default) =>
         Answer(nameof(GetFreshnessAsync), catalog, null, Freshness);
 
-    /// <summary>The status and the poll are operator calls no Events page route reaches; a call here is a mistake.</summary>
+    /// <summary>The status and the poll are operator calls no page route reaches; a call here is a mistake.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>Never; it throws.</returns>
     public Task<Result<IntakeStatusModel>> GetStatusAsync(CancellationToken cancellationToken = default) =>
         throw new InvalidOperationException("The Events page's mirror never reads the intake status.");
 
@@ -175,12 +181,18 @@ internal sealed class RecordingEventsBrokers : IEventTrackingBroker, ICatalogEve
         throw new InvalidOperationException("The Events page's mirror never polls the intake.");
 
     /// <summary>Gets the calls of one broker method.</summary>
+    /// <param name="method">The broker method's name.</param>
+    /// <returns>The calls, in order.</returns>
     public IReadOnlyList<(string Method, string? Catalog, object? Argument)> Of(string method) =>
         Calls.Where(call => call.Method == method).ToList();
 
     private string StageOf(TrackedEventModel item) => item.Tracking?.Stage ?? Workflow.DefaultStage;
 
-    /// <summary>Says whether an event matches the query's selections, leaving out the one of the facet being counted.</summary>
+    /// <summary>Says whether an event matches the query, leaving out the counted facet's selection.</summary>
+    /// <param name="item">The event.</param>
+    /// <param name="query">The list's query.</param>
+    /// <param name="skipped">The facet being counted.</param>
+    /// <returns>Whether it counts.</returns>
     private bool Matches(TrackedEventModel item, TrackingQuery query, Facet skipped)
     {
         EventFacts facts = item.Event.Facts;

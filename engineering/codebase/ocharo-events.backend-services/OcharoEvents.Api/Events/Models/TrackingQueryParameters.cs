@@ -6,9 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
-/// <summary>Holds the tracking list's filters as the <c>fe-events</c> client names them in the query, which are WoD
-/// Events' own (<see cref="TrackingQuery"/>'s properties in camelCase; lists as repeated keys, such as
-/// <c>excludeStages=skipped&amp;excludeStages=rejected</c>); the tracking facets read takes the same query.</summary>
+/// <summary>Holds the tracking list's filters, named in the query as in WoD Events' <c>TrackingQuery</c>.</summary>
 public sealed class TrackingQueryParameters
 {
     /// <summary>Gets or sets whether only tracked events list.</summary>
@@ -47,12 +45,10 @@ public sealed class TrackingQueryParameters
     /// <summary>Gets or sets the event status's wire name, such as <c>movedOnline</c>.</summary>
     public string? Status { get; set; }
 
-    /// <summary>Gets or sets the source names to list: an intake source's name, or <c>curated</c> for the events no intake
-    /// source reported.</summary>
+    /// <summary>Gets or sets the source names to list, <c>curated</c> for events no intake source reported.</summary>
     public string[]? Sources { get; set; }
 
-    /// <summary>Gets or sets the first instant an event may have been published at, ISO 8601 such as
-    /// <c>2026-11-19T00:00:00Z</c>.</summary>
+    /// <summary>Gets or sets the earliest publication instant, ISO 8601 such as <c>2026-11-19T00:00:00Z</c>.</summary>
     public string? PublishedSince { get; set; }
 
     /// <summary>Gets or sets the country code.</summary>
@@ -76,8 +72,7 @@ public sealed class TrackingQueryParameters
     /// <summary>Gets or sets whether undated events list; true when absent.</summary>
     public bool? IncludeUndated { get; set; }
 
-    /// <summary>Gets or sets the order's wire name: <c>starts</c> (the default), <c>added</c>, <c>harvested</c> or
-    /// <c>deadline</c>; a cursor holds for the order it came from.</summary>
+    /// <summary>Gets or sets the order: <c>starts</c>, <c>added</c>, <c>harvested</c> or <c>deadline</c>.</summary>
     public string? Sort { get; set; }
 
     /// <summary>Gets or sets the page's cursor.</summary>
@@ -86,7 +81,7 @@ public sealed class TrackingQueryParameters
     /// <summary>Gets or sets the page's size.</summary>
     public int? Limit { get; set; }
 
-    /// <summary>Maps the parameters onto Events' query; Events validates the lists, the cursor and the size itself.</summary>
+    /// <summary>Maps the parameters onto Events' query; Events validates lists, cursor and size.</summary>
     /// <returns>Typed search criteria or the first malformed wire value.</returns>
     public Result<TrackingQuery> ToQuery()
     {

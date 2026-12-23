@@ -2,10 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace OcharoEvents.Api.Access.Filters;
 
-/// <summary>
-/// Runs <see cref="OrganizationAccessFilter"/> before each action of an organization-scoped controller, ahead of the
-/// automatic model-state check (order -2000), so another organization's path answers 404 whatever body it carries.
-/// </summary>
+/// <summary>Runs <see cref="OrganizationAccessFilter"/> before each action, ahead of the model-state check.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class OrganizationAccessAttribute : TypeFilterAttribute
 {

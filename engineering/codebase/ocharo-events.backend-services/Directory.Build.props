@@ -1,7 +1,7 @@
 <Project>
 
   <!--
-    Solution-wide build defaults for every OcharoEvents.* project (Clean Architecture, .NET 10).
+    Solution-wide build defaults for every OcharoEvents.* project (Clean Architecture, .NET 11).
     Per-project .csproj files stay minimal: they declare only references, not these settings.
   -->
   <PropertyGroup>

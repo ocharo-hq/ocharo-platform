@@ -11,10 +11,11 @@ namespace OcharoEvents.Api.Configurations;
 public static partial class HostConfiguration
 {
     /// <summary>Configures the application builder (services).</summary>
+    /// <param name="builder">The host builder.</param>
+    /// <returns>The same builder.</returns>
     public static WebApplicationBuilder Configure(this WebApplicationBuilder builder)
     {
-        // Lay the SDK boot floor first. It reads the settings file a target mounts (appsettings.Target.json) and, on a
-        // local run, this machine's (appsettings.Local.json). The Events SPA is served from the same host.
+        // The SDK boot floor comes first: it reads the target's mounted settings and, on a local run, this machine's.
         builder.AddApiDefaults(options =>
         {
             options.ServiceName = "ocharo-events";
@@ -25,8 +26,7 @@ public static partial class HostConfiguration
             // The ingress terminates TLS.
             options.EnableHttpsRedirection = false;
             options.SpaHosting = _ => { };
-            // Behind the TLS-terminating ingress, sign-in and same-origin write checks need the forwarded scheme; any
-            // other sender keeps its own.
+            // Behind the TLS-terminating ingress, sign-in and the write checks need the forwarded scheme.
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
         });
 
@@ -40,6 +40,8 @@ public static partial class HostConfiguration
     }
 
     /// <summary>Runs startup tasks, then configures middleware and endpoints.</summary>
+    /// <param name="app">The built host.</param>
+    /// <returns>The configured host.</returns>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
         // A local run applies every set at boot; a deployed boot only verifies the levels the migrate step applied.

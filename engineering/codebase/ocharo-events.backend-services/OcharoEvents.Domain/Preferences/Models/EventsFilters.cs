@@ -1,7 +1,6 @@
 namespace OcharoEvents.Domain.Preferences.Models;
 
-/// <summary>Represents the Events page's filters a person chose: five lists of values, each trimmed and free of
-/// duplicates, empty when that filter is off.</summary>
+/// <summary>Represents the Events page's chosen filters: five lists, each empty when off.</summary>
 public sealed record EventsFilters
 {
     /// <summary>Gets the filters with every list empty.</summary>

@@ -9,9 +9,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 
-/// <summary>A person's saved Events filters through the service: a save is parsed, stamped to the millisecond and stored under
-/// the signed-in person and organization only; a refused body stores nothing; a save replaces the last; a read and a delete
-/// reach only that person's row, and deleting nothing is not a failure.</summary>
+/// <summary>Saving, reading and deleting a person's Events filters, each on that person's own row.</summary>
 public sealed class UserEventsFiltersServiceTests
 {
     private static readonly Guid Organization = Guid.Parse("11111111-1111-4111-8111-111111111111");

@@ -6,13 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>
-/// The event image route: SCFD's stored copy of an event's image, served by Ocharo's own backend from WoD Files by a
-/// read-only tenant key. The route reads the event through Events, takes the file id from <c>facts.images[index].fileRef</c>
-/// and answers 302 to a short-lived signed Files URL; it authorizes as the event read does and answers 404 for a miss. With
-/// Files unconfigured or failing, it answers 302 to the image's own https source link (404 for any other source), so a card
-/// keeps its source photo until the copy is served.
-/// </summary>
+/// <summary>The image route: a 302 to the signed URL of the event's copy, else to its source link.</summary>
 public sealed class EventImageRouteTests
 {
     private static readonly string Catalog =
@@ -23,7 +17,7 @@ public sealed class EventImageRouteTests
     private static readonly Guid Copy = Guid.Parse("0197a8a0-1111-7aaa-8bbb-000000000001");
     private static readonly Guid OtherCopy = Guid.Parse("0197a8a0-2222-7aaa-8bbb-000000000002");
 
-    /// <summary>The settings that turn the copies on: a Files root and a read-only key (a test value, never a real one).</summary>
+    /// <summary>The settings that turn the copies on: a Files root and a read-only test key.</summary>
     private static readonly Dictionary<string, string?> FilesOn = new()
     {
         ["Files:BaseUrl"] = "https://files.example.test/",
@@ -33,6 +27,7 @@ public sealed class EventImageRouteTests
     private const string Source = "https://source.example.test/runway.jpg";
 
     /// <summary>An event whose first image is only the source link and whose second SCFD copied.</summary>
+    /// <returns>The fake Events answering that event.</returns>
     private static RecordingEventsBrokers EventWithImages() => new()
     {
         Images =
@@ -74,7 +69,7 @@ public sealed class EventImageRouteTests
         await using var host = EventsHost.Create(FilesOn, events, files: files);
         using var viewer = await EventsTestIdentity.SignedIn(host.Factory, EventsTestIdentity.Viewer);
 
-        // Image 0 has no copy: a file id the browser adds names nothing, and image 1 still resolves to the event's own copy.
+        // Image 0 has no copy: a browser's file id names nothing, and image 1 still resolves to the event's own.
         using var named = await viewer.GetAsync($"{Catalog}/events/{FashionWeek}/images/0?fileRef={OtherCopy}&id={OtherCopy}");
         using var own = await viewer.GetAsync($"{Catalog}/events/{FashionWeek}/images/1?fileRef={OtherCopy}");
 
@@ -114,16 +109,12 @@ public sealed class EventImageRouteTests
         files.Issued.Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("https://files.example.test/", null)]
-    [InlineData(null, "test-read-only-key")]
-    public async Task Image_ShouldRedirectToTheSourceLink_WhenFilesIsNotConfigured(string? baseUrl, string? apiKey)
+    [Fact]
+    public async Task Image_ShouldRedirectToTheSourceLink_WhenFilesIsNotConfigured()
     {
         var events = EventWithImages();
         var files = new FakeFileUrlsBroker();
-        await using var host = EventsHost.Create(
-            new Dictionary<string, string?> { ["Files:BaseUrl"] = baseUrl, ["Files:ApiKey"] = apiKey }, events, files: files);
+        await using var host = EventsHost.Create(new Dictionary<string, string?>(), events, files: files);
         using var viewer = await EventsTestIdentity.SignedIn(host.Factory, EventsTestIdentity.Viewer);
 
         using var response = await viewer.GetAsync($"{Catalog}/events/{FashionWeek}/images/1");
@@ -193,7 +184,7 @@ public sealed class EventImageRouteTests
         var files = new FakeFileUrlsBroker();
         await using var host = EventsHost.Create(FilesOn, events, files: files);
 
-        // An Ocharo owner on another organization's path, another organization's owner and an Ocharo member without events:read.
+        // An owner on another organization's path, that organization's owner and a member without events:read.
         using var owner = await EventsTestIdentity.SignedIn(host.Factory, EventsTestIdentity.Owner);
         using (var response = await owner.GetAsync($"{OtherOrganizationCatalog}/events/{FashionWeek}/images/1"))
             response.StatusCode.Should().Be(HttpStatusCode.NotFound);

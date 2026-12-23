@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using OcharoEvents.Infrastructure.Delivery.Services;
 using OcharoEvents.Infrastructure.Events.Services;
+using OcharoEvents.Infrastructure.Events.Settings;
 using WoD.Sdk.Beta.Be.Events;
 using WoD.Sdk.Beta.Be.Events.CatalogEvents;
 using WoD.Sdk.Beta.Be.Events.Client;
@@ -17,12 +18,7 @@ using WoD.Sdk.Beta.Be.Http.Auth.OAuth2TokenExchange;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>
-/// The Events page's mirror of WoD Events (OE07): the <c>fe-events</c> kit's tracking, event, proposal, workflow and
-/// calendar routes under <c>/api/organizations/{id}/events-api</c>. A list is one Events call with the kit's filters and
-/// cursor; writes pass their spec as sent; a person without the permission, another organization and another catalog
-/// never reach Events.
-/// </summary>
+/// <summary>The mirror of WoD Events: each route is one Events call, none without access.</summary>
 public sealed class EventsApiRouteTests
 {
     private static readonly string Base = $"/api/organizations/{EventsTestIdentity.Organization}/events-api/api/events/v1";
@@ -458,7 +454,7 @@ public sealed class EventsApiRouteTests
         client.BaseAddress.Should().Be(new Uri(EventsHost.EventsUrl));
         client.Identity!.TokenEndpoint.Should().Be(new Uri("https://identity.example.test/connect/token"));
         client.Identity.ClientId.Should().Be("ocharo-events");
-        host.Factory.Services.GetRequiredService<IOptions<EventsServiceOptions>>().Value.Catalog.Should().Be("ocharo-fashion");
+        host.Factory.Services.GetRequiredService<EventsSettings>().Catalog.Should().Be("ocharo-fashion");
         host.Factory.Services.GetRequiredService<IOAuth2SubjectTokenSource>().GetType().FullName
             .Should().Be("WoD.Sdk.Beta.Be.Identity.Bff.Sessions.BffSubjectTokenSource");
         using var scope = host.Factory.Services.CreateScope();

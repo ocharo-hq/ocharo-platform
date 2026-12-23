@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ASP.NET Core / EF Core (.NET 10). Floors satisfy the kit's transitive minimums (no downgrades). -->
+    <!-- ASP.NET Core / EF Core (.NET 11). Floors satisfy the kit's transitive minimums (no downgrades). -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
     <!-- PostgreSQL: the product database (`ocharo_{env}`), schema `ocharo_events`. -->

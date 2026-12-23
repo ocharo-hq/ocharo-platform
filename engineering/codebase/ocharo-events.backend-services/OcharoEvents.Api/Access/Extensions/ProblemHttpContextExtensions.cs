@@ -6,8 +6,9 @@ namespace OcharoEvents.Api.Access.Extensions;
 /// <summary>Answers a request from middleware with the SDK problem details of an application error.</summary>
 public static class ProblemHttpContextExtensions
 {
-    /// <summary>Writes <paramref name="error"/> through the registered problem factory and writer, as a controller's failure
-    /// arm and the exception handlers do.</summary>
+    /// <summary>Writes an application error as the problem a controller's failure arm answers.</summary>
+    /// <param name="http">The request to answer.</param>
+    /// <param name="error">The error to write.</param>
     public static Task WriteProblemAsync(this HttpContext http, AppError error)
     {
         var services = http.RequestServices;

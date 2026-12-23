@@ -7,15 +7,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Preferences.Parsers;
 
-/// <summary>Parses a save request's JSON body, <c>{ "filters": { "regions": […], "kinds": […], "stages": […], "cities": […],
-/// "sources": […] } }</c>, into normalized Events filters.</summary>
-/// <remarks>The body is parsed strictly, as UTF-8 JSON with or without a byte order mark. It holds at most <see cref="EventsFiltersConstants.MaxBodyBytes"/> bytes and only the
-/// <c>filters</c> object, whose keys are the five lists: an unknown or repeated key, a missing <c>filters</c>, a wrong type
-/// (a list that is no array, a value that is no string, a <c>null</c>) and a list of more than
-/// <see cref="EventsFiltersConstants.MaxValuesPerList"/> entries are refused. A missing list is empty. Each value is trimmed
-/// and must have a length within the facet's limit and contain no control characters;
-/// duplicates (ordinal, so case counts) are dropped, the first kept. Malformed input is a validation error, never
-/// partial data; an all-empty <c>filters</c> is valid and parses to empty lists.</remarks>
+/// <summary>Parses a save request's strict JSON body into normalized Events filters.</summary>
+/// <remarks>The accepted shape and limits are in <c>Preferences/Preferences.md</c> of the API project.</remarks>
 public sealed class EventsFiltersParser
 {
     /// <summary>Holds how many levels the body may nest: the object, <c>filters</c> and a list.</summary>
@@ -103,9 +96,7 @@ public sealed class EventsFiltersParser
             if (item.ValueKind != JsonValueKind.String)
                 return Refused<IReadOnlyList<string>>($"{path}[{index}]: a string is required.");
             var value = item.GetString()!.Trim();
-            var maxLength = key == EventsFiltersConstants.SourcesKey && value.StartsWith('@')
-                ? EventsFiltersConstants.MaxSourceChannelValueLength
-                : EventsFiltersConstants.MaxValueLength;
+            var maxLength = MaxLengthOf(key, value);
             if (value.Length == 0 || value.Length > maxLength)
                 return Refused<IReadOnlyList<string>>($"{path}[{index}]: 1 to {maxLength} characters are required.");
             if (value.Any(char.IsControl))
@@ -117,7 +108,22 @@ public sealed class EventsFiltersParser
         return Result<IReadOnlyList<string>>.Ok(values);
     }
 
+    /// <summary>Gets how long one value of a list may be: WoD Events' own limit for that kind of value.</summary>
+    /// <param name="key">The list's key.</param>
+    /// <param name="value">The trimmed value.</param>
+    /// <returns>The most characters.</returns>
+    private static int MaxLengthOf(string key, string value) => key switch
+    {
+        EventsFiltersConstants.CitiesKey => EventsFiltersConstants.MaxNameLength,
+        EventsFiltersConstants.SourcesKey => value.StartsWith('@')
+            ? EventsFiltersConstants.MaxSourceChannelValueLength
+            : EventsFiltersConstants.MaxNameLength,
+        _ => EventsFiltersConstants.MaxKeyLength,
+    };
+
     /// <summary>Shortens a refused key so an error message never repeats a long body fragment.</summary>
+    /// <param name="key">The refused key.</param>
+    /// <returns>The key, cut when long.</returns>
     private static string Echo(string key) =>
         key.Length <= MaxEchoedKeyLength ? key : key[..MaxEchoedKeyLength] + "…";
 

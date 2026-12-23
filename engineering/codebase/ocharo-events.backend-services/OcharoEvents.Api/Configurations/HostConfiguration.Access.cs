@@ -13,17 +13,13 @@ namespace OcharoEvents.Api.Configurations;
 
 public static partial class HostConfiguration
 {
-    /// <summary>The Data Protection application name a host without <c>DataProtection:ApplicationName</c> uses, the
-    /// descriptor's default too.</summary>
+    /// <summary>Holds the Data Protection application name used when a host sets none.</summary>
     private const string DataProtectionApplicationName = "ocharo-events";
 
-    /// <summary>Registers sign-in through Ocharo's Identity instance (BFF, section <c>Identity:Client</c>), default deny and
-    /// the Data Protection key ring that encrypts the sessions, both kept in the product database, so a restart or deploy
-    /// keeps everyone signed in (events-app.md #2, #4).</summary>
-    /// <remarks>The BFF keeps sessions in <c>IDistributedCache</c>: the be sdk's PostgreSQL cache in schema
-    /// <c>ocharo_events_cache</c>, apart from Desk's <c>cache</c>, Brand's <c>brand_cache</c> and Catalogue's
-    /// <c>catalogue_cache</c>, its <c>distributed_cache</c> set migrating beside the service's own. The key ring lives in
-    /// <c>ocharo_events.data_protection_keys</c>.</remarks>
+    /// <summary>Registers sign-in through Ocharo's Identity (BFF), default deny and the session key ring.</summary>
+    /// <remarks>Sessions and keys live in the product database (<c>Access/Access.md</c>).</remarks>
+    /// <param name="builder">The host builder.</param>
+    /// <returns>The same builder.</returns>
     private static WebApplicationBuilder AddAccess(this WebApplicationBuilder builder)
     {
         builder.Services.AddIdentityBff();
@@ -41,9 +37,9 @@ public static partial class HostConfiguration
         return builder;
     }
 
-    /// <summary>Configures the session pipeline after routing: the session and organization routes answer uncached and
-    /// only over HTTPS, as Desk's did, unless a route sets its own <c>Cache-Control</c> (the event image redirect); then the BFF (authentication, the <c>X-Csrf-Token</c> check, authorization). The
-    /// organization access filter on the Events controller checks the route's organization.</summary>
+    /// <summary>Adds the session pipeline: uncached HTTPS-only organization routes, then the BFF.</summary>
+    /// <param name="app">The pipeline, after routing.</param>
+    /// <returns>The same pipeline.</returns>
     private static IApplicationBuilder UseAccess(this IApplicationBuilder app)
     {
         app.Use(async (context, next) =>
@@ -53,7 +49,7 @@ public static partial class HostConfiguration
             {
                 context.Response.OnStarting(() =>
                 {
-                    // A route that states its own caching keeps it: the event image redirect is private and a minute old at most.
+                    // A route that states its own caching keeps it, as the event image redirect does.
                     if (!StringValues.IsNullOrEmpty(context.Response.Headers.CacheControl))
                         return Task.CompletedTask;
                     context.Response.Headers.CacheControl = "no-store";

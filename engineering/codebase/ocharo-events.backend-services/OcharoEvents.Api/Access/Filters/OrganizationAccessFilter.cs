@@ -9,10 +9,7 @@ using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Access.Filters;
 
-/// <summary>Resolves the signed-in person's organization access from the Identity claims before an organization-scoped
-/// action runs (events-app.md #4): no session answers 401; a route organization other than the session's active one, or
-/// one where the person lacks <see cref="EventsPermissions.Read"/>, answers 404, as Desk's filter did, so another
-/// organization's events are never disclosed.</summary>
+/// <summary>Resolves the person's organization access before an organization-scoped action runs.</summary>
 public sealed class OrganizationAccessFilter : IAsyncActionFilter
 {
     /// <summary>Holds the route value naming the organization.</summary>
@@ -23,6 +20,8 @@ public sealed class OrganizationAccessFilter : IAsyncActionFilter
 
     /// <summary>Gets the access this filter resolved for the request.</summary>
     /// <param name="context">The request's HTTP context.</param>
+    /// <returns>The resolved access.</returns>
+    /// <exception cref="InvalidOperationException">The filter did not run for this request.</exception>
     public static OrganizationAccess GetAccess(HttpContext context)
     {
         return context.Items.TryGetValue(AccessKey, out var value) && value is OrganizationAccess access

@@ -12,13 +12,8 @@ using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Preferences.Controllers;
 
-/// <summary>
-/// Exposes the signed-in person's saved Events filters over HTTP.
-/// </summary>
-/// <remarks>The route is <c>api/organizations/{organizationId}/me/events-filters</c>: the person the session names, within
-/// the session's own organization, as the Events routes are (the session's organization equals the route's and holds
-/// <c>events:read</c>, else 404; no session 401). A person reads and writes only their own row, so no further permission is
-/// needed. Every answer is <c>no-store</c> through the organization routes' pipeline.</remarks>
+/// <summary>Exposes the signed-in person's saved Events filters over HTTP.</summary>
+/// <remarks>The route and its access rules are described in <c>Preferences/Preferences.md</c>.</remarks>
 [ApiController]
 [Route("api/organizations/{organizationId:guid}/me/events-filters")]
 [Authorize]
@@ -26,6 +21,8 @@ namespace OcharoEvents.Api.Preferences.Controllers;
 public sealed class EventsFiltersController(ISender sender) : ControllerBase
 {
     /// <summary>Gets the person's saved filters: 200 with <c>{ "data": null }</c> when nothing is saved.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>200 with the saved filters or null data, or a problem.</returns>
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
@@ -37,23 +34,14 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Replaces the person's saved filters with the body's, the last write winning, and answers what was saved. The
-    /// body, at most 8 KB, is read here and checked by the service: a body that breaks its rules answers 400 as a problem.</summary>
+    /// <summary>Replaces the person's saved filters with the body's; the last write wins.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>200 with what was saved; 400 as a problem for a body that breaks its rules.</returns>
     [HttpPut]
     public async Task<IActionResult> Put(CancellationToken cancellationToken)
     {
-        // One byte past the limit is enough to tell a body that is too large, without reading what is beyond it.
-        var buffer = new byte[EventsFiltersConstants.MaxBodyBytes + 1];
-        var length = 0;
-        while (length < buffer.Length)
-        {
-            var read = await Request.Body.ReadAsync(buffer.AsMemory(length), cancellationToken);
-            if (read == 0)
-                break;
-            length += read;
-        }
-
-        var command = new PutEventsFiltersCommand(OrganizationAccessFilter.GetAccess(HttpContext), buffer.AsMemory(0, length));
+        var body = await ReadBodyAsync(cancellationToken);
+        var command = new PutEventsFiltersCommand(OrganizationAccessFilter.GetAccess(HttpContext), body);
         var result = await sender.SendAsync(command, cancellationToken);
 
         return result.Match<IActionResult>(
@@ -62,6 +50,8 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
     }
 
     /// <summary>Deletes the person's saved filters; deleting nothing answers 204 as well.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>204, or a problem.</returns>
     [HttpDelete]
     public async Task<IActionResult> Delete(CancellationToken cancellationToken)
     {
@@ -71,7 +61,27 @@ public sealed class EventsFiltersController(ISender sender) : ControllerBase
         return result.Match<IActionResult>(NoContent, failure => this.ToProblem(failure.Error));
     }
 
+    /// <summary>Reads the body only as far as it takes to tell that it is over the limit.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The bytes read.</returns>
+    private async Task<ReadOnlyMemory<byte>> ReadBodyAsync(CancellationToken cancellationToken)
+    {
+        using var body = new MemoryStream();
+        var chunk = new byte[4 * 1024];
+        while (body.Length <= EventsFiltersConstants.MaxBodyBytes)
+        {
+            var read = await Request.Body.ReadAsync(chunk, cancellationToken);
+            if (read == 0)
+                break;
+            body.Write(chunk, 0, read);
+        }
+
+        return body.ToArray();
+    }
+
     /// <summary>Wraps saved filters, or none, in the answer's envelope.</summary>
+    /// <param name="saved">The saved filters, or null.</param>
+    /// <returns>The envelope.</returns>
     private static SavedEventsFiltersEnvelopeDto Envelope(SavedEventsFiltersModel? saved) =>
         new() { Data = saved is null ? null : SavedEventsFiltersMapper.Map(saved) };
 }

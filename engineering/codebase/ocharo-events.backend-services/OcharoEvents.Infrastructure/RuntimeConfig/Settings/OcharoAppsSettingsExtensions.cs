@@ -21,6 +21,8 @@ public static class OcharoAppsSettingsExtensions
     ];
 
     /// <summary>Returns the configured, plain HTTPS addresses as runtime config; any other value is left out.</summary>
+    /// <param name="settings">The configured addresses.</param>
+    /// <returns>The runtime config; a value that is no plain HTTPS address is null.</returns>
     public static PublicRuntimeConfig ToRuntimeConfig(this OcharoAppsSettings settings)
     {
         return new PublicRuntimeConfig
@@ -40,7 +42,9 @@ public static class OcharoAppsSettingsExtensions
         static string? Served(string? value) => IsPublicAddress(value) ? value : null;
     }
 
-    /// <summary>Names the settings that are configured but not plain HTTPS addresses, so the host can warn about them.</summary>
+    /// <summary>Names the settings configured with something other than a plain HTTPS address.</summary>
+    /// <param name="settings">The configured addresses.</param>
+    /// <returns>The settings' keys; empty when all are served or unset.</returns>
     public static IReadOnlyList<string> RejectedSettings(this OcharoAppsSettings settings)
     {
         return Addresses
@@ -49,7 +53,9 @@ public static class OcharoAppsSettingsExtensions
             .ToArray();
     }
 
-    /// <summary>Accepts an absolute HTTPS address without credentials, query or fragment that could carry a token.</summary>
+    /// <summary>Says whether a text is an absolute HTTPS address with no credentials, query or fragment.</summary>
+    /// <param name="value">The configured text.</param>
+    /// <returns>Whether the address may be published.</returns>
     public static bool IsPublicAddress(string? value)
     {
         return Uri.TryCreate(value, UriKind.Absolute, out var uri)

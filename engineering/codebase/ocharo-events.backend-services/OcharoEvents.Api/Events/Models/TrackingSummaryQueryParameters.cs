@@ -6,8 +6,10 @@ namespace OcharoEvents.Api.Events.Models;
 /// <summary>Binds a tracking summary's day and deadline kinds.</summary>
 public sealed class TrackingSummaryQueryParameters
 {
+    /// <summary>Gets the day to count from, <c>yyyy-MM-dd</c>; today when absent.</summary>
     public string? Today { get; init; }
 
+    /// <summary>Gets the deadline kinds' wire names.</summary>
     public string[] DeadlineKinds { get; init; } = [];
 }
 

@@ -3,16 +3,11 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Npgsql;
+using OcharoEvents.Application.Preferences.Constants;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>
-/// A person's saved Events filters through the real pipeline, <c>api/organizations/{organizationId}/me/events-filters</c>:
-/// nothing saved reads <c>{ "data": null }</c> (never 404); a save replaces the person's whole set and answers what a read
-/// then returns; each person reads and writes only their own row; a delete, of something or of nothing, answers 204; no
-/// session answers 401 and another organization's path, or a member without <c>events:read</c>, 404; a body that breaks the
-/// rules answers 400 as a problem and stores nothing; every answer is uncached; the rows live in the product database.
-/// </summary>
+/// <summary>A person's saved Events filters through the real pipeline, down to the database.</summary>
 public sealed class EventsFiltersRouteTests
 {
     private static readonly string OwnPath = $"/api/organizations/{EventsTestIdentity.Organization}/me/events-filters";
@@ -183,7 +178,7 @@ public sealed class EventsFiltersRouteTests
         (await owner.PutAsync(OtherPath, Json("not json"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await owner.DeleteAsync(OtherPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        // Another organization's member on Ocharo's path, a person with no organization and a member without events:read.
+        // Another organization's member, a person with no organization and a member without events:read.
         foreach (var person in new[] { EventsTestIdentity.Outsider, EventsTestIdentity.Unaffiliated, EventsTestIdentity.Billing })
         {
             using var client = await EventsTestIdentity.SignedIn(host.Factory, person);
@@ -192,7 +187,7 @@ public sealed class EventsFiltersRouteTests
             (await client.DeleteAsync(OwnPath)).StatusCode.Should().Be(HttpStatusCode.NotFound, person.Subject);
         }
 
-        // The refused calls stored and deleted nothing: the owner's set stands, and no row exists for the other organization.
+        // The refused calls stored and deleted nothing: the owner's set stands, the other organization has no row.
         var kept = (await BodyAsync(await owner.GetAsync(OwnPath))).GetProperty("data").GetProperty("filters");
         Strings(kept.GetProperty("cities")).Should().Equal("Tashkent", "Samarkand");
     }
@@ -241,17 +236,19 @@ public sealed class EventsFiltersRouteTests
 
         await AssertProblemAsync(await owner.PutAsJsonAsync(OwnPath, new { filters = new { cities = fiftyOne } }), "filters.cities");
         await AssertProblemAsync(
-            await owner.PutAsJsonAsync(OwnPath, new { filters = new { sources = new[] { new string('a', 65) } } }), "filters.sources[0]");
+            await owner.PutAsJsonAsync(
+                OwnPath, new { filters = new { stages = new[] { new string('a', 65) } } }), "filters.stages[0]");
         (await owner.PutAsJsonAsync(OwnPath, new { filters = new { cities = fifty, kinds = new[] { new string('a', 64) } } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Put_ShouldAnswer400_ForABodyOverEightKilobytes_WhetherSizedOrChunked()
+    public async Task Put_ShouldAnswer400_ForABodyOverTheLimit_WhetherSizedOrChunked()
     {
         await using var host = EventsHost.Create(new Dictionary<string, string?>(), new RecordingEventsBrokers());
         using var owner = await EventsTestIdentity.SignedIn(host.Factory, EventsTestIdentity.Owner);
-        var padded = """{ "filters": { "cities": ["Tashkent"] } }""" + new string(' ', 9 * 1024);
+        var padded = """{ "filters": { "cities": ["Tashkent"] } }""" + new string(
+            ' ', EventsFiltersConstants.MaxBodyBytes);
 
         await AssertProblemAsync(await owner.PutAsync(OwnPath, Json(padded)), "body");
 
@@ -332,6 +329,8 @@ public sealed class EventsFiltersRouteTests
     }
 
     /// <summary>Checks a 400 problem whose message starts with the field the body broke.</summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="field">The field the problem's message starts with.</param>
     private static async Task AssertProblemAsync(HttpResponseMessage response, string field)
     {
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

@@ -3,6 +3,7 @@ namespace OcharoEvents.Api;
 /// <summary>Immutable assembly identity assigned by CI; local builds report dev.</summary>
 public static class BuildIdentity
 {
+    /// <summary>Gets the assembly's informational version; <c>dev</c> when none is stamped.</summary>
     public static string Version => typeof(BuildIdentity).Assembly
         .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
         .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "dev";

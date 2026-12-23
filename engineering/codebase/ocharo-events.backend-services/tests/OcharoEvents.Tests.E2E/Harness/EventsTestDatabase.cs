@@ -11,10 +11,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
-/// <summary>One PostgreSQL container per test run, and a fresh product database per test, copied from a template that
-/// already holds the <c>ocharo_events</c> set and the session cache's, as the deploy's migrate step leaves them.</summary>
-/// <remarks>A test host must claim the schemas as <see cref="OwnerInstance"/>, the instance the template applied them under.
-/// Testcontainers' reaper removes the container when the test process ends.</remarks>
+/// <summary>One PostgreSQL container per run, and a migrated product database per test.</summary>
+/// <remarks>A test host must claim the schemas as <see cref="OwnerInstance"/>.</remarks>
 internal static class EventsTestDatabase
 {
     /// <summary>The <c>Migrations:OwnerInstance</c> every test host and the template use.</summary>
@@ -25,6 +23,7 @@ internal static class EventsTestDatabase
     private static PostgreSqlContainer? _container;
 
     /// <summary>Creates an empty product database from the template and returns its connection string.</summary>
+    /// <returns>Its connection string.</returns>
     public static async Task<string> CreateAsync()
     {
         var admin = await EnsureTemplateAsync();
@@ -39,7 +38,10 @@ internal static class EventsTestDatabase
         return new NpgsqlConnectionStringBuilder(admin) { Database = name }.ConnectionString;
     }
 
-    /// <summary>Registers the service's set and its session cache's as the host does, to apply them without a host.</summary>
+    /// <summary>Registers both migration sets as the host does, to apply them without a host.</summary>
+    /// <param name="services">The collection.</param>
+    /// <param name="connectionString">The database.</param>
+    /// <returns>The same collection.</returns>
     private static IServiceCollection AddEventsSets(this IServiceCollection services, string connectionString)
     {
         var dataSource = NpgsqlDataSource.Create(connectionString);
@@ -67,7 +69,8 @@ internal static class EventsTestDatabase
         return services;
     }
 
-    /// <summary>Brings a database to what a deployed host finds: the <c>ocharo_events</c> set and the session cache.</summary>
+    /// <summary>Brings a database to what a deployed host finds: both sets applied.</summary>
+    /// <param name="connectionString">The database.</param>
     private static async Task PrepareAsync(string connectionString)
     {
         await using var provider = new ServiceCollection().AddLogging().AddEventsSets(connectionString).BuildServiceProvider();

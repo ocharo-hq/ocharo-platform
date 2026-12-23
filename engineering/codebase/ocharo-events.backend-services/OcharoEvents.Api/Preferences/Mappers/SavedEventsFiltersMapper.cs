@@ -3,7 +3,7 @@ using OcharoEvents.Application.Preferences.Models;
 
 namespace OcharoEvents.Api.Preferences.Mappers;
 
-/// <summary>Maps a person's saved Events filters, as the application holds them, to the answer's saved-filters projection.</summary>
+/// <summary>Maps a person's saved Events filters to the answer's projection.</summary>
 public static class SavedEventsFiltersMapper
 {
     /// <summary>Maps saved filters to the projection the page reads.</summary>

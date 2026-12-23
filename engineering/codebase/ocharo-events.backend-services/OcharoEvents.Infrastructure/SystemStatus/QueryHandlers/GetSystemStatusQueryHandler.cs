@@ -5,7 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Infrastructure.SystemStatus.QueryHandlers;
 
-/// <inheritdoc />
+/// <summary>Handles <see cref="GetSystemStatusQuery"/>.</summary>
 public sealed class GetSystemStatusQueryHandler : IQueryHandler<GetSystemStatusQuery, AppResult<ServiceStatus>>
 {
     /// <inheritdoc />

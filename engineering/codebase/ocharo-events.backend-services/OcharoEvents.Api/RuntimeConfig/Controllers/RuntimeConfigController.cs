@@ -13,6 +13,8 @@ namespace OcharoEvents.Api.RuntimeConfig.Controllers;
 public sealed class RuntimeConfigController(ISender sender) : ControllerBase
 {
     /// <summary>Gets the public runtime settings.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The configured addresses, or a problem.</returns>
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<RuntimeConfigDto>> Get(CancellationToken cancellationToken)

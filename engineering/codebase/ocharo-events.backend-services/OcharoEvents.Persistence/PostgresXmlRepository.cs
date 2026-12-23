@@ -4,12 +4,11 @@ using Npgsql;
 
 namespace OcharoEvents.Persistence;
 
-/// <summary>Keeps the Data Protection key ring in <c>ocharo_events.data_protection_keys</c>, so every replica shares one
-/// ring and a container replacement keeps every session cookie.</summary>
-/// <remarks>The key manager calls it outside requests and synchronously; a key already stored under its friendly name is
-/// kept as it is.</remarks>
+/// <summary>Accesses the Data Protection key ring in <c>ocharo_events.data_protection_keys</c>.</summary>
+/// <remarks>Called synchronously, outside requests; a key already stored under its friendly name is kept.</remarks>
 public sealed class PostgresXmlRepository(NpgsqlDataSource dataSource) : IXmlRepository
 {
+    /// <inheritdoc />
     public IReadOnlyCollection<XElement> GetAllElements()
     {
         using var command = dataSource.CreateCommand("SELECT xml FROM ocharo_events.data_protection_keys ORDER BY id");
@@ -20,6 +19,7 @@ public sealed class PostgresXmlRepository(NpgsqlDataSource dataSource) : IXmlRep
         return elements;
     }
 
+    /// <inheritdoc />
     public void StoreElement(XElement element, string friendlyName)
     {
         ArgumentNullException.ThrowIfNull(element);

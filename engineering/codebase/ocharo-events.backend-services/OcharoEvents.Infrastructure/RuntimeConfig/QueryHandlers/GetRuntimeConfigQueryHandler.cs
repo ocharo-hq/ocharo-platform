@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace OcharoEvents.Infrastructure.RuntimeConfig.QueryHandlers;
 
-/// <inheritdoc />
+/// <summary>Handles <see cref="GetRuntimeConfigQuery"/>.</summary>
 public sealed class GetRuntimeConfigQueryHandler(OcharoAppsSettings apps)
     : IQueryHandler<GetRuntimeConfigQuery, AppResult<PublicRuntimeConfig>>
 {

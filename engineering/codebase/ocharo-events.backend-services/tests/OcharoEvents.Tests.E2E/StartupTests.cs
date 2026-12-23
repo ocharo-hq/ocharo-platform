@@ -2,9 +2,7 @@ using System.Net;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>The service keeps no events store (events-app.md #2): a deployed host's config check refuses the boot without
-/// <c>Events:BaseUrl</c> or its database, and the host boots with them; a local run boots without Events and answers 503
-/// on the Events routes (<see cref="EventsServiceRouteTests"/>).</summary>
+/// <summary>A deployed host refuses to boot without <c>Events:BaseUrl</c> or its database.</summary>
 public sealed class StartupTests
 {
     [Theory]

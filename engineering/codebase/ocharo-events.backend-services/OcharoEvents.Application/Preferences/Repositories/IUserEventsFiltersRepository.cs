@@ -9,9 +9,10 @@ public interface IUserEventsFiltersRepository
     /// <param name="userId">The person's subject.</param>
     /// <param name="organizationId">The organization the filters belong to.</param>
     /// <param name="token">The token that cancels the call.</param>
+    /// <returns>The saved filters; null when nothing is saved.</returns>
     Task<SavedEventsFiltersModel?> GetAsync(string userId, Guid organizationId, CancellationToken token);
 
-    /// <summary>Replaces what the person saved for the organization, or saves it for the first time; the last write wins.</summary>
+    /// <summary>Replaces or first saves what the person saved for the organization; the last write wins.</summary>
     /// <param name="userId">The person's subject.</param>
     /// <param name="organizationId">The organization the filters belong to.</param>
     /// <param name="saved">The filters and the instant they were saved.</param>

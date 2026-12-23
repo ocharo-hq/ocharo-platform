@@ -12,6 +12,8 @@ namespace OcharoEvents.Api.SystemStatus.Controllers;
 public sealed class SystemController(ISender sender) : ControllerBase
 {
     /// <summary>Reports service liveness.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The service's name, status and version.</returns>
     [HttpGet("status")]
     [AllowAnonymous]
     public async Task<IActionResult> Status(CancellationToken cancellationToken)

@@ -8,8 +8,7 @@ using WoD.Sdk.Beta.Be.Caching.Postgres;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>Sign-in sessions and the key ring that encrypts their cookies live in the product database (events-app.md #2),
-/// so a restarted or replaced host reads what the one before it wrote and nobody is signed out.</summary>
+/// <summary>Sessions and their key ring live in the database, so a replaced host signs nobody out.</summary>
 public sealed class SessionStoreTests
 {
     [Fact]

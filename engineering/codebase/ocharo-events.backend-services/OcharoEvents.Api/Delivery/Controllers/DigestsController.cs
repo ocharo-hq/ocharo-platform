@@ -12,12 +12,7 @@ using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 
 namespace OcharoEvents.Api.Delivery.Controllers;
 
-/// <summary>
-/// Exposes the organization's Telegram delivery to its admins: WoD Events' digest routes, mirrored under the organization
-/// so the page's <c>fe-events</c> client reaches them with <c>{prefix}/api/events/v1/catalogs/{catalog}/digests…</c>, its
-/// prefix being <c>/api/organizations/{organizationId}/delivery</c> (tasks-platform.md O17). A person without
-/// <c>events:admin</c> in the organization answers 403; another organization, or a catalog other than the page's, 404.
-/// </summary>
+/// <summary>Exposes the organization's Telegram delivery to its admins: WoD Events' digest routes, mirrored.</summary>
 [ApiController]
 [Route("api/organizations/{organizationId:guid}/delivery/api/events/v1/catalogs/{catalog}/digests")]
 [Authorize]
@@ -25,6 +20,9 @@ namespace OcharoEvents.Api.Delivery.Controllers;
 public sealed class DigestsController(ISender sender) : ControllerBase
 {
     /// <summary>Lists the organization's digests.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpGet]
     public Task<IActionResult> List(string catalog, CancellationToken cancellationToken)
     {
@@ -32,6 +30,10 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Gets one digest.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpGet("{id:guid}")]
     public Task<IActionResult> Get(
         string catalog,
@@ -42,6 +44,10 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Creates a digest.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="spec">The digest to store.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpPost]
     public Task<IActionResult> Create(
         string catalog,
@@ -55,6 +61,11 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Replaces a digest at the revision the page read.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="spec">The replacement.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpPut("{id:guid}")]
     public Task<IActionResult> Update(
         string catalog,
@@ -71,11 +82,16 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Deletes a digest and its run history.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="expectedRevision">The revision the page read; required.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpDelete("{id:guid}")]
     public Task<IActionResult> Delete(
         string catalog,
         Guid id,
-        [FromQuery] int expectedRevision,
+        [FromQuery] int? expectedRevision,
         CancellationToken cancellationToken)
     {
         return AnswerAsync(
@@ -87,6 +103,10 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Renders the digest now without sending.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpPost("{id:guid}/preview")]
     public Task<IActionResult> Preview(
         string catalog,
@@ -97,6 +117,10 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Sends the digest now to every recipient.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpPost("{id:guid}/send")]
     public Task<IActionResult> Send(
         string catalog,
@@ -107,6 +131,12 @@ public sealed class DigestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>Lists the digest's runs, newest first.</summary>
+    /// <param name="catalog">The catalog the route names.</param>
+    /// <param name="id">The digest.</param>
+    /// <param name="cursor">The page's cursor.</param>
+    /// <param name="limit">The page's size; Events' default when absent.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     [HttpGet("{id:guid}/runs")]
     public Task<IActionResult> Runs(
         string catalog,
@@ -124,7 +154,11 @@ public sealed class DigestsController(ISender sender) : ControllerBase
             cancellationToken);
     }
 
-    /// <summary>Refuses a person without <c>events:admin</c>, then answers the call in the SDK envelope or as a problem.</summary>
+    /// <summary>Refuses a person without <c>events:admin</c>, then answers the call or its problem.</summary>
+    /// <param name="request">The message to dispatch.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <param name="status">The status of a success.</param>
+    /// <returns>The answer in the SDK envelope, or a problem.</returns>
     private async Task<IActionResult> AnswerAsync<T>(
         IRequest<AppResult<T>> request,
         CancellationToken cancellationToken,

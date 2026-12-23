@@ -5,8 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Api.Events.Models;
 
-/// <summary>Holds the event filters of the calendar export as the <c>fe-events</c> client names them in the query, which
-/// are WoD Events' own (<see cref="EventQuery"/>'s properties in camelCase).</summary>
+/// <summary>Holds the calendar export's filters, named in the query as in WoD Events' <c>EventQuery</c>.</summary>
 public sealed class EventQueryParameters
 {
     /// <summary>Gets or sets the first day, <c>yyyy-MM-dd</c>.</summary>
@@ -39,7 +38,7 @@ public sealed class EventQueryParameters
     /// <summary>Gets or sets whether undated events list; true when absent.</summary>
     public bool? IncludeUndated { get; set; }
 
-    /// <summary>Maps the parameters onto Events' query; the export reads every page, so no cursor or size crosses.</summary>
+    /// <summary>Maps the parameters onto Events' query; no cursor or size crosses.</summary>
     /// <returns>Typed calendar criteria or the first malformed wire value.</returns>
     public Result<EventQuery> ToQuery()
     {

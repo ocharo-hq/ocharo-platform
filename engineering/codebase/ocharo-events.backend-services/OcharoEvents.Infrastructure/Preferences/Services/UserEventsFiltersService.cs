@@ -6,10 +6,8 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Infrastructure.Preferences.Services;
 
-/// <summary>Provides a person's saved Events filters: reading them, saving them from a request body and deleting them, each
-/// for the person and organization the resolved access names, so a person reaches only their own row.</summary>
-/// <remarks>The service stores no event data. A save replaces the whole set (the last write wins) and stamps it with the
-/// clock's instant to the millisecond, the precision the answer and the next read agree on.</remarks>
+/// <summary>Provides reading, saving and deleting a person's saved Events filters.</summary>
+/// <remarks>A save replaces the set, stamped to the millisecond so its answer and the next read agree.</remarks>
 public sealed class UserEventsFiltersService(
     IUserEventsFiltersRepository repository,
     EventsFiltersParser parser,

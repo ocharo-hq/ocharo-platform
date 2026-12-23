@@ -4,12 +4,7 @@ using System.Text.Json;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>
-/// The organization's Telegram delivery (tasks-platform.md O17): WoD Events' digest routes, mirrored under the
-/// organization for the page's <c>fe-events</c> editor. An admin saves Ocharo's weekly digest, previews it and sends it
-/// now; a member without a Telegram link reads <c>not_linked</c>; members without <c>events:admin</c>, another organization
-/// and another catalog never reach Events.
-/// </summary>
+/// <summary>The organization's Telegram delivery over WoD Events' digest routes, which only its admins reach.</summary>
 public sealed class TelegramDeliveryRouteTests
 {
     private static readonly string Path =
@@ -148,7 +143,10 @@ public sealed class TelegramDeliveryRouteTests
         (await owner.GetAsync(Path)).StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
 
-    /// <summary>Reads a selection's stage list as the wire carries it: absent or empty when the digest names none.</summary>
+    /// <summary>Reads a selection's stage list as the wire carries it.</summary>
+    /// <param name="digest">The digest.</param>
+    /// <param name="list">The list's name.</param>
+    /// <returns>The keys; empty when the list is absent.</returns>
     private static string[] StageKeys(JsonElement digest, string list) =>
         digest.GetProperty("selection").TryGetProperty(list, out JsonElement keys) && keys.ValueKind == JsonValueKind.Array
             ? keys.EnumerateArray().Select(item => item.GetString()!).ToArray()

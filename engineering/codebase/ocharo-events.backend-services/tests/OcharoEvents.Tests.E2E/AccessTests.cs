@@ -4,12 +4,7 @@ using System.Text.Json;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>
-/// Access to the Events page's mirror of WoD Events (events-app.md #4, OE07): no session answers 401; a route organization
-/// other than the session's, or one where the person lacks <c>events:read</c>, answers 404, so another organization's
-/// events are never disclosed; proposals and tracking need <c>events:track</c>. Runtime config, status, health and the
-/// session route stay anonymous.
-/// </summary>
+/// <summary>Who reaches the Events mirror: 401 without a session, else 404 or 403 without the permission.</summary>
 public sealed class AccessTests
 {
     private static readonly string OwnPath =
@@ -132,6 +127,8 @@ public sealed class AccessTests
     }
 
     /// <summary>The problem's SDK <c>code</c>, named for its error kind.</summary>
+    /// <param name="response">The problem answer.</param>
+    /// <returns>The problem's code, or null.</returns>
     private static async Task<string?> CodeAsync(HttpResponseMessage response)
     {
         var text = await response.Content.ReadAsStringAsync();

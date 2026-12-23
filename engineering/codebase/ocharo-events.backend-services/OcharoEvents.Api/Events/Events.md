@@ -1,6 +1,6 @@
 # Events
 
-*Last updated: 2026-11-20*
+*Last updated: 2026-12-23*
 
 The Events page's mirror of WoD Events (OE07): `EventsApiController` serves the `fe-events` kit's routes under
 `api/organizations/{organizationId}/events-api/api/events/v1/…`, so the page's client reaches them with that prefix,
@@ -24,17 +24,24 @@ one broker through `EventsApiService` and answers Events' model in the SDK envel
 | GET | `catalogs/{catalog}/freshness` (`lastReceivedAtUtc`, `newestObservedAtUtc`, `failingSources` of the catalog's intake, E24) | `events:read` |
 
 A catalog other than `Events:Catalog` answers 404 and an unconfigured Events 503 before any call; Events checks the
-exchanged token's scopes and permissions again.
+exchanged token's scopes and permissions again. Reads need `events:read` (the organization filter), tracking writes and
+proposals `events:track` and the workflow write `events:admin`; a person without one answers 403 before Events. An Events
+401, or a refused token exchange, answers 502 `ExternalRejected` with a warning (event `1001`); an exchange refused
+with `invalid_grant` means a dead session and answers 401.
 
 The image route serves SCFD's stored copy of an event's image from WoD Files (`EventImagesService`): it authorizes as the
 event read does (the session's organization equals the route's and holds `events:read`, else 404; no session 401), reads
 the event through the same Events broker, takes the file id from `facts.images[index].fileRef` and never one the browser
 sends, and asks Files, by the read-only tenant key `Files:ApiKey` at `Files:BaseUrl`, for a 5-minute signed link, answered
 as 302 with `Cache-Control: private, max-age=60` (the one organization route that is not `no-store`). It answers 404 for
-an index out of range and an image with no `fileRef`. With Files unconfigured (either setting missing), failing or slower
-than `Files:LinkTimeout` (5 s), it answers 302 to the image's own `url` instead, only when that is an absolute https link
+an index out of range and an image with no `fileRef`. With Files unconfigured (neither setting set; one alone refuses the
+boot), failing or slower than `Files:LinkTimeout` (5 s), it answers 302 to the image's own `url` instead, only when that is an absolute https link
 without credentials (else 404), so a card keeps its source photo until the copy is served; the log keeps Files' error kind,
 never its answer. The image's `url` stays the credit link.
+
+A signed link is reused in memory for 3 minutes per organization, event and index, so a page of cards costs one Events read
+and one Files call for each image once: with the browser's own minute, a link is followed within its five. The organization
+filter and the catalog check run before the cache, and only signed links are kept, never a refusal or a source link.
 
 The freshness read (E24) serves the page's own "Sources updated {time}" line, not a kit screen: the page calls the kit's
 `getIntakeFreshness`, and the route makes one `IEventIntakeBroker.GetFreshnessAsync` call for the signed-in member, so
@@ -44,8 +51,9 @@ nothing then.
 
 The feed's filters are Events' own (`TrackingQuery`): `kinds`, `cities`, `sources` (a source name such as `afisha`, or
 `curated` for the events no intake source reported), `kind`, `city`, `status` (an event status's wire name),
-`publishedSince` (an instant) and `sort` (`starts`, the default, `added` or `deadline`), each passed through as sent, a
-malformed day, instant or wire name answering 400 here before Events. A cursor holds for the `sort` it came from: an old
+`publishedSince` (an instant: ISO 8601 with a `T`, at most 40 characters, as Events' own route reads it) and `sort`
+(`starts`, the default, `added`, `harvested` or `deadline`), each passed through as sent, a malformed day, instant or wire
+name answering 400 here before Events. A cursor holds for the `sort` it came from: an old
 offset cursor, a cursor from another order or a malformed one answers 400 from Events, and the mirror passes that 400 on
 as it does any Events problem, never as a 500.
 

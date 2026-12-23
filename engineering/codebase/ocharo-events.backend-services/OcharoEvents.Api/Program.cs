@@ -7,4 +7,5 @@ return await ServiceHost.RunAsync(
     builder => builder.Configure(),
     app => app.ConfigureAsync());
 
+/// <summary>Names the host's entry point, so the E2E tests can boot it.</summary>
 public partial class Program;

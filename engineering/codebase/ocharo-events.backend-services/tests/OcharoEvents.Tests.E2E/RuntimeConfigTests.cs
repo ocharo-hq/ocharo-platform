@@ -3,8 +3,7 @@ using System.Text.Json;
 
 namespace OcharoEvents.Tests.E2E;
 
-/// <summary>The Events host serves the Ocharo app addresses as public runtime settings, anonymously and uncached: Brand's
-/// keys plus <c>OCHARO_EVENTS_URL</c> (events-app.md #7).</summary>
+/// <summary>The host serves the Ocharo app addresses as public runtime settings, anonymously and uncached.</summary>
 public sealed class RuntimeConfigTests
 {
     [Fact]

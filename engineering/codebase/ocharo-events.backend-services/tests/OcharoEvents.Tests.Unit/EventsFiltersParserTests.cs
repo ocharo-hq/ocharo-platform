@@ -7,9 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Unit;
 
-/// <summary>How a save request's body becomes a person's saved Events filters: the five lists are the only keys, a missing
-/// list is empty, each value is trimmed, 1 to 64 characters, free of control characters and listed once, a list holds at most
-/// 50 values, the body at most 8 KB, and anything else is a validation error naming the field.</summary>
+/// <summary>How a save request's body becomes a person's saved Events filters, and what it refuses.</summary>
 public sealed class EventsFiltersParserTests
 {
     private static readonly EventsFiltersParser Parser = new();
@@ -137,18 +135,18 @@ public sealed class EventsFiltersParserTests
     [Fact]
     public void Parse_ShouldAcceptSixtyFourCharacters_AndRefuseSixtyFive()
     {
-        var sixtyFour = new string('a', EventsFiltersConstants.MaxValueLength);
+        var sixtyFour = new string('a', EventsFiltersConstants.MaxKeyLength);
 
-        Accepted($$"""{ "filters": { "sources": ["{{sixtyFour}}"] } }""").Sources.Should().Equal(sixtyFour);
-        Refused($$"""{ "filters": { "sources": ["{{sixtyFour}}a"] } }""").Message.Should().StartWith("filters.sources[0]");
+        Accepted($$"""{ "filters": { "kinds": ["{{sixtyFour}}"] } }""").Kinds.Should().Equal(sixtyFour);
+        Refused($$"""{ "filters": { "kinds": ["{{sixtyFour}}a"] } }""").Message.Should().StartWith("filters.kinds[0]");
     }
 
     [Fact]
     public void Parse_ShouldMeasureTheLengthAfterTrimming()
     {
-        var sixtyFour = new string('a', EventsFiltersConstants.MaxValueLength);
+        var sixtyFour = new string('a', EventsFiltersConstants.MaxKeyLength);
 
-        Accepted($$"""{ "filters": { "sources": ["  {{sixtyFour}}  "] } }""").Sources.Should().Equal(sixtyFour);
+        Accepted($$"""{ "filters": { "stages": ["  {{sixtyFour}}  "] } }""").Stages.Should().Equal(sixtyFour);
     }
 
     [Theory]
@@ -212,7 +210,7 @@ public sealed class EventsFiltersParserTests
 
         atLimit.Length.Should().Be(EventsFiltersConstants.MaxBodyBytes);
         Accepted(atLimit).Cities.Should().Equal("Tashkent");
-        Refused(atLimit + " ").Message.Should().StartWith("body").And.Contain("8192");
+        Refused(atLimit + " ").Message.Should().StartWith("body").And.Contain($"{EventsFiltersConstants.MaxBodyBytes}");
     }
 
     [Fact]

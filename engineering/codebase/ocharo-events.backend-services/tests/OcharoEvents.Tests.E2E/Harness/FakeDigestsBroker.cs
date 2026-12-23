@@ -4,11 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace OcharoEvents.Tests.Harness;
 
-/// <summary>
-/// An in-memory WoD Events digest store for one organization: what the Telegram delivery routes forward, with Events'
-/// revision rule; a send reads every recipient but <see cref="Linked"/> as <c>not_linked</c>, as Identity answers for a
-/// person with no Telegram link.
-/// </summary>
+/// <summary>An in-memory WoD Events digest store for one organization, with Events' revision rule.</summary>
 internal sealed class FakeDigestsBroker : IEventDigestsBroker
 {
     private static readonly DateTimeOffset At = new(2026, 11, 17, 4, 0, 0, TimeSpan.Zero);
@@ -21,10 +17,15 @@ internal sealed class FakeDigestsBroker : IEventDigestsBroker
     /// <summary>Gets the catalogs the routes asked for, in order.</summary>
     public List<string> Catalogs { get; } = [];
 
+    /// <summary>Gets or sets the failure the list answers instead of the digests; none by default.</summary>
+    public AppError? Failure { get; set; }
+
     public Task<Result<IReadOnlyList<DigestModel>>> ListAsync(string catalog, CancellationToken cancellationToken = default)
     {
         Catalogs.Add(catalog);
-        return Task.FromResult(Result<IReadOnlyList<DigestModel>>.Ok(digests.Values.OrderBy(item => item.Name).ToList()));
+        return Task.FromResult(Failure is { } failure
+            ? Result<IReadOnlyList<DigestModel>>.Fail(failure)
+            : Result<IReadOnlyList<DigestModel>>.Ok(digests.Values.OrderBy(item => item.Name).ToList()));
     }
 
     public Task<Result<DigestModel>> GetAsync(string catalog, Guid id, CancellationToken cancellationToken = default)
