@@ -35,6 +35,10 @@ const actions: Record<string, () => Promise<unknown> | void> = {
   'save the link': () => world.saveLink(),
   'new tab': () => world.openNewTab(),
   'reads slow': () => world.holdReads(),
+  'new tab, slow read': () => {
+    world.holdReads();
+    return world.openNewTab();
+  },
   'reads answer': () => world.answerReads(),
   'reads fail': () => world.answerReads(true),
 };
@@ -83,6 +87,11 @@ describe('a person’s choices step by step: none lost silently, none over a new
     [['choose, save', 'reads slow', 'new tab', 'reads fail', 'choose, save', 'change page']],
     [['choose, save', 'link page', 'choose, save', 'link page', 'save the link', 'link page', 'clear all']],
     [['answers lost', 'choose, save', 'clear all', 'change page', 'saved elsewhere', 'outage over', 'change page']],
+    [['saved elsewhere', 'new tab, slow read', 'choose, save', 'reads answer', 'change page']],
+    [['new tab, slow read', 'choose, save', 'choose, save', 'saved elsewhere', 'reads answer', 'change page']],
+    [['saved elsewhere', 'new tab, slow read', 'choose, save', 'clear all', 'saved elsewhere', 'reads answer']],
+    [['saved elsewhere', 'new tab, slow read', 'choose', 'change page', 'choose, save', 'tab left', 'reads answer']],
+    [['saved elsewhere', 'new tab, slow read', 'choose, save', 'session ends', 'reads answer', 'same person signs in']],
   ])('%s', (steps) => walk(steps));
 
   it('hold on each of 300 random walks', async () => {

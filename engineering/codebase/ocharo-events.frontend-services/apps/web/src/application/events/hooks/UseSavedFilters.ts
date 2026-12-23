@@ -92,7 +92,8 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   let offeredText = '';
 
   /** What the five keys held when the page last stood still; only a change from it is the person's. */
-  let baseline = heldText();
+  let baseline = held();
+  const isStill = () => heldText() === savedFiltersText(baseline);
   /** Whether the person changed a filter since the page opened. */
   let changed = false;
   /** Whether an address brought other filters since the page opened. */
@@ -107,11 +108,11 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     const owned: readonly string[] = savedFilterKeys;
     const others = Object.entries(definedQuery(options.write())).filter(([key]) => !owned.includes(key));
     options.read({ ...Object.fromEntries(others), ...savedFiltersQuery(saved) });
-    baseline = heldText();
+    baseline = held();
   }
 
   /** Whether the person or an address has set the filters since the page last showed a saved set. */
-  const isTouched = () => changed || followed || heldText() !== baseline;
+  const isTouched = () => changed || followed || !isStill();
 
   async function open(): Promise<void> {
     // Shown before the wait, so a pick made meanwhile adds to it.
@@ -124,7 +125,7 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     const text = savedFiltersText(opened.saved);
     if (fromLink) {
       if (answered) askAboutLink(text);
-    } else if (text !== baseline) show(opened.saved);
+    } else if (text !== heldText()) show(opened.saved);
   }
 
   /** Offers to save a link's filters, unless they are the `saved` set, hold nothing or were declined. */
@@ -135,8 +136,8 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     offered.value = true;
   }
 
-  function save(delay: number): void {
-    if (ready()) store().choose(held(), delay);
+  function save(delay: number, before?: SavedFilters): void {
+    if (ready()) store().choose(held(), delay, before);
   }
 
   /** The card's "Clear all": the defaults are written at once, and never again for the emptied choices. */
@@ -160,8 +161,8 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
   }
 
   function follow(): void {
-    if (heldText() === baseline) return;
-    baseline = heldText();
+    if (isStill()) return;
+    baseline = held();
     followed = true;
     offered.value = false;
   }
@@ -172,7 +173,7 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     (isReady) => {
       if (!isReady || started) return;
       started = true;
-      // A choice that yields takes the page with it only where the page still shows it.
+      // A set that takes a choice's place takes the page with it only where the page still shows that choice.
       stopListening = store().onServerSet((server, replaced) => {
         if (heldText() === savedFiltersText(replaced)) show(server);
       });
@@ -184,12 +185,13 @@ export function useSavedFilters(options: SavedFiltersOptions): SavedFiltersContr
     if (started && !answered) void open();
   });
 
-  watch(heldText, (text) => {
-    if (text === baseline) return;
-    baseline = text;
+  watch(heldText, () => {
+    if (isStill()) return;
+    const before = baseline;
+    baseline = held();
     changed = true;
     offered.value = false;
-    save(savedFiltersDelay);
+    save(savedFiltersDelay, before);
   });
 
   onScopeDispose(() => {

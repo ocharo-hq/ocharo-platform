@@ -108,10 +108,11 @@ opening the Feed or the Calendar anywhere starts where they left off.
 - One saved set per person and organization serves the Feed and the Calendar: a filter set on one is there on the other.
 - Opening a page with none of the five keys in its address reads the saved set and applies it, so the address then shows
   it. A new tab opened with no filter keys reads the saved set from the server in the same way.
-- A choice made before the saved set arrives does not replace it (2026-12-23): the page shows at once what the tab
-  already holds, and the choice builds on that. After a first read that failed, a choice is kept back: it gives way to a
-  stored set, and the page says so. One case still replaces it: a new tab whose first read is still on its way holds
-  nothing, so a choice made then wins.
+- A choice made before the saved set arrives never replaces it (2026-12-23). A tab that holds a set shows it at once,
+  and the choice builds on that. A tab that holds none shows the choice and holds it until the first read answers: only
+  the filters the person changed are laid over the stored set, which the page then shows and saves; "Clear all" in that
+  moment clears all. A tab left before the answer saves nothing of it. After a first read that failed, a choice is kept
+  back: it gives way to a stored set, and the page says so.
 - An address that holds filters, such as a shared link, wins: the saved set is not applied and nothing is written until
   the person answers or changes a filter. A refresh of the same tab keeps the same filters, since the address holds
   them.

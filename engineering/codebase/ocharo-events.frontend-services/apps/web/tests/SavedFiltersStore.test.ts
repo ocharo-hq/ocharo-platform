@@ -109,9 +109,110 @@ const release = async (method: 'GET' | 'PUT') => {
 };
 const calls = () => sent.map((call) => [call.method, ...call.kinds].join(' '));
 
+describe('a pick made while the first read is out', () => {
+  const saved = filtersOf({ kinds: ['market'], cities: ['almaty'] });
+  /** Opens a page whose read is held over `saved`, and picks on it as the card does: one filter more. */
+  async function openUnread(search = '') {
+    stored = saved;
+    held.GET = [];
+    const page = await openPage(search);
+    const pick = async (next: AddressFilterQuery) => {
+      page.filters.value = { ...page.filters.value, ...next };
+      await flushPromises();
+    };
+    return { ...page, pick };
+  }
+
+  it('is shown at once and written only when the read answers, over the stored set', async () => {
+    const page = await openUnread();
+
+    await page.pick({ regions: ['national'] });
+    await wait(savedFiltersDelay * 3);
+    expect(page.filters.value).toEqual({ regions: ['national'] });
+    expect(calls()).toEqual(['GET']);
+    await release('GET');
+
+    expect(stored).toEqual({ ...saved, regions: ['national'] });
+    expect(page.filters.value).toEqual({ regions: ['national'], kinds: ['market'], cities: ['almaty'] });
+    expect(calls()).toEqual(['GET', 'PUT market']);
+  });
+
+  it('lays several picks over it, each filter the person changed and no other', async () => {
+    const page = await openUnread();
+
+    await page.pick({ regions: ['national'] });
+    await page.pick({ kinds: ['runway'] });
+    await page.pick({ kinds: ['runway', 'festival'] });
+    await release('GET');
+    await wait(savedFiltersDelay);
+
+    expect(stored).toEqual({ ...saved, regions: ['national'], kinds: ['runway', 'festival'] });
+    expect(calls()).toEqual(['GET', 'PUT runway festival']);
+  });
+
+  it('writes nothing when the person took it back, and shows the stored set', async () => {
+    const page = await openUnread();
+
+    await page.pick({ regions: ['national'] });
+    await page.pick({ regions: [] });
+    await release('GET');
+    await wait(savedFiltersDelay);
+
+    expect(calls()).toEqual(['GET']);
+    expect(page.filters.value).toEqual({ kinds: ['market'], cities: ['almaty'] });
+  });
+
+  it('lays a pick on a link’s page over it too, the link’s other filters not being the person’s', async () => {
+    const page = await openUnread('stages=shortlisted');
+
+    await page.pick({ regions: ['national'] });
+    await release('GET');
+    await wait(savedFiltersDelay);
+
+    expect(stored).toEqual({ ...saved, regions: ['national'] });
+  });
+
+  it('clears all at "Clear all", a pick made after it standing alone', async () => {
+    const page = await openUnread();
+
+    await page.pick({ regions: ['national'] });
+    page.filters.value = {};
+    page.controls.clear();
+    await flushPromises();
+    await page.pick({ sources: ['fashion'] });
+    await release('GET');
+    await wait(savedFiltersDelay);
+
+    expect(stored).toEqual(filtersOf({ sources: ['fashion'] }));
+  });
+
+  it('is sent after the read although its page was left meanwhile', async () => {
+    const page = await openUnread();
+
+    await page.pick({ regions: ['national'] });
+    await page.close();
+    await release('GET');
+
+    expect(stored).toEqual({ ...saved, regions: ['national'] });
+  });
+
+  it('is not sent blind as the tab is left', async () => {
+    const page = await openUnread();
+    await page.pick({ regions: ['national'] });
+
+    window.dispatchEvent(new Event('pagehide'));
+    await flushPromises();
+
+    expect(calls()).toEqual(['GET']);
+    expect(stored).toEqual(saved);
+  });
+});
+
 describe('a read overtaken by a write (E5)', () => {
   it('keeps what was written, so switching back to the older set is saved again', async () => {
     stored = filtersOf({ kinds: ['market'] });
+    const first = await openPage();
+    await first.close();
     held.GET = [];
     const page = await openPage();
 
@@ -121,7 +222,7 @@ describe('a read overtaken by a write (E5)', () => {
     await page.choose(['market']);
     await wait(savedFiltersDelay);
 
-    expect(calls()).toEqual(['GET', 'PUT runway', 'PUT market']);
+    expect(calls()).toEqual(['GET', 'GET', 'PUT runway', 'PUT market']);
     expect(stored?.kinds).toEqual(['market']);
   });
 });

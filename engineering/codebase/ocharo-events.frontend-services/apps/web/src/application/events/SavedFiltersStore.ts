@@ -2,7 +2,12 @@ import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { noSavedFilters, savedFiltersText, type SavedFilters } from '@/domain/events/models/SavedFilters';
+import {
+  layOverSavedFilters,
+  noSavedFilters,
+  savedFiltersText,
+  type SavedFilters,
+} from '@/domain/events/models/SavedFilters';
 import { isSessionEnded, onPersonChange, onSignInAgain, revalidateSession } from '@/integration/common/IdentitySession';
 import {
   createSavedFiltersClient,
@@ -11,7 +16,7 @@ import {
   type StoredSavedFilters,
 } from '@/integration/events/SavedFiltersClient';
 
-/** Runs when an unsaved choice yields to a set saved elsewhere: `server` takes the place of `replaced`. */
+/** Runs when `server` takes the place of `replaced`: a choice yields to it, or is laid over the stored set. */
 export type ServerSetListener = (server: SavedFilters, replaced: SavedFilters) => void;
 
 /** Represents what a page opens with. */
@@ -28,8 +33,8 @@ export interface SavedFiltersStore {
   known(): SavedFilters | undefined;
   /** Saves what an earlier page left unsaved, then reads the set a page opens with. */
   open(): Promise<OpenedFilters>;
-  /** Takes the person's newest choice and saves it after `delay` ms, in place of one not saved yet. */
-  choose(saved: SavedFilters, delay: number): void;
+  /** Saves the newest choice after `delay` ms; `before` is what the page held, else the whole set is meant. */
+  choose(saved: SavedFilters, delay: number, before?: SavedFilters): void;
   /** Saves a choice still waiting out its delay now. */
   flush(): void;
   /** Saves the empty set now, unless the stored row already holds it. */
@@ -44,6 +49,13 @@ export interface SavedFiltersStore {
   drop(): void;
 }
 
+/** Represents what was chosen before any read answered: the page's set before and after it. */
+interface Change {
+  /** `null` when the whole set after it is meant. */
+  readonly before: SavedFilters | null;
+  readonly after: SavedFilters;
+}
+
 /** Represents the person's newest choice until the server answers that it holds it. */
 interface Choice {
   readonly saved: SavedFilters;
@@ -53,6 +65,8 @@ interface Choice {
   readonly madeAt: number;
   /** Whether it waits for its session or the service, or stands on a set never read: a stored one may be newer. */
   isKept: boolean;
+  /** Set for a choice made before any read: it is laid over each set read until the server holds it. */
+  change?: Change | undefined;
 }
 
 /** Represents the set the server last answered. */
@@ -129,10 +143,30 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     unheard = [];
   }
 
+  /** Takes a read's answer: a choice made before any read goes over the set it brought, on the page too. */
+  function hearRead(read: StoredSavedFilters): void {
+    const isFirst = !stored;
+    hear(read);
+    const pick = choice;
+    if (!pick?.change) return;
+    const { before, after } = pick.change;
+    const saved = before ? layOverSavedFilters(stored!.saved, before, after) : after;
+    const text = savedFiltersText(saved);
+    if (text !== pick.text) {
+      choice = { ...pick, saved, text };
+      listeners.forEach((listener) => listener(saved, pick.saved));
+    }
+    // What waited for this read goes now.
+    if (isFirst) start();
+  }
+
   function noteUnread(failure: ApiFailure): void {
     hasFailedRead = true;
-    // The unsaved choice stands on the same unread set.
-    if (!stored && choice) choice.isKept = true;
+    // The unsaved choice stands on the same unread set: it is kept back, whole.
+    if (!stored && choice) {
+      choice.isKept = true;
+      choice.change = undefined;
+    }
     if (!isSessionRefusal(failure)) warnSavedFiltersFailure(failure.status);
   }
 
@@ -198,7 +232,7 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
       noteUnread(read.failure);
       return false;
     }
-    hear(read.value);
+    hearRead(read.value);
     // Sent on the way out while this was reading.
     if (!choice || underway || !stored) return true;
     const isTakenBack = !lost.length && choice.text === before?.text && !choice.isClear;
@@ -229,6 +263,8 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
           sent.isKept = true;
           return;
         }
+        // The first read lays it over the stored set.
+        if (sent.change && !stored) return;
         const isRead = !sent.isKept || (await reconcile());
         if (choice !== sent || timer || underway) continue;
         if (!isRead) return;
@@ -264,12 +300,17 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     start();
   }
 
-  function take(saved: SavedFilters, isClear: boolean): void {
+  function take(saved: SavedFilters, isClear: boolean, before?: SavedFilters): void {
     stopWaiting();
     const text = savedFiltersText(saved);
     // The page reports the emptied choices of a "Clear all" as a change of its own.
     const isCleared = isClear || (choice?.isClear === true && choice.text === text);
+    const earlier = choice?.change;
     choice = { saved, text, isClear: isCleared, madeAt: Date.now(), isKept: hasFailedRead && !stored };
+    if (stored || hasFailedRead) return;
+    // Made before any read answered: a change to the stored set, unless "Clear all" made it the whole one.
+    const from = earlier ? earlier.before : (before ?? null);
+    choice.change = { before: isCleared ? null : from, after: saved };
   }
 
   return {
@@ -282,11 +323,11 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
       const since = generation;
       const read = await inSession(() => client.read());
       if (!read.ok) noteUnread(read.failure);
-      else if (since === generation) hear(read.value);
+      else if (since === generation) hearRead(read.value);
       return { saved: (choice ?? stored)?.saved, isAnswered: read.ok };
     },
-    choose(saved, delay) {
-      take(saved, false);
+    choose(saved, delay, before) {
+      take(saved, false, before);
       timer = setTimeout(flush, delay);
     },
     flush,
@@ -302,6 +343,8 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
         left.isKept = true;
         return;
       }
+      // It waits for a read this tab will not hear; sent blind it would replace the set.
+      if (left.change && !stored) return;
       if (!underway && isStored(left)) return;
       // One on its way that names no revision cannot be refused as stale, so it stands by itself.
       if (underway?.sent === left && underway.revision === null) return;

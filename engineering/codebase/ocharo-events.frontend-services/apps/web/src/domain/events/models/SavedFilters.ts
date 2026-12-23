@@ -36,6 +36,14 @@ export function savedFiltersText(saved: SavedFilters): string {
   return isNoSavedFilters(saved) ? '' : JSON.stringify(savedFilterKeys.map((key) => [...saved[key]].sort()));
 }
 
+/** `stored` with each key that differs between `before` and `after` taken from `after`. */
+export function layOverSavedFilters(stored: SavedFilters, before: SavedFilters, after: SavedFilters): SavedFilters {
+  const text = (values: readonly string[]) => JSON.stringify([...values].sort());
+  return Object.fromEntries(
+    savedFilterKeys.map((key) => [key, text(before[key]) === text(after[key]) ? stored[key] : after[key]]),
+  ) as SavedFilters;
+}
+
 /** The query values of a saved set, a key for each facet that has a choice, as an address holds them. */
 export function savedFiltersQuery(saved: SavedFilters): Record<string, string[]> {
   return Object.fromEntries(

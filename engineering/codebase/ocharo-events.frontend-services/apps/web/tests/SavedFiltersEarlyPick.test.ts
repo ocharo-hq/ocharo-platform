@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { savedSet } from './helpers/EventsServer';
 import { SavedFiltersWorld } from './helpers/SavedFiltersWorld';
 
 const notSaved = 'Your last filter change was not saved';
@@ -53,6 +54,35 @@ describe('a pick made while the page is still reading', () => {
 
     expect(world.stored).toBe('fair,market,runway');
     expect(world.told).toEqual([]);
+  });
+});
+
+describe('a pick made before a first read whose answer is already old', () => {
+  /** Answers each read with what the server held when it arrived, and only once `answer` is called. */
+  function delayAnswers(): () => void {
+    const serve = globalThis.fetch;
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await serve(input, init);
+      if (init?.method !== 'PUT') await answered;
+      return response;
+    });
+    return answer;
+  }
+
+  it('is laid over the newer set too, when its write is refused as stale', async () => {
+    const answer = delayAnswers();
+    await world.openNewTab();
+    await pickOneMore('market');
+    await world.saveElsewhere('runway');
+
+    answer();
+    await flushPromises();
+
+    expect(world.saves.at(-1)).toMatchObject({ cities: 'market', expectedRevision: 2, status: 200 });
+    expect(world.rows.get('anna')!.filters).toEqual(savedSet({ cities: ['market'], kinds: ['k-runway'] }));
+    expect(world.shown).toBe('market');
   });
 });
 

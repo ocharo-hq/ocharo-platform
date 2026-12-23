@@ -23,7 +23,11 @@ interface Made {
   readonly cities: string;
   readonly step: number;
   /** Whether it was made after a read failed, in a tab that had never read the stored set. */
-  readonly isBlind: boolean;
+  isBlind: boolean;
+  /** Whether it was made while the tab's first read was still out, so it is a change to the stored set. */
+  isEarly: boolean;
+  /** Whether "Clear all" was pressed by then, so its whole set is meant. */
+  readonly isWhole: boolean;
   isStored: boolean;
   isTold: boolean;
 }
@@ -78,6 +82,7 @@ export class SavedFiltersWorld {
   /** Whether the tab has had an answer that holds the stored set, and whether a read failed before that. */
   private knows = false;
   private readFailed = false;
+  private clearedEarly = false;
   /** The reads waiting for their answer; null while each is answered at once. */
   private heldReads: ((isRefused: boolean) => void)[] | null = null;
   /** Whether the page shows the filters of its own address, on which nothing has been chosen yet. */
@@ -146,7 +151,11 @@ export class SavedFiltersWorld {
   private read(isRefused: boolean): Response {
     const refusal = isRefused ? this.problem(500) : this.refusal(false);
     if (!refusal) return this.row();
-    if (!this.knows) this.readFailed = true;
+    if (!this.knows) {
+      this.readFailed = true;
+      // What waited for this read is kept back, as a choice made after it is.
+      for (const made of this.made) if (made.isEarly && !made.isStored) [made.isEarly, made.isBlind] = [false, true];
+    }
     return refusal;
   }
   private write(init: RequestInit): Response {
@@ -183,8 +192,17 @@ export class SavedFiltersWorld {
     const replaced = this.rows.get(person);
     const choice = [...this.made].reverse().find((made) => made.cities === cities);
     if (choice?.person !== person) this.broken.push(`step ${this.step}: ${person} was given "${cities}"`);
-    if (choice && replaced && replaced.step > choice.step)
+    // A pick made before the first read is laid over the stored set, so it takes no newer set's place.
+    const isLaidOver = choice?.isEarly === true && !choice.isStored;
+    if (choice && !isLaidOver && replaced && replaced.step > choice.step)
       this.broken.push(`step ${this.step}: the choice of step ${choice.step} replaced a newer one, ${replaced.from}`);
+    if (isLaidOver) {
+      const kept = textOf(choice!.isWhole ? [] : replaced?.filters.kinds);
+      if (textOf(filters.kinds) !== kept)
+        this.broken.push(
+          `step ${this.step}: a pick before the first read stored kinds "${filters.kinds}", not "${kept}"`,
+        );
+    }
     if (choice?.isBlind && replaced && replaced.tab !== this.tab)
       this.broken.push(`step ${this.step}: the choice of step ${choice.step} replaced a set its tab never read`);
     if (choice) choice.isStored = true;
@@ -231,18 +249,23 @@ export class SavedFiltersWorld {
     await flushPromises();
   }
 
-  private async show(cities: readonly string[]): Promise<void> {
+  private async show(cities: readonly string[], isClear = false): Promise<void> {
     const isBlind = !this.knows && this.readFailed;
+    const isEarly = !this.knows && !this.readFailed;
+    if (isEarly && isClear) this.clearedEarly = true;
     this.isLinked = false;
     this.made.push({
       person: this.atTab,
       cities: textOf(cities),
       step: this.step,
       isBlind,
+      isEarly,
+      isWhole: this.clearedEarly,
       isStored: false,
       isTold: false,
     });
-    this.filters.value = { ...this.filters.value, cities };
+    // "Clear all" empties every filter of the card.
+    this.filters.value = isClear ? {} : { ...this.filters.value, cities };
     await flushPromises();
   }
   /** Picks these cities, by default one more than the page shows, which no other choice has. */
@@ -257,7 +280,7 @@ export class SavedFiltersWorld {
   /** "Clear all", which the card offers only while something is chosen. */
   async clear(): Promise<void> {
     if (!this.shown) return;
-    const cleared = this.show([]);
+    const cleared = this.show([], true);
     this.controls!.clear();
     await cleared;
     await this.pause();
@@ -305,6 +328,7 @@ export class SavedFiltersWorld {
     this.answered = '';
     this.knows = false;
     this.readFailed = false;
+    this.clearedEarly = false;
     if (this.heldReads) this.heldReads = [];
   }
   /** Holds every read from here on, until `answerReads`. */
@@ -355,12 +379,12 @@ export class SavedFiltersWorld {
   }
   /** The person saves at another device; what they chose here before has gone out by then. */
   async saveElsewhere(city = `e${(this.count += 1)}`): Promise<void> {
-    // A choice that waits on a read cannot have gone out.
-    if (this.heldReads && this.unsaved) await this.answerReads();
+    // A kept choice that waits on a read cannot have gone out; one made before the first read goes over this set.
+    if (this.heldReads && this.unsaved && !this.unsaved.isEarly) await this.answerReads();
     await this.pause();
     const revision = (this.rows.get(this.atTab)?.revision ?? 0) + 1;
     this.rows.set(this.atTab, {
-      filters: savedSet({ cities: [city] }),
+      filters: savedSet({ cities: [city], kinds: [`k-${city}`] }),
       revision,
       from: 'elsewhere',
       step: this.step,

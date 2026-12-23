@@ -53,7 +53,7 @@ Both pages save through one `SavedFiltersStore` per organization and tab, which 
 1. The person's newest choice is the one unsaved choice; the tab keeps it until the server answers that it holds it.
 2. Sent as it is made, it wins: refused as stale, it goes again over the newer set, unless its person took it back.
 3. Kept back (session over, save or first read failed, device asleep), it yields if the stored set moved; that is told.
-4. A page opens on the unsaved choice, else the stored set, else the one last answered: only a new tab starts from less.
+4. A page opens on the unsaved choice, else the set the tab knows; with none known, a pick is laid over the stored one.
 5. Another person or organization at the tab drops it unsent, and a page of the last one reads and saves no more.
 
 How the store and `UseSavedFilters` keep them:
@@ -61,6 +61,10 @@ How the store and `UseSavedFilters` keep them:
 - `UseSavedFilters` applies the set a page opens with through the page's own filter state, and offers once to save a
   link's filters. A tab remembers "Not now" per person. What the tab holds is shown before the read, so a choice made
   while it is out builds on that.
+- A pick made before any read answered is a change, not a set: the store holds it and the page shows it. The first
+  answer lays the saved keys it changed over the stored set, which is then shown and sent; a write refused as stale lays
+  them again over the newer one. After "Clear all" the whole set is meant. A held pick is not sent as the tab is left.
+  A failed read ends the hold and keeps the pick back, whole.
 - A choice waits 600 ms, one write runs at a time, only the newest set follows it, and a page reads only after the
   writes before it have answered. A set equal to the stored one is not written again.
 - A write names the revision the server last answered, and none while none was answered. A stale one (409) reads again;
