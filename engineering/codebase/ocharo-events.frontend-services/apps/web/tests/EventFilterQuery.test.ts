@@ -11,7 +11,7 @@ import {
   withSharedFilters,
   writeQueryText,
   writeQueryValues,
-} from '@/domain/events/EventFilterQuery';
+} from '@/domain/events/parsers/EventFilterQuery';
 
 describe('filter values in an address', () => {
   it('reads the values of a repeated key once each, trimmed, in the order listed', () => {

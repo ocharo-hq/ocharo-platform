@@ -12,11 +12,15 @@ import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@wod-sdk-beta/
 import { EventsConstants } from '@wod-sdk-beta/fe-events/contracts';
 import type { EventsChoiceFacet } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { eventSourceTypeLabels, readSourceChannelKey, type EventSourceType } from '@/domain/events/EventSourceLinks';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import {
+  eventSourceTypeLabels,
+  readSourceChannelKey,
+  type EventSourceType,
+} from '@/domain/events/models/EventSourceLinks';
 
-import EventSourceIcon from '../EventSourceIcon.vue';
-import EventSourcePill from '../EventSourcePill.vue';
+import EventSourceIcon from '../icons/EventSourceIcon.vue';
+import EventSourcePill from '../cards/EventSourcePill.vue';
 import EventFilterSelection from './EventFilterSelection.vue';
 
 interface SourceChoice {
@@ -41,9 +45,12 @@ const groups = computed(() => {
   const publishers = new Map<string, SourceGroup>();
   for (const option of props.facet.options) {
     if (readSourceChannelKey(option.value)) continue;
+    // A channel's count shows only while its source is counted.
+    const counted = option.count !== undefined;
     const choices = (option.sourceChannels ?? []).flatMap((channel): SourceChoice[] => {
       const key = readSourceChannelKey(channel.value);
-      return key ? [{ value: channel.value, platform: key.platform, count: channel.count }] : [];
+      if (!key) return [];
+      return [{ value: channel.value, platform: key.platform, ...(counted ? { count: channel.count } : {}) }];
     });
     publishers.set(option.value, { value: option.value, label: option.label, choices });
   }
@@ -56,7 +63,11 @@ const groups = computed(() => {
       label: channel.publisher,
       choices: [],
     };
-    publisher.choices.push({ value: option.value, platform: channel.platform, count: option.count ?? 0 });
+    publisher.choices.push({
+      value: option.value,
+      platform: channel.platform,
+      ...(option.count !== undefined ? { count: option.count } : {}),
+    });
     publishers.set(channel.publisher, publisher);
   }
   return [...publishers.values()].map((group) => {
@@ -114,7 +125,8 @@ function channelName(choice: SourceChoice): string {
     <PopoverTrigger as-child>
       <Button
         variant="outline"
-        class="h-10 min-w-0 justify-between rounded-md bg-field px-3"
+        tone="neutral"
+        class="h-10 min-w-0 justify-between rounded-md border-input bg-field px-3 phone:h-11 phone:text-base pointer-coarse:h-11 pointer-coarse:text-base [&>span]:flex-1"
         :is-disabled="facet.options.length === 0"
         v-bind="{ 'aria-label': facet.label, 'aria-description': selectedLabels.join(', ') || placeholder }"
         data-test="event-filter-picker"
@@ -139,7 +151,7 @@ function channelName(choice: SourceChoice): string {
               <CollapsibleGroupTrigger as-child>
                 <Button
                   variant="ghost"
-                  class="h-9 w-full justify-between rounded-md px-2"
+                  class="h-9 w-full justify-between rounded-md px-2 phone:h-11 pointer-coarse:h-11"
                   :aria-label="group.label"
                   data-test="event-source-group"
                 >
@@ -162,7 +174,7 @@ function channelName(choice: SourceChoice): string {
                     role="checkbox"
                     :aria-checked="isChecked(group, choice)"
                     :aria-label="[group.label, channelName(choice)].filter(Boolean).join(' · ')"
-                    class="h-9 w-full justify-start gap-2 rounded-md px-2"
+                    class="h-9 w-full justify-start gap-2 rounded-md px-2 phone:h-11 pointer-coarse:h-11"
                     data-test="event-source-option"
                     :data-value="choice.value"
                     @click="toggle(group, choice)"

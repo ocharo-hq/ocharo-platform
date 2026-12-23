@@ -7,9 +7,8 @@ import {
   hasChoices,
   isChosen,
   isSwitchedOn,
-  popoverFacets,
   withChoice,
-} from '@/domain/events/EventFilterChoices';
+} from '@/domain/events/parsers/EventFilterChoices';
 
 const facets: readonly EventsFacet[] = [
   {
@@ -113,11 +112,5 @@ describe('what is chosen', () => {
     expect(hasChoices({}, facets)).toBe(false);
     expect(hasChoices({ city: ['almaty'] }, facets)).toBe(true);
     expect(hasChoices({ elsewhere: ['x'] }, facets)).toBe(false);
-  });
-});
-
-describe('the choices behind Filters', () => {
-  it('takes the facets the kit places behind the button, in order', () => {
-    expect(popoverFacets(facets).map((facet) => facet.key)).toEqual(['city', 'when', 'priority']);
   });
 });

@@ -5,13 +5,14 @@ import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wod-sdk-bet
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import type { EventsChoiceFacet, EventsFacet } from '@wod-sdk-beta/fe-events/kit';
 
-import { calendarEventCap } from '@/application/events/UseEventsCalendar';
-import { forgetSavedFiltersWarning, savedFiltersDelay } from '@/application/events/UseSavedFilters';
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { eventPillIcons } from '@/domain/events/EventPillIcons';
-import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/EventPillOption';
-import { calendarToneColors } from '@/domain/events/EventsCalendar';
-import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
+import { trackedEventCap } from '@/application/events/ReadTrackedEvents';
+import { forgetSavedFilters } from '@/application/events/SavedFiltersStore';
+import { savedFiltersDelay } from '@/application/events/hooks/UseSavedFilters';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { eventPillIcons } from '@/presentation/events/icons/EventPillIcons';
+import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/models/EventPillOption';
+import { calendarToneColors } from '@/domain/events/models/EventsCalendar';
+import EventFilterCard from '@/presentation/events/filters/EventFilterCard.vue';
 import EventRegionPills from '@/presentation/events/filters/EventRegionPills.vue';
 import CalendarPage from '@/presentation/events/pages/CalendarPage.vue';
 import { provideDeviceClass } from './helpers/DeviceClassProvider';
@@ -27,7 +28,7 @@ const at = '2026-10-01T00:00:00Z';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-/** What an event can say beyond its title, day, stage and country: its kind (a trade fair by default), city, organizer and the sources that reported it. */
+/** What an event can say beyond its title, day, stage and country. */
 interface Extra {
   kind?: string;
   city?: string;
@@ -102,7 +103,7 @@ beforeEach(async () => {
   savedSet = null;
   savedCalls = [];
   window.sessionStorage.clear();
-  forgetSavedFiltersWarning();
+  forgetSavedFilters();
   router = await eventsRouter(`/organizations/${ORG}/calendar`);
   vi.stubGlobal(
     'fetch',
@@ -188,7 +189,7 @@ describe('calendar place', () => {
     ];
     await render();
 
-    // One bar spans the three days within its week (SDK 0.0.54 draws a multi-day event as a bar); the month-only event has no day and is not drawn.
+    // The month-only event has no day and is not drawn.
     const bar = blocks('Tashkent Fashion Week');
     expect(bar).toHaveLength(1);
     expect(bar[0]!.attributes('data-bar-span')).toBe('3');
@@ -243,7 +244,7 @@ describe('calendar place', () => {
     ];
     await render();
 
-    expect(calendarEventCap).toBe(1000);
+    expect(trackedEventCap).toBe(1000);
     expect(reads).toHaveLength(10);
     expect(next).toBe(1000);
   });
@@ -353,15 +354,7 @@ describe('calendar place', () => {
 });
 
 describe('calendar filter card', () => {
-  /**
-   * Six events the window draws and one it does not (a month with no day):
-   *   1  UZ  runway       Tashkent  shortlisted  Afisha      organizer Ocharo Studio
-   *   2  UZ  market       Bukhara   candidate    Afisha and Timepad
-   *   3  KZ  runway       Almaty    applying     Timepad
-   *   4  RU  trade fair   Moscow    candidate    no source named
-   *   5  FR  trade fair   Paris     candidate    no source named
-   *   6  no country, trade fair, no city
-   */
+  /** Six events the window draws and one known only to its month, which it does not. */
   const scoped = () =>
     page([
       item(1, 'Tashkent Fashion Week', dayOf('2026-10-12'), 'shortlisted', undefined, 'UZ', {
@@ -858,7 +851,7 @@ describe('calendar filter card', () => {
     );
     await render();
 
-    // The feed’s `kinds=runway&kinds=market` and the rest are one set of choices here: only Tashkent Fashion Week is left.
+    // Only Tashkent Fashion Week matches every choice.
     expect(drawn()).toEqual(['Tashkent Fashion Week']);
     expect(pill('Region', 'National').attributes('aria-pressed')).toBe('true');
     // Runway and Market, in the dropdown's fixed order (Trade fair, Runway, Exhibition, Market, …).

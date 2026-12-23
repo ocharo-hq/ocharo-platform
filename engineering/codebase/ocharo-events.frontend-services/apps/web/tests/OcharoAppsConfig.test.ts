@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { staticSource } from '@wod-sdk-beta/fe/foundation/config';
 
-import { resolveOcharoAppsConfig, runtimeConfigSource } from '../src/application/shared/UseOcharoApps';
-import { ocharoApps } from '../src/domain/shared/OcharoApps';
+import { resolveOcharoAppsConfig, runtimeConfigSource } from '../src/application/common/hooks/UseOcharoApps';
+import { ocharoApps } from '../src/domain/common/OcharoApps';
 
 describe('the Events entry of the Ocharo apps menu', () => {
   it('defaults to the local-run address', () => {

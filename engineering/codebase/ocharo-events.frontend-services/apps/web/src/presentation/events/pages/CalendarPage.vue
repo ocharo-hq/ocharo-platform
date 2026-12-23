@@ -1,13 +1,16 @@
+<script lang="ts">
+/** How tall the calendar stood when it was last left; its skeleton stands as tall, so the scroll position holds. */
+let leftHeight = 0;
+</script>
+
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, useTemplateRef, type ComponentPublicInstance } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { Temporal } from 'temporal-polyfill';
 import { EventCalendarViewer, type EventCalendarViewerEvent } from '@wod-sdk-beta/fe/presentation/display';
 import { SkeletonState } from '@wod-sdk-beta/fe/presentation/feedback';
 import { DateRangePicker, type DateRange } from '@wod-sdk-beta/fe/presentation/forms';
 import {
-  createEventsCalendar,
-  downloadEventCalendar,
   EventsFacetKind,
   EventsFacetPlacement,
   eventsFilterLabels,
@@ -16,53 +19,50 @@ import {
   type EventsFilterSelection,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { notifyError } from '@/application/common/UseFeedback';
-import { createEventsPageClient } from '@/application/events/UseEvents';
-import { useEventsCalendar } from '@/application/events/UseEventsCalendar';
-import { useSavedFilters } from '@/application/events/UseSavedFilters';
-import { useUiLocale } from '@/application/shared/UseUiLocale';
+import { downloadEventsFile } from '@/application/events/DownloadEventsFile';
+import { createEventsPageClient } from '@/application/events/hooks/UseEvents';
+import { useEventsCalendar } from '@/application/events/hooks/UseEventsCalendar';
+import { useSavedFilters } from '@/application/events/hooks/UseSavedFilters';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import {
   calendarSelection,
   readCalendarFilters,
   withCalendarSelection,
   writeCalendarFilters,
   type CalendarFacetKey,
-} from '@/domain/events/CalendarFilters';
-import { sharedLinkQueryKey } from '@/domain/events/EventFilterQuery';
-import { eventsPath, eventsPlacePath } from '@/domain/events/Events';
+} from '@/domain/events/models/CalendarFilters';
+import { sharedLinkQueryKey } from '@/domain/events/parsers/EventFilterQuery';
+import { eventsPath, eventsPlacePath } from '@/domain/common/EventsAddresses';
+import { eventsOriginState } from '@/domain/events/models/Events';
 
-import EventFilterCard from '../EventFilterCard.vue';
+import EventFilterCard from '../filters/EventFilterCard.vue';
 import EventFilterDownload from '../filters/EventFilterDownload.vue';
 
-/**
- * The organization's events on a calendar (the fe sdk's `EventCalendarViewer`): each event with a known day as a block
- * on it, coloured by where Ocharo stands with it, over the same tracking feed the feed page reads. An event known only
- * to its month or year has no day and is not drawn. Opening a block goes to the event's page in the feed. The viewer
- * offers every view it has: the fe sdk pinned now has month, week, day and agenda, and its re-pin adds the year.
- *
- * The filter card the feed shares (`EventFilterCard`) sits directly under the top bar, above the viewer, and narrows the
- * events drawn: Region and Kind as pills, Stage,
- * City, Source and Date range behind "Filters", and a search of the titles, cities and organizers, each choice with how many events
- * it would match and the match pill reading `n of m` for the loaded window. The counts describe the window the calendar
- * has read, not the feed's upcoming range: they are counted here, never taken from the server. None chosen shows every
- * event, those with no country included. The choices stay in the address under the feed's keys
- * (`?regions=national&kinds=runway&q=silk`), so the filters carry between pages. The date group places the cards by
- * occurrence, publication or harvest. The viewer keeps its own toolbar for changing the period and view. The card
- * counts only once a read has answered and not failed; before then a count of 0 would mislead. The five facet keys are
- * also kept on the server (`useSavedFilters`, the one saved set the feed shares): a page opened with none of them in its
- * address takes the saved set, and a change saves after a pause; "Clear all" in the card writes the defaults; a page
- * opened on a link's filters asks once, in a notice at the top of the card, whether to save them.
- */
+/** The organization's events on the SDK calendar, under the filter card the Feed shares. */
 defineOptions({ name: 'CalendarPage' });
 const props = defineProps<{
   organizationId: string;
-  /** Whether the session is signed in with `events:read`; the saved filters are read and written only then. */
+  /** Whether the session may read events; the saved filters are read and written only then. */
   canRead: boolean;
 }>();
 const { t, uiLocale } = useUiLocale();
+const route = useRoute();
 const router = useRouter();
-const { view, date, events, matchingItems, filters, setFilters, facets, failure, loading, loaded, reload } =
-  useEventsCalendar(createEventsPageClient(props.organizationId));
+const {
+  view,
+  date,
+  events,
+  matchingItems,
+  filters,
+  setFilters,
+  facets,
+  failure,
+  loading,
+  loaded,
+  current,
+  cutNotice,
+  reload,
+} = useEventsCalendar(createEventsPageClient(props.organizationId), () => followAddress());
 const dateSort = computed({
   get: () => filters.value.sort ?? 'starts',
   set: (sort) => setFilters({ ...filters.value, sort: sort === 'starts' ? undefined : sort }),
@@ -86,6 +86,7 @@ const {
   offer: savedOffer,
   acceptOffer,
   declineOffer,
+  follow: followAddress,
 } = useSavedFilters({
   organizationId: () => props.organizationId,
   canRead: () => props.canRead,
@@ -93,9 +94,7 @@ const {
   read: (query) => setFilters(readCalendarFilters(query)),
 });
 
-/**
- * The layout of the calendar's region, kind, and additional filters.
- */
+/** Each facet's label, choice and place in the filter card. */
 const facetLayout = computed<
   Readonly<Record<CalendarFacetKey, { label: string; kind: 'single' | 'multi'; placement: EventsFacetPlacement }>>
 >(() => ({
@@ -107,18 +106,21 @@ const facetLayout = computed<
 }));
 const labels = computed(() => eventsFilterLabels(uiLocale.value));
 
-const counted = computed(() => loaded.value && !failure.value);
+const counted = computed(() => loaded.value && !failure.value && current.value);
 
-/**
- * The choices for each facet, with counts once the window is loaded.
- */
+/** The choices of each facet, with counts once the window is loaded. */
 const facetDefinitions = computed<readonly EventsFacet[]>(() =>
   facets.value.facets
     .filter((facet) => facet.options.length > 0)
     .map((facet) => ({
       key: facet.key,
       ...facetLayout.value[facet.key],
-      options: facet.options.map(({ value, label, count }) => ({ value, label, ...(counted.value ? { count } : {}) })),
+      options: facet.options.map(({ value, label, count, sourceChannels }) => ({
+        value,
+        label,
+        ...(counted.value ? { count } : {}),
+        ...(sourceChannels ? { sourceChannels } : {}),
+      })),
     })),
 );
 const selection = computed(() => calendarSelection(filters.value));
@@ -142,19 +144,24 @@ function sharedFiltersHref(): string {
 }
 
 function downloadCalendar(): void {
-  const calendar = createEventsCalendar(
+  downloadEventsFile(
     matchingItems.value.map(({ event }) => event),
     uiLocale.value,
-    {
-      fileName: 'ocharo-fashion-events.ics',
-    },
   );
-  if (!calendar) notifyError('No events with exact dates to download.', 'calendar-download');
-  else if (!downloadEventCalendar(calendar)) notifyError('Could not download the calendar.', 'calendar-download');
 }
 
+const viewer = useTemplateRef<ComponentPublicInstance>('viewer');
+onBeforeUnmount(() => {
+  leftHeight = (viewer.value?.$el as HTMLElement | undefined)?.offsetHeight ?? 0;
+});
+
+/** Opens the event with this page's query and the calendar as its origin, so its back link returns to this place. */
 function openEvent(event: EventCalendarViewerEvent): void {
-  void router.push(eventsPath(props.organizationId, { view: 'event', eventId: event.id }));
+  void router.push({
+    path: eventsPath(props.organizationId, { view: 'event', eventId: event.id }),
+    query: route.query,
+    state: eventsOriginState('calendar'),
+  });
 }
 </script>
 
@@ -171,6 +178,7 @@ function openEvent(event: EventCalendarViewerEvent): void {
       :has-date-range="Boolean(dates)"
       :match-count="counted ? facets.match : undefined"
       :total-count="counted ? facets.total : undefined"
+      :count-failed="Boolean(failure)"
       :offer="savedOffer"
       @update:model-value="chooseFacets"
       @update:search="searchFor"
@@ -188,16 +196,26 @@ function openEvent(event: EventCalendarViewerEvent): void {
         />
       </template>
       <template #download>
-        <EventFilterDownload :pending="loading" @download="downloadCalendar" />
+        <EventFilterDownload :pending="loading" :unavailable="!current" @download="downloadCalendar" />
       </template>
     </EventFilterCard>
+    <p v-if="cutNotice" role="status" class="text-sm text-muted-foreground" data-test="events-truncated">
+      {{ t(cutNotice) }}
+    </p>
     <FailureNotice v-if="failure" :failure="failure" :locale="uiLocale" retry @retry="reload" />
-    <div v-if="!loaded && !failure" aria-busy="true" data-test="calendar-loading">
+    <div
+      v-if="!loaded && !failure"
+      class="flex min-h-[36rem]"
+      :style="leftHeight ? { minHeight: `${leftHeight}px` } : undefined"
+      aria-busy="true"
+      data-test="calendar-loading"
+    >
       <span class="sr-only" role="status">{{ t('Loading…') }}</span>
-      <SkeletonState class="h-[36rem] w-full" />
+      <SkeletonState class="h-auto w-full" />
     </div>
     <EventCalendarViewer
       v-else
+      ref="viewer"
       v-model:view="view"
       v-model:date="date"
       class="ocharo-calendar"
@@ -226,5 +244,11 @@ function openEvent(event: EventCalendarViewerEvent): void {
 /* The switcher's padding adds one spacing unit to the segments' height. */
 .ocharo-calendar > :deep(:first-child > [role='group'] > button) {
   min-block-size: calc(var(--calendar-control-height) - var(--spacing));
+}
+
+@media (pointer: coarse) {
+  .ocharo-calendar > :deep(:first-child > [role='group'] > button) {
+    min-inline-size: 2.75rem;
+  }
 }
 </style>

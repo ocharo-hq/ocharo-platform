@@ -8,13 +8,13 @@ import { AppFrame, type AppFrameAccount, type AppFrameSwitcher } from '@wod-sdk-
 import { AppSwitcherKind, type AccountMenuVersion, type AppSwitcherItem } from '@wod-sdk-beta/fe/presentation/nav';
 import { AppErrorBoundary } from '@wod-sdk-beta/fe/router';
 
-import { useBuildIdentity } from '../application/common/UseBuildIdentity';
-import { useIdentitySession } from '../application/common/UseIdentitySession';
-import { useEventPageTitle } from '../application/events/UseEventPageTitle';
-import { useOcharoApps } from '../application/shared/UseOcharoApps';
-import { useUiLocale } from '../application/shared/UseUiLocale';
-import { eventsSection, readEventsSection } from '../domain/shared/EventsSections';
-import { OcharoAppKind } from '../domain/shared/OcharoApps';
+import { useBuildIdentity } from '../application/common/hooks/UseBuildIdentity';
+import { useIdentitySession } from '../application/common/hooks/UseIdentitySession';
+import { useEventPageTitle } from '../application/events/hooks/UseEventPageTitle';
+import { useOcharoApps } from '../application/common/hooks/UseOcharoApps';
+import { useUiLocale } from '../application/common/hooks/UseUiLocale';
+import { eventsSection, readEventsSection } from '../domain/common/EventsSections';
+import { OcharoAppKind } from '../domain/common/OcharoApps';
 import IdentityConnection from '../presentation/common/IdentityConnection.vue';
 import EventsNav from '../presentation/frame/EventsNav.vue';
 import PhoneNav from '../presentation/frame/PhoneNav.vue';
@@ -23,11 +23,7 @@ import { AppIcons } from '../presentation/frame/ShellIcons';
 /** Where this browser remembers the desktop sidebar's rail choice. @internal */
 const SidebarCollapsedKey = 'ocharo.events.sidebar-collapsed';
 
-/**
- * Events inside the frame every Ocharo app shares (the fe sdk's `AppFrame`): the bar and the page column are the
- * suite's, at one size in every app. Events passes what is its own: the app list, its sections (the feed, the calendar
- * and the settings, in the sidebar and on a phone's bottom bar), where you are, the account (no language choice: the interface is English only), and its notices above the page.
- */
+/** Events' places inside the frame every Ocharo app shares, with its sections, account and notices. */
 defineOptions({ name: 'AppLayout' });
 const { t, uiLocale } = useUiLocale();
 const route = useRoute();
@@ -70,8 +66,7 @@ const crumbs = computed(() => {
 const appSubtitle = computed(() => organization.value?.name?.trim() || 'Ocharo');
 
 const accountOpen = ref(false);
-/** Who is signed in, from Identity: the name, then the email or, for a phone sign-in, the number; sign-out with it. A
- *  person Identity names by neither still says where the session came from. */
+/** Who is signed in: the name, then the email or phone number, with the sign-out. */
 const accountIdentity = computed(() => {
   const signedIn = person.value;
   if (!isAuthenticated.value || !signedIn) return {};

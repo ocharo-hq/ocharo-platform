@@ -15,14 +15,6 @@ import {
   type ReplayCatalog,
 } from './ReplayQuery';
 
-/**
- * Replay mode (`pnpm dev:replay`): the dev server answers the whole `/api` surface the app calls from a snapshot of the
- * dev API's real responses, so the layout can be worked on with real events, no backend and no sign-in. Reads only: the
- * list, facets and summary are computed over the snapshot (`ReplayQuery.ts`), the session is synthetic, every write
- * answers 403 except two that are kept in memory: the one that saves the person's filters (`savedFilters`) and the
- * tracking writes the feed's Favorites star sends (`trackingWrites`).
- */
-
 /** What the snapshot folder holds, read once when the server starts. */
 interface ReplaySnapshot {
   readonly organizationId: string;
@@ -35,32 +27,25 @@ interface ReplaySnapshot {
   readonly systemStatus: unknown;
 }
 
-/** Ocharo's two lost stages (`statusClasses` in `src/domain/events/Events.ts`): the summary's deadlines skip them. */
+/** Ocharo's two lost stages (`src/domain/common/OcharoWorkflow.ts`): the summary's deadlines skip them. */
 const lostStages: readonly string[] = ['skipped', 'rejected'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The five keys of the person's saved events filters (`src/domain/events/SavedFilters.ts`), each a list of text. */
+/** The five keys of the saved filters (`src/domain/events/models/SavedFilters.ts`), each a list of text. */
 const savedFilterKeys = ['regions', 'kinds', 'stages', 'cities', 'sources'] as const;
 /** What the saved-filters route answers: the five keys and when they were saved. */
 interface SavedFiltersRecord {
   readonly filters: Readonly<Record<(typeof savedFilterKeys)[number], readonly string[]>>;
   readonly updatedAtUtc: string;
 }
-/**
- * The saved filters of the replay's one synthetic user, by organization (lower-case id): a module-level map, so they live
- * as long as the dev server runs and are forgotten when it restarts. Nothing is written to disk.
- */
+/** The saved filters by organization (lower-case id), kept in memory until the server restarts. */
 const savedFilters = new Map<string, SavedFiltersRecord>();
 /** The most a saved-filters body may be, in bytes, and the most values a key may hold: the replay stays a dev tool. */
 const savedFiltersBodyLimit = 64 * 1024;
 const savedFiltersValueLimit = 50;
-/**
- * The tracking written since the server started, by event (lower-case id). A
- * module-level map, so a stage survives a page reload and is forgotten when the dev server restarts; the snapshot on
- * disk is never changed. Every tracking read answers the snapshot with these laid over it (`trackedItems`).
- */
+/** The tracking written by event (lower-case id), laid over the snapshot until the server restarts. */
 const trackingWrites = new Map<string, TrackingModel>();
 const trackingPriorities: readonly string[] = ['high', 'normal', 'low'];
 const identifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,7 +102,7 @@ function loadSnapshot(dir: string): ReplaySnapshot {
   };
 }
 
-/** The signed-in session the replay serves: a synthetic reviewer of the snapshot's organization who reads and tracks. */
+/** The signed-in session the replay serves: a synthetic reviewer of the snapshot's organization. */
 function replaySession(organizationId: string): Record<string, unknown> {
   return {
     isAuthenticated: true,
@@ -204,7 +189,7 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-/** The saved choices a PUT body holds: `{ "filters": { … } }` with each of the five keys a list of text (one left out is none); `null` for any other shape. */
+/** The five lists a saved-filters body holds, a missing one read as none; `null` for any other shape. */
 function parseSavedFilters(body: unknown): SavedFiltersRecord['filters'] | null {
   if (!isRecord(body) || !isRecord(body.filters)) return null;
   const filters: Record<string, string[]> = {};
@@ -222,11 +207,7 @@ function parseSavedFilters(body: unknown): SavedFiltersRecord['filters'] | null 
   return filters as unknown as SavedFiltersRecord['filters'];
 }
 
-/**
- * Serves the person's saved events filters (`organizations/{orgId}/me/events-filters`) from memory: `GET` answers the
- * saved set or `{ "data": null }`, `PUT { "filters": { … } }` replaces it and answers it, `DELETE` removes it (204).
- * Another organization is a 404, as the other routes answer.
- */
+/** Serves the person's saved filters from memory: `GET`, `PUT` and `DELETE`. */
 async function handleSavedFilters(
   snapshot: ReplaySnapshot,
   parts: readonly string[],
@@ -282,12 +263,7 @@ const isTrackingWriteRoute = (parts: readonly string[]): boolean =>
   parts[9] === 'tracking' &&
   identifier.test(parts[10] ?? '');
 
-/**
- * Answers the tracking write the feed sends (`PUT …/catalogs/{catalog}/tracking/{eventId}` with a `TrackingSpec`) as the
- * contract says, and keeps the result in memory: `{ "data": TrackingModel }` with the next revision. The stage must be
- * one of the workflow's; `expectedRevision` must be the revision the event's tracking has now (`null` for none), else a
- * 409, as the service answers a stale write. Another organization, catalog or event is a 404; another method stays 403.
- */
+/** Answers the feed's tracking write as the contract says, a stale revision with a 409, and keeps it in memory. */
 async function handleTrackingWrite(
   snapshot: ReplaySnapshot,
   parts: readonly string[],
@@ -397,7 +373,7 @@ function handleEvents(
   return missing();
 }
 
-/** Answers one `/api` request: reads from the snapshot, the saved filters and the tracking writes from memory, every other method refused. */
+/** Answers one `/api` request; every write but the two kept in memory is refused. */
 async function handle(
   snapshot: ReplaySnapshot,
   request: IncomingMessage,

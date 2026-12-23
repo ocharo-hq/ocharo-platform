@@ -6,8 +6,8 @@ import {
   type EventsFacet,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { eventPillOrder, withPillOrder } from '@/domain/events/EventPillOrder';
-import { ocharoKinds, ocharoRegions } from '@/domain/events/Events';
+import { eventPillOrder, withPillOrder } from '@/domain/events/constants/EventPillOrder';
+import { ocharoKinds, ocharoRegions } from '@/domain/events/models/Events';
 
 const choice = (
   key: string,

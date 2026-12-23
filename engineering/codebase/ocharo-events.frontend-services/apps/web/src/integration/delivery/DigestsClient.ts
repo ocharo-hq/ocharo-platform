@@ -1,13 +1,9 @@
 import type { EventsClient } from '@wod-sdk-beta/fe-events/kit';
 
 import { deliveryApiPrefix } from '@/domain/delivery/TelegramDelivery';
-import { createOcharoEventsClient } from '@/integration/events/EventsClient';
+import { createOcharoEventsClient } from '@/integration/common/EventsClient';
 
-/**
- * The digest editor's transport: WoD Events' digest routes as this app mirrors them for the organization
- * (`/api/organizations/{id}/delivery/api/events/v1/…`), with the session cookie and its CSRF token on every write; a 401
- * re-reads the session, so the frame offers sign-in again.
- */
+/** Creates the digest editor's client over this app's mirror of WoD Events' digest routes. */
 export function createDigestsClient(organizationId: string): EventsClient {
   return createOcharoEventsClient(deliveryApiPrefix(organizationId));
 }

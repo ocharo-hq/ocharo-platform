@@ -10,10 +10,7 @@ export const RuntimeConfigTimeoutMs = 3_000;
 /** @internal The shared SDK transport; this public endpoint never carries a session. */
 const client = createApiClient({ credentials: 'omit', retry: false });
 
-/**
- * @internal Accepts a flat JSON object. A value that is not text keeps its JSON form, so the config seam rejects it
- * as malformed instead of skipping to a lower source; `null` counts as absent.
- */
+/** @internal Accepts a flat JSON object; a value that is not text keeps its JSON form and reads as malformed. */
 function decodeRuntimeConfig(value: unknown): Result<RuntimeConfigValues, ApiFailure> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return ResultExtensions.fail(ApiFailureFactory.create('protocol'));

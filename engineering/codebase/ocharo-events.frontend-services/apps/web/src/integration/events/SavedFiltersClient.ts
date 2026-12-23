@@ -2,7 +2,7 @@ import { ApiFailureFactory, createApiClient, type ApiFailure } from '@wod-sdk-be
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { EventsCsrfHeader } from '@wod-sdk-beta/fe-events/kit';
 
-import { savedFiltersOf, savedFiltersPath, type SavedFilters } from '@/domain/events/SavedFilters';
+import { savedFiltersOf, savedFiltersPath, type SavedFilters } from '@/domain/events/models/SavedFilters';
 import { identityStrategy } from '@/integration/common/IdentitySession';
 
 /** The person's saved set as the backend answers it: the choices and when they were last saved. */
@@ -14,20 +14,18 @@ export interface SavedFiltersRecord {
 /** One call's answer: its value, or the failure the transport or the service gave. No call throws. */
 export type SavedFiltersResult<T> = Result<T, ApiFailure>;
 
-/** The three calls on the person's saved events filters in an organization. */
+/** Defines the calls on the person's saved events filters in an organization. */
 export interface SavedFiltersClient {
   /** `GET`: the saved set, or `null` when nothing is saved. */
   read(): Promise<SavedFiltersResult<SavedFiltersRecord | null>>;
   /** `PUT`: replaces the saved set with `filters`, and answers what is now saved. */
-  write(filters: SavedFilters): Promise<SavedFiltersResult<SavedFiltersRecord>>;
-  /** `DELETE`: removes the saved set; there is then nothing saved. Nothing calls it now: "Clear all" writes the empty set instead. */
-  clear(): Promise<SavedFiltersResult<void>>;
+  write(filters: SavedFilters, signal?: AbortSignal): Promise<SavedFiltersResult<SavedFiltersRecord>>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** @internal Accepts a saved set as the service sends it; a key it leaves out reads as none, anything else is a protocol failure. */
+/** @internal Accepts a saved set as the service sends it; a key it leaves out reads as none. */
 function decodeRecord(value: unknown): SavedFiltersResult<SavedFiltersRecord> {
   if (!isRecord(value) || !isRecord(value.filters)) return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
   return ResultExtensions.ok({
@@ -41,7 +39,7 @@ function decodeMaybeRecord(value: unknown): SavedFiltersResult<SavedFiltersRecor
   return value === null ? ResultExtensions.ok(null) : decodeRecord(value);
 }
 
-/** @internal Runs one call and turns anything it throws into a transport failure, so a caller only ever reads a result. */
+/** @internal Runs one call and turns anything it throws into a transport failure. */
 async function settled<T>(call: () => Promise<SavedFiltersResult<T>>): Promise<SavedFiltersResult<T>> {
   try {
     return await call();
@@ -50,22 +48,19 @@ async function settled<T>(call: () => Promise<SavedFiltersResult<T>>): Promise<S
   }
 }
 
-/**
- * The saved events filters of the signed-in person in an organization
- * (`/api/organizations/{id}/me/events-filters`, `{ data }` envelope): the session cookie and, on a write, its CSRF
- * token, over the fe sdk's API client like this app's other clients. A call answers a result and never throws, so a
- * failing read or write is the caller's to ignore; a 400, 401 or 404 problem body, a refused connection and an answer of
- * another shape are all a failure.
- */
+/** Creates the client of the signed-in person's saved filters in an organization; no call throws. */
 export function createSavedFiltersClient(organizationId: string): SavedFiltersClient {
   const path = savedFiltersPath(organizationId);
   const api = createApiClient({
     antiforgery: { headerName: EventsCsrfHeader, getToken: () => identityStrategy.getCsrfToken() || null },
+    // A write outlives the tab it was made in.
+    fetch: (input, init) => globalThis.fetch(input, { ...init, keepalive: init?.method === 'PUT' }),
   });
   return {
     read: () => settled(() => api.get(path, { decode: decodeMaybeRecord })),
-    write: (filters) =>
-      settled(() => api.put(path, { body: { filters: savedFiltersOf(filters) }, decode: decodeRecord })),
-    clear: () => settled(() => api.delete(path, { response: 'empty' })),
+    write: (filters, signal) =>
+      settled(() =>
+        api.put(path, { body: { filters: savedFiltersOf(filters) }, decode: decodeRecord, signal: signal ?? null }),
+      ),
   };
 }

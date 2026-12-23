@@ -1,13 +1,78 @@
 # Application
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-23_
 
-Orchestration hooks: the Events page's `fe-events` client (the workflow with Ocharo's labels, and each event the page reads with
-returned as Events sent it), its feed-or-event navigation (held while the session signs out, keeping the address's query across the move so the feed's filters survive an event; the page has no form, so no unsaved-edit guard), the
-person's current day, and the workflow read the event's tracking form gets (the stored one with Ocharo's labels filling
-what it lacks; a visit never writes it; the detail shows no tracking form for now), the past events still to close, their count behind the feed's "past to close" pill and the one
-tracking write that closes each as Attended or Skipped (`events/UsePastToClose`, OE12), the calendar's
-state (its view and focused day, the organization's events for the days shown, read through the feed's client and paged
-by cursor up to 1000, and the filters (region, kind, stage, city, source and a search text) narrowing the events in the browser, with the filter card's facet counts over the window read and its "n of m"; `events/UseEventsCalendar`) kept in the address under the kit's keys (`?regions=…&kinds=…&stages=…&cities=…&sources=…&q=…`, a repeated key for a list) by `events/UseAddressFilters`, so one address means the same filters on both pages; `bindAddressFilters` keeps any page's filters in its address, which both pages use (the feed's are the kit's `useEventsFilters` state, written with its `toRouteQuery` and read with its `fromRouteQuery`): they open on the query, follow it when it changes (the back button, a link), and a choice is written after it, replacing the entry in place so the back button takes no step per click and leaving the query's other keys; it names no page; and the check that an address's organization is the session's (`events/`); the sections the session is
-offered, addressed for its organization (`events/UseEventsSections`), the Feed's and the Calendar's links carrying the filter keys of the open address (`q`, `stages`, `kinds`, `cities`, `sources`, `regions`) and no other key, so a filter set on one page is there on the other; the person's saved filters (`events/UseSavedFilters`, which both pages call after their filters are read from the address: the five facet keys `regions`, `kinds`, `stages`, `cities`, `sources`, never the search, the date preset or the sort, kept on the server so every device opens on them; a page opened with none of the five keys in its address reads the saved set once the session is signed in with `events:read` (each route hands its page `canRead` from `useServedOrganization`) and applies it through the page's own filter state, so its address then shows it, and a choice made before the read answers wins over it; an address that holds filters, a shared link, wins: the saved set is still read, to compare, but not applied, and nothing is written until the person answers or changes a filter, and the composable offers (`offer`) once, when the read has answered and the address's filters differ from the saved set or none is saved, to save them (`acceptOffer` writes them now; `declineOffer` writes nothing, the next change of any filter saving the whole current set, and the tab remembers the "Not now" for that exact set, in `sessionStorage`, one key per organization with the set's canonical text as its value, so a refresh on the same address does not ask again while a different set does; storage that fails is ignored); every change the person makes is written after 600 ms (`savedFiltersDelay`), one write for a run of changes, skipping a write that only applies a read or whose content equals the set last read or written and sending one still waiting when the page closes; the card's "Clear all" writes the defaults at once, a `PUT` of the empty set, so the stored row exists and holds nothing chosen; a failing read or write is silent and logs one `console.warn` for the session), the Ocharo session, feedback, the interface language (English only, whatever is stored or the browser prefers, until the SDKs'
-translation layer improves; `shared/UseUiLocale`), the app menu's addresses and what the Telegram delivery page hands the digest editor (`delivery/`).
+Orchestration hooks by domain; `common/` holds what every domain asks for. `product/features/events-filters.md` has the
+filter rules, this file how the hooks keep them.
+
+## Common
+
+- `UseIdentitySession`: the Ocharo session over the SDK's; reading follows `events:read`, tracking `events:track` and
+  the Telegram delivery `events:admin`, and the API checks each again.
+- `UseServedOrganization`: only the session's own organization is served, to a person who may read its events; anything
+  else reads as not found, as the API answers. Every route asks it before it renders.
+- `UseUiLocale`: English only until the SDKs' translation layer improves; a stored or browser language is ignored and
+  left as it is, and the uz and ru tables stay for when the choice returns.
+- `UseOcharoApps`: the app menu's addresses from `/api/runtime-config`, within a bounded wait, else the build-time ones.
+- `UseFeedback`: the toast bus and the one confirmation dialog.
+- `UseFocusRefetch`: calls back when the tab is returned to, at most once a minute.
+- `UseBuildIdentity`: the API's version for the account menu and the frame's version badge.
+
+## Client and navigation
+
+- `UseEvents` creates the page's `fe-events` client. A visit reads the workflow and never writes it: the deploy does.
+- One page serves the Feed and one event (`useEventsNavigation`): the Feed stays mounted behind the event, a move is
+  held while the session signs out, and the address keeps its query, so the Feed's filters survive the event.
+- An opened event carries its origin in the history entry's state (`eventsOrigin`); its back link goes back in history
+  when the entry before is that page, so the page keeps its place, and opens it otherwise.
+- The Feed mounts when it is first shown, so an event opened by its own address reads nothing for it.
+- `UseEventsSections`: the sidebar's places; the Feed's and the Calendar's links carry the open address's filter keys.
+
+## Filters and the address
+
+- `bindAddressFilters` keeps a page's filters and its address in step under the kit's keys, so one address means the
+  same filters on both pages. A choice replaces the entry in place, and the query's other keys are left alone.
+- Each side acts only when the other differs, and the address is not read while a write is on its way to it.
+- The filters own the address only while `active`: the Feed neither reads nor writes the address of an open event.
+- Back on the Feed, an entry left before the filters reached it, or one that names none, takes the filters held; any
+  other entry's filters win and are shown.
+- Filters an address brought are never saved by themselves (`followed` tells `useSavedFilters`); only a choice is.
+
+## Saved filters
+
+- `UseSavedFilters` serves both pages: it reads the saved set when a page opens without filters, applies it through the
+  page's own filter state, and offers once to save a link's filters.
+- Both pages write through one `SavedFiltersStore` per organization and tab: a change waits 600 ms, one write runs at a
+  time, only the latest set follows it, and a page reads only after the writes before it have answered.
+- A read overtaken by a write changes nothing the store knows; a set equal to the stored one is not written again.
+- When the tab is left, the unsent set goes out on a request that outlives it, in place of the write underway.
+- A failure is silent for the person and logs one warning a session.
+
+## The Feed
+
+- `createFeedReads` is the client the Feed reads through. It remembers the first page, the counts and each listed
+  event's tracking revision, so a return to the tab starts the Feed over only when something is new.
+- It also knows when the counts failed to load. The kit's Reload reads the list alone, so the page then reads the counts
+  again as soon as the list answers; a return to the tab reads them again too, and moves nothing else.
+- The Feed does not start over under a selection, once it is scrolled, or while the keyboard stands on a card.
+- `UseEventSelection` holds the selected events with the newest tracking the page has seen.
+- `UseStageWrites` writes several stages, each at the revision the page last knew: through the Feed for an event it
+  lists at that revision, so the card follows in place, and directly for any other. A write goes on after the page is
+  left. Runs asked for meanwhile wait their turn, so an Undo pressed during a Hide follows it.
+- `UseBulkHide` moves the selection to Skipped and offers Undo, which writes the earlier stages back at the revision the
+  Hide left. An event someone changed since stays as it is and is reported; one whose write failed stays in the bar,
+  beside the events of a Hide that landed meanwhile.
+- `UsePastToClose` reads the ended events Ocharo was still pursuing (OE12) by stage and start day, and keeps those whose
+  last day has passed. A failed read keeps the list; a close that meets a newer version reads it again.
+- `UseFeedDownload` pages the Feed's own query for the calendar file: the kit's export takes only dates, text, one kind
+  and one country, so it would hold events the Feed does not show.
+
+## The Calendar
+
+- `UseEventsCalendar` holds the view, the focused day and the filters, all in the address, and reads the tracking list
+  for the days the view shows. A change inside the days already read asks for nothing.
+- The filters narrow the events read, in the browser; the facet counts describe that window, never the Feed's range.
+- `readTrackedEvents` keeps at most 1,000 events and reads at most 20 pages of 100. By event date a shorter range
+  reaches the rest. By posting or harvest date Events serves the newest first with no upper bound, so older events of a
+  period can stay out of reach, and the page says so without promising a way.
+- A window that did not load has no counts and no download; the events of the last good read stay on screen.

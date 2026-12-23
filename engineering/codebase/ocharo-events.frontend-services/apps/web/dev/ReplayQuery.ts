@@ -13,15 +13,7 @@ import type {
 } from '@wod-sdk-beta/fe-events/contracts';
 import { eventHarvestedAt } from '@wod-sdk-beta/fe-events/kit';
 
-import { eventSourceType, sourceChannelKey, type EventSourceType } from '../src/domain/events/EventSourceLinks';
-
-/**
- * Replay mode's query engine: Events' tracking list, facets and summary computed in memory over the snapshot's items,
- * after the service's own rules (`EventListQuery`, `TrackingFilter`, `TrackingFacets`, `TrackingOrder`, the summary
- * read) and the kit's query strings (`trackingQueryParams`). Pure: the day is always passed in, nothing reads a clock
- * or a file.
- * The few rules the service keeps to itself are chosen simply and listed in `dev/dev.md`.
- */
+import { eventSourceType, sourceChannelKey, type EventSourceType } from '../src/domain/events/models/EventSourceLinks';
 
 /** The catalog and workflow facts the facets and the summary list in their own order. */
 export interface ReplayCatalog {
@@ -399,9 +391,7 @@ function nextDeadline(row: Row, today: string): string | null {
 const lastWhenNull = (a: string | null, b: string | null): number =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : compare(a, b);
 
-/**
- * Orders items as the service does: start and deadline by day, publication and harvest newest first, unknown last.
- */
+/** Orders items as the service does: start and deadline by day, publication and harvest newest first, unknown last. */
 export function sortTracking(
   items: readonly TrackedEventModel[],
   sort: TrackingSort,
@@ -432,10 +422,7 @@ export function sortTracking(
 
 const cursorPattern = /^replay\.(starts|added|deadline|harvested)\.(\d+)$/;
 
-/**
- * Cuts one page out of sorted items. The cursor is the sort and the offset of the next page; it holds for the sort it
- * came from, and another sort or an unreadable cursor is refused. `limit` is clamped to 1 to 200 (50 when absent).
- */
+/** Cuts one page out of sorted items; a cursor of another sort is refused, `limit` is clamped to 1 to 200. */
 export function pageTracking(
   sorted: readonly TrackedEventModel[],
   sort: TrackingSort,
@@ -475,11 +462,7 @@ function tally(values: Iterable<string>): Map<string, number> {
   return counts;
 }
 
-/**
- * Counts what each filter chip of a tracking list would list, for the list's own query: every facet is counted without
- * its own selection (and under all the others), `total` counts the whole query, and `openDeadline` counts the events
- * with a deadline open between `today` and the query's `deadlineBefore`, else 30 days on.
- */
+/** Counts what each filter chip would list: a facet without its own selection, `total` with them all. */
 export function buildFacets(
   items: readonly TrackedEventModel[],
   query: TrackingQuery,
@@ -534,10 +517,7 @@ export function buildFacets(
 
 // --- Summary ---
 
-/**
- * Counts the tracking per stage (the workflow's stages in order, zeros included), the events with none, and the nearest
- * five open deadlines of events that are not cancelled, untracked ones included; an event in a lost stage is left out.
- */
+/** Counts the tracking per stage, the events with none, and the five nearest open deadlines. */
 export function buildSummary(
   items: readonly TrackedEventModel[],
   catalog: ReplayCatalog,

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initializeUiLocale, useUiLocale } from '../src/application/shared/UseUiLocale';
+import { initializeUiLocale, useUiLocale } from '../src/application/common/hooks/UseUiLocale';
 
 /** The key the suite's apps once shared for the operator's language choice. */
 const LegacyKey = 'ocharo.operator.locale';

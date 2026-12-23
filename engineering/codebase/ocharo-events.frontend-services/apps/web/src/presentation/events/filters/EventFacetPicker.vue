@@ -14,16 +14,14 @@ import {
 } from '@wod-sdk-beta/fe/presentation/forms';
 import { EventsFacetKind, type EventsChoiceFacet, type EventsFilterLabels } from '@wod-sdk-beta/fe-events/kit';
 
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import EventFilterSelection from './EventFilterSelection.vue';
 import EventSourcePicker from './EventSourcePicker.vue';
 
 /** The option count past which a single picker offers a search box. */
 const searchableFrom = 12;
 
-/**
- * The picker of one facet behind "Filters": the SDK `SelectPicker` for a single facet (with the "Any" row that clears it)
- * and the SDK `MultiSelectPicker` for a multiple one. Both show the chosen values as pills in the trigger.
- */
+/** The picker of one facet behind the filters button: single with an "Any" row, or multiple. */
 defineOptions({ name: 'EventFacetPicker' });
 const props = defineProps<{
   facet: EventsChoiceFacet;
@@ -32,6 +30,7 @@ const props = defineProps<{
 }>();
 const model = defineModel<string | readonly string[] | null>({ required: true });
 const formatters = useLocaleFormatters();
+const { t } = useUiLocale();
 
 const isMulti = computed(() => props.facet.kind === EventsFacetKind.Multi);
 
@@ -121,7 +120,7 @@ function pick(key: string | null): void {
     >
       <EventFilterSelection :labels="selectedLabels" :placeholder="labels.anyLabel" />
     </MultiSelectPickerTrigger>
-    <MultiSelectPickerContent :is-searchable="facet.key === 'city'" search-placeholder="Search cities…">
+    <MultiSelectPickerContent :is-searchable="facet.key === 'city'" :search-placeholder="t('Search cities…')">
       <MultiSelectPickerItem
         v-for="option in facet.options"
         :key="option.value"

@@ -1,43 +1,20 @@
 import type { DigestSpec } from '@wod-sdk-beta/fe-events/contracts';
 
-import { ocharoClosedStages } from '@/domain/events/Events';
-
-export { OcharoEventsCatalog, ocharoClosedStages, ocharoWorkflow } from '@/domain/events/Events';
-
-/**
- * Telegram delivery: the organization's events going out to its people through Ocharo's Telegram bot, on a schedule its
- * admins set (tasks-platform.md O17). WoD Events keeps each schedule as a digest of the Events page's catalog and sends
- * through Ocharo's Identity; this app only edits them.
- */
-
-const identifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** The settings page's address for an organization. */
-export function deliveryPath(organizationId: string): string {
-  if (!identifier.test(organizationId)) throw new Error('Invalid workspace destination.');
-  return `/organizations/${organizationId}/telegram-delivery`;
-}
+import { isEventIdentifier } from '@/domain/common/EventsAddresses';
+import { ocharoClosedStages } from '@/domain/common/OcharoWorkflow';
 
 /** Where this app mirrors Events' digest routes for the organization: the `fe-events` client's prefix. */
 export function deliveryApiPrefix(organizationId: string): string {
   return `/api/organizations/${encodeURIComponent(organizationId)}/delivery`;
 }
 
-/**
- * Each event's link in a message: the Events app's own event page on this origin, Events filling `{id}`. Only an http(s)
- * origin gives one; anything else leaves the link to Events' configured template.
- */
+/** Each event's link in a message, `{id}` filled by Events; `null` for an origin that is not http(s). */
 export function eventLinkTemplate(origin: string, organizationId: string): string | null {
-  if (!/^https?:\/\/[^/]+$/i.test(origin) || !identifier.test(organizationId)) return null;
+  if (!/^https?:\/\/[^/]+$/i.test(origin) || !isEventIdentifier(organizationId)) return null;
   return `${origin}/organizations/${organizationId.toLowerCase()}/events/{id}`;
 }
 
-/**
- * Ocharo's default digest (O17): weekly on Monday at 09:00 in Tashkent, new events and those starting within 30 days plus
- * deadlines within 14 days, in Uzbek, leaving out the events the team skipped or rejected (OE05). Recipients default to
- * every member of the organization (`role: member`, which Events resolves through Identity's member list at each run); a
- * single person is still named by Identity `sub`.
- */
+/** Ocharo's default digest (O17): weekly on Monday at 09:00 in Tashkent, in Uzbek, to every member. */
 export function ocharoDigestDefaults(): Partial<DigestSpec> {
   return {
     name: 'Ocharo events',

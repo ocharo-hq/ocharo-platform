@@ -4,8 +4,8 @@ import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import type { TrackedEventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 import { toEventsFailure } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { ocharoWorkflow } from '@/domain/events/Events';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { ocharoWorkflow } from '@/domain/common/OcharoWorkflow';
 import PastEventsStrip from '@/presentation/events/PastEventsStrip.vue';
 
 const ORG = '11111111-1111-4111-8111-111111111111';

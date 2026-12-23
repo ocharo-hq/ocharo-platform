@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useServedOrganization } from '../../../application/events/UseServedOrganization';
+import { useServedOrganization } from '@/application/common/hooks/UseServedOrganization';
 import CalendarPage from './CalendarPage.vue';
-import NotFoundPage from './NotFoundPage.vue';
+import NotFoundPage from '@/presentation/common/pages/NotFoundPage.vue';
 
-/** Opens the calendar for the organization the address names, served as the feed is; anything else reads as not found. */
+/** Opens the Calendar for the session's own organization; any other address reads as not found. */
 defineOptions({ name: 'CalendarRoute' });
 const { served, organizationId, canRead } = useServedOrganization();
 </script>

@@ -114,26 +114,13 @@ describe('writing the saved filters', () => {
   });
 });
 
-describe('clearing the saved filters', () => {
-  it('calls DELETE and answers ok on a 204', async () => {
-    answers = [() => new Response(null, { status: 204 })];
-
-    const result = await createSavedFiltersClient(ORG).clear();
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.method).toBe('DELETE');
-    expect(sent[0]!.url.pathname).toBe(PATH);
-    expect(result.ok).toBe(true);
-  });
-});
-
 describe('a failing call', () => {
   it('answers a failure with the status of the problem, for every call and every status', async () => {
     for (const status of [400, 401, 404, 500]) {
       answers = [() => problem(status)];
       const client = createSavedFiltersClient(ORG);
 
-      const results = [await client.read(), await client.write(filters), await client.clear()];
+      const results = [await client.read(), await client.write(filters)];
 
       for (const result of results) {
         expect(result.ok).toBe(false);
@@ -150,9 +137,9 @@ describe('a failing call', () => {
     ];
     const client = createSavedFiltersClient(ORG);
 
-    const results = await Promise.all([client.read(), client.write(filters), client.clear()]);
+    const results = await Promise.all([client.read(), client.write(filters)]);
 
-    expect(results.map((result) => result.ok)).toEqual([false, false, false]);
+    expect(results.map((result) => result.ok)).toEqual([false, false]);
   });
 
   it('answers a failure and never throws for an answer of another shape', async () => {
@@ -166,7 +153,5 @@ describe('a failing call', () => {
     expect((await client.read()).ok).toBe(false);
     answers = [() => new Response('<html>gateway</html>', { status: 200, headers: { 'Content-Type': 'text/html' } })];
     expect((await client.read()).ok).toBe(false);
-    answers = [() => ok({ filters, updatedAtUtc: at })];
-    expect((await client.clear()).ok).toBe(false);
   });
 });

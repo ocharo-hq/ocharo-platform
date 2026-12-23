@@ -3,21 +3,14 @@ import { computed } from 'vue';
 import { PillSelect, ToggleGroup } from '@wod-sdk-beta/fe/presentation/forms';
 import type { EventsFilterLabels } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/EventPillHints';
-import type { EventPillChoiceFacet } from '@/domain/events/EventPillOption';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/constants/EventPillHints';
+import type { EventPillChoiceFacet } from '@/domain/events/models/EventPillOption';
 
 import EventFilterPill from './EventFilterPill.vue';
 import EventPillHintContent from './EventPillHintContent.vue';
 
-/**
- * Event-kind selection: a pill group when the filter strip has room for the pills, the compact dropdown when it is
- * narrow.
- *
- * Layout: the choice follows the strip's width alone (`compact`, measured by the card), so a mouse and a touch screen
- * of one size show the same control; the input never switches it. Touch: a pill's hint, shown on hover to a mouse,
- * opens on focus (a tap) under touch; nothing else changes under touch.
- */
+/** The event kinds: pills when the strip has room for them, the compact dropdown when it is narrow. */
 defineOptions({ name: 'EventKindSelect' });
 const props = defineProps<{
   facet: EventPillChoiceFacet;
@@ -43,7 +36,7 @@ function choose(value: string | readonly string[] | null): void {
     :is-attached="false"
     :aria-label="facet.label"
     :model-value="model"
-    class="h-10 shrink-0 flex-nowrap items-center gap-1 rounded-full border border-input bg-field px-1"
+    class="h-10 shrink-0 flex-nowrap items-center gap-1 rounded-full border border-input bg-field px-1 pointer-coarse:h-11"
     data-test="event-kind-pills"
     @update:model-value="choose"
   >
@@ -66,7 +59,7 @@ function choose(value: string | readonly string[] | null): void {
     :show-row-hints="false"
     :hint-open-delay="pillHintOpenDelay"
     :hint-fade-duration="pillHintFadeDuration"
-    class="event-kind-select h-10 gap-1 ps-1 pe-2.5 phone:h-11 phone:w-full"
+    class="event-kind-select h-10 gap-1 ps-1 pe-2.5 phone:h-11 phone:w-full pointer-coarse:h-11"
     data-test="event-kind-select"
     @update:model-value="choose"
   >

@@ -2,16 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { DigestsPanel } from '@wod-sdk-beta/fe-events/admin';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { eventStatuses } from '@/domain/events/Events';
-import {
-  deliveryApiPrefix,
-  deliveryPath,
-  eventLinkTemplate,
-  ocharoDigestDefaults,
-  OcharoEventsCatalog,
-  ocharoWorkflow,
-} from '@/domain/delivery/TelegramDelivery';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { eventStatuses } from '@/domain/common/OcharoWorkflow';
+import { deliveryPath } from '@/domain/common/EventsAddresses';
+import { OcharoEventsCatalog, ocharoWorkflow } from '@/domain/common/OcharoWorkflow';
+import { deliveryApiPrefix, eventLinkTemplate, ocharoDigestDefaults } from '@/domain/delivery/TelegramDelivery';
 import { createDigestsClient } from '@/integration/delivery/DigestsClient';
 import TelegramDeliveryPage from '@/presentation/delivery/pages/TelegramDeliveryPage.vue';
 import { AdminSession, EditorSession, OrganizationId, mountEvents } from './helpers/EventsApp';

@@ -10,8 +10,8 @@ import {
   type EventsFilterSelection,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
-import { pillHintOpenDelay } from '@/domain/events/EventPillHints';
+import EventFilterCard from '@/presentation/events/filters/EventFilterCard.vue';
+import { pillHintOpenDelay } from '@/domain/events/constants/EventPillHints';
 import { provideDeviceClass } from './helpers/DeviceClassProvider';
 import { stubViewport } from './helpers/EventsApp';
 
@@ -101,10 +101,7 @@ interface Mounted {
 const Declared = 'declared';
 type Served = MaybeRefOrGetter<DeviceClass> | typeof Declared;
 
-/**
- * Mounts the card over real `v-model` state, as a page binds it, and tallies what it reports. `served` is the device
- * class the root provides (desktop by default), or `Declared` to resolve it from the stubbed viewport.
- */
+/** Mounts the card over real `v-model` state and tallies what it reports. */
 async function mountCard(
   props: Record<string, unknown> = {},
   initial: EventsFilterSelection = {},
@@ -140,7 +137,7 @@ async function mountCard(
 }
 
 const card = () => wrapper!.get('[data-test="event-filters"]');
-/** The SDK `FilterSummary`'s count, a live region holding the wide "n out of m" and the compact "n / m" its container query picks. */
+/** The summary's count: a live region holding the wide and the compact text. */
 const count = () => card().get('[data-filter-summary-count]');
 /** The count's wide words, as a reader of the full strip sees them. */
 const matchText = () => count().get(':scope > span > span').text();
@@ -263,7 +260,7 @@ describe('the served device class', () => {
     expect(card().find('[data-test="event-additional-filters"]').exists()).toBe(false);
     expect(card().classes()).toEqual(expect.arrayContaining(['p-2']));
     expect(card().get('[data-test="event-filter-types"]').classes()).toContain('w-28');
-    expect(card().get('[data-test="event-filter-region-results"]').classes()).toContain('w-full');
+    expect(card().get('[data-test="event-filter-search"]').classes()).toContain('basis-[calc(100%-7.75rem)]');
   });
 
   it('gives the desktop class the inline popover and the expansion at a narrow viewport', async () => {
@@ -275,7 +272,7 @@ describe('the served device class', () => {
     expect(card().find('[data-test="event-phone-filters"]').exists()).toBe(false);
     expect(card().classes()).toEqual(expect.arrayContaining(['p-3', 'sm:p-5']));
     expect(card().get('[data-test="event-filter-types"]').classes()).not.toContain('w-28');
-    expect(card().get('[data-test="event-filter-region-results"]').classes()).not.toContain('w-full');
+    expect(card().get('[data-test="event-filter-search"]').classes()).not.toContain('basis-[calc(100%-7.75rem)]');
   });
 
   it('follows a class that changes while the card is open', async () => {
@@ -305,29 +302,56 @@ describe('the served device class', () => {
     expect(card().find('[data-test="event-filter-secondary"]').exists()).toBe(false);
   });
 
-  it('shortens the search placeholder where the strip is too narrow for the kit’s words, and keeps the field', async () => {
-    const observed: { width: number } = { width: 261 };
+  it('shortens the search placeholder where its field is too narrow for the kit’s words, on a wide strip too', async () => {
+    const observed: { strip: number; field: number } = { strip: 902, field: 160 };
     vi.stubGlobal(
       'ResizeObserver',
       class {
         constructor(private readonly callback: (entries: unknown[]) => void) {}
         observe(target: Element): void {
-          this.callback([{ target, contentRect: { width: observed.width, height: 44 } }]);
+          const width = target.matches('[data-test="event-filter-search"]') ? observed.field : observed.strip;
+          this.callback([{ target, contentRect: { width, height: 44 } }]);
         }
         unobserve(): void {}
         disconnect(): void {}
       },
     );
-    await mountCard({}, {}, DeviceClass.Phone);
+    await mountCard({}, {}, DeviceClass.Desktop);
     expect(card().get('input[aria-label="Search events"]').attributes('placeholder')).toBe('Search…');
     wrapper?.unmount();
     wrapper = undefined;
 
-    observed.width = 325;
+    Object.assign(observed, { strip: 338, field: 216 });
     await mountCard({}, {}, DeviceClass.Phone);
     expect(card().get('input[aria-label="Search events"]').attributes('placeholder')).toBe(
       eventsFilterLabels('en').searchPlaceholder,
     );
+  });
+
+  it('gives the search and the kinds their own row where one row is too short for every control', async () => {
+    const width = { strip: 831 };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: (entries: unknown[]) => void) {}
+        observe(target: Element): void {
+          this.callback([{ target, contentRect: { width: width.strip, height: 44 } }]);
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 200, height: 44 } as DOMRect);
+    const search = () => card().get('[data-test="event-filter-search"]').classes();
+    await mountCard({}, {}, DeviceClass.Desktop);
+    expect(search()).toContain('basis-[calc(100%-7.75rem)]');
+    wrapper?.unmount();
+    wrapper = undefined;
+
+    width.strip = 1000;
+    await mountCard({}, {}, DeviceClass.Desktop);
+    expect(search()).not.toContain('basis-[calc(100%-7.75rem)]');
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockRestore();
   });
 });
 
@@ -375,13 +399,13 @@ describe('the region pills', () => {
     expect(regionPill('International').attributes('data-empty')).toBeUndefined();
   });
 
-  it('shows a region’s image placeholder, description and count on focus and hover', async () => {
+  it('shows a region’s icon, description and count on focus and hover', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await mountCard();
 
     await regionPill('Central Asia').trigger('focus');
     await vi.advanceTimersByTimeAsync(pillHintOpenDelay);
-    expect(document.querySelectorAll('[data-test="pill-hint-image-placeholder"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-test="pill-hint-icon"]')).toHaveLength(1);
     expect(document.querySelector('[data-test="pill-hint-description"]')?.textContent).toContain(
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
     );
@@ -480,7 +504,7 @@ describe('the kind dropdown', () => {
     await vi.advanceTimersByTimeAsync(1);
 
     const tooltip = document.querySelector<HTMLElement>('[role="tooltip"]');
-    expect(tooltip?.querySelectorAll('[data-test="pill-hint-image-placeholder"]')).toHaveLength(1);
+    expect(tooltip?.querySelectorAll('[data-test="pill-hint-icon"]')).toHaveLength(1);
     expect(tooltip?.querySelector('[data-test="pill-hint-label"]')?.textContent).toBe('Runway show');
     expect(tooltip?.querySelector('[data-test="pill-hint-description"]')?.textContent).toContain(
       'A fashion show where designers present collections on a catwalk.',

@@ -4,21 +4,16 @@ import { describe, expect, it } from 'vitest';
 import type { WorkflowModel } from '@wod-sdk-beta/fe-events/contracts';
 import { regionOfCountry, regionQuery } from '@wod-sdk-beta/fe-events/kit';
 
+import { eventsPath, readEventsAddress, readEventsOrganizationId } from '@/domain/common/EventsAddresses';
+import { eventStatuses, ocharoWorkflow, ocharoWorkflowSpec, workflowForPage } from '@/domain/common/OcharoWorkflow';
 import {
   eventFormats,
-  eventStatuses,
   eventsApiPrefix,
-  eventsPath,
   ocharoKinds,
   ocharoProposal,
   ocharoRegions,
-  ocharoWorkflow,
-  ocharoWorkflowSpec,
   previousIsoDate,
-  readEventsAddress,
-  readEventsOrganizationId,
-  workflowForPage,
-} from '@/domain/events/Events';
+} from '@/domain/events/models/Events';
 
 const organization = '11111111-1111-4111-8111-111111111111';
 const eventId = '22222222-2222-4222-8222-222222222222';

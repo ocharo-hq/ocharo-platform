@@ -1,14 +1,51 @@
 # Domain
 
-_Last updated: 2026-11-22_
+_Last updated: 2026-12-23_
 
-Framework-free models and copy: Ocharo's configuration of the `fe-events` kit (`events/Events`: the catalog, the eight
-stages with their labels and classes, the workflow's custom fields (the spec `deployment/events/ocharo-workflow.json`
-mirrors), the labels shown for a stored workflow, kinds, scopes, how a new event is proposed; the scopes are National (UZ), Central Asia (KZ, KG, TJ, TM) and International (every other country), shared by the feed's chips and the calendar's region filter) and the
-page's addresses, an event image's stored copy (`events/EventImages`: the backend route that serves SCFD's copy of an image
-and the kit's `imageSrc` resolver that returns that route, absolute against the page's origin, for each image with a `fileRef` and
-`null` for one with no copy), and the calendar's model (`events/EventsCalendar`: the days one visible range needs, and how an
-event with a known day becomes an all-day or timed block, coloured by stage from theme variables, an event not yet tracked a visible quiet tint; an event known only to its month or year has
-no day and is left out; an event's scope comes from its country by the feed's own rule, none for an event with no country), the calendar's filters (`events/CalendarFilters`: the choices of one region, kinds, stages, cities and sources, several at once, and a search of titles, city and organizer; a city or source value is trimmed and lowercase, as Events stores it; the events a filter keeps, where a facet with no choice keeps all and an event with none of a chosen facet (no country, no city) is kept by no choice; each facet's options with the events a choice would match, counted with every other facet's choices and the search applied but not its own, plus the events matching and the events drawn; and the choices' reading and writing as the filter card's selection and as the address's `regions` (the first value, when it is one of Ocharo's regions, as the kit reads it), `kinds`, `stages`, `cities`, `sources` and `q` keys) over the page-neutral address keys and values the kit's feed writes too (`events/EventFilterQuery`: the six keys both pages share, the feed's `when` and `sort`, a list as a repeated key, and the shared keys of an address as the query a link to the other page carries); the pills' and the Kind dropdown's hints (`events/EventPillHints`: the one line of each of the 3 regions and 8 kinds, a function that adds each to its option, and the starting open delay and fade of the hint card), their fixed order (`events/EventPillOrder`: regions near to far with All first, kinds from what a brand sells and shows to the catch-all `other` last, an unknown value after the known ones, by value and never by count) and their placeholder icons (`events/EventPillIcons`: one table from facet key and option value to a `lucide-vue-next` icon, the one place to swap for the developer's custom icons, and a function that adds each to its option; the All pill has none); the option the card shows (`events/EventPillOption`: the kit's `EventsFacetOption` plus Ocharo's `icon` and `hint`, and the facet types over it); the filter card's selection (`events/EventFilterChoices`: the kit's `EventsFilterSelection` read as values, one value or a switch, written with a facet's key dropped when nothing is chosen, which choices behind Filters become removable chips and how a chip's removal edits the selection, and whether anything is chosen); the person's saved filters (`events/SavedFilters`: the five address keys a saved set holds, the set read from a query, whether a query holds any of the five, the set as one text to compare and as query values, and the route that serves it); Events' sections (`shared/EventsSections`: the feed, the calendar, the reminders and the admins'
-Telegram delivery, their groups, addresses and route metadata, and which ones hold the shared filter card); the Telegram delivery's default digest (it leaves out
-skipped and rejected events) and event links (`delivery/`), the apps menu, and the interface messages (English shown; the uz and ru texts stay in the tables for when the language choice returns).
+Framework-free models and copy.
+
+## Common
+
+- `OcharoWorkflow`: the catalog's key and Ocharo's eight stages with their labels, classes and custom fields.
+  `engineering/deployment/events/ocharo-workflow.json` mirrors the spec and a test keeps them equal; the deploy writes
+  it with `workflow put --spec`, a visit never does.
+- `workflowForPage`: the stored workflow with Ocharo's labels filling what it lacks. Favorites always takes Ocharo's
+  label, and Events' default workflow (revision 0) reads as the spec.
+- `EventsAddresses`: every place's address and the reading of one; `EventsSections`: the places as the frame lists them.
+- `UiMessages`: a phrase's key is its English text. The tables hold uz and ru texts that are not shown for now.
+- `OcharoApps`: the app menu.
+
+## Events
+
+- `models/Events`: kinds, scopes, how a member adds an event, the origin of an opened event and a tracking write's spec.
+  Scopes come from the country: National (UZ), Central Asia (KZ, KG, TJ, TM), International (every other country). An
+  event with no country stands in none, reads "Scope unknown" (OE08) and is kept by no chosen scope.
+- `models/EventFavorite`: the star's state. It moves an event between the default stage and Favorites; at a later stage
+  it is filled and writes nothing.
+- `models/EventSourceLinks`: a source's channel by its web address, and the key one channel is filtered by.
+- `models/SavedFilters`: the five address keys kept on the server, compared as one text whatever the order chosen.
+- `builders/EventImages`: the backend route of an image's stored copy. The kit falls back to the source link and then to
+  the date tile (card) or no image (detail); an image with no copy keeps its source link.
+- `builders/EventForward`: Telegram drafts of the chosen events, split below Telegram's text limit.
+- `constants/`: the pills' one-line hints and their fixed order, as `product/features/events-filters.md` lists them.
+- `parsers/`: the address keys and values the Feed and the Calendar share, and the filter card's selection.
+
+## Calendar
+
+- `models/EventsCalendar` decides the days a view reads. The month grid always draws 42 days, so day, week and month
+  read the month with a week before it and two after; the year reads its year, the agenda its 31 days.
+- An event stands on the days it names, both ends included; one with a start time stands at that time, read in its own
+  zone and shown in the browser's. An event known only to its month or year is not drawn.
+- By posting or harvest date an event stands at that moment instead.
+- A block's colour is its stage: pursued (Favorites, applying, applied), taken part in (confirmed, attended) or not
+  tracked. The colours are theme variables the page's own text reads on in both colour modes.
+- `models/CalendarFilters` narrows the drawn events. A facet with no choice keeps every event; an event with no value
+  for a chosen facet is kept by no choice. Each facet is counted under the search and every other facet's choices, not
+  its own, and a chosen value the window no longer holds stays listed so it can be undone.
+- City and source names compare trimmed and lowercase, as Events stores them; one channel of a source is a value too.
+
+## Delivery
+
+- `delivery/TelegramDelivery`: Ocharo's default digest (O17): weekly on Monday at 09:00 in Tashkent, in Uzbek, to every
+  member, with new events, starts within 30 days and deadlines within 14, without skipped and rejected events (OE05).
+- An event's link in a message is its page on this origin, `{id}` filled by Events.

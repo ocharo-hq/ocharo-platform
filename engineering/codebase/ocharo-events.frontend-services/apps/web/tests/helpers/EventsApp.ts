@@ -4,11 +4,11 @@ import type { Component, Plugin } from 'vue';
 import { queryPlugin } from '@wod-sdk-beta/fe/query';
 import { RouterHistoryMode } from '@wod-sdk-beta/fe/router';
 
-import { loadOcharoApps, ocharoAppsPlugin } from '../../src/application/shared/UseOcharoApps';
+import { loadOcharoApps, ocharoAppsPlugin } from '../../src/application/common/hooks/UseOcharoApps';
 import AppRoot from '../../src/bootstrap/AppRoot.vue';
 import { createEventsQueryClient } from '../../src/bootstrap/EventsQueryClient';
 import { createEventsRouter } from '../../src/bootstrap/EventsRouter';
-import { ocharoWorkflowSpec } from '../../src/domain/events/Events';
+import { ocharoWorkflowSpec } from '../../src/domain/common/OcharoWorkflow';
 
 /** The organization of the stubbed session. */
 export const OrganizationId = 'b8c672a6-c2e4-4516-82ad-5b178e71ace1';
@@ -79,10 +79,7 @@ const emptyFacets = {
   openDeadline: { before: '2099-01-01', count: 0 },
 };
 
-/**
- * Stubs the host's own routes (runtime settings, status, the session and sign-out), the mirrored Events routes, which
- * answer an empty tracking feed, empty facets, an empty summary, Ocharo's workflow as Events holds it, and the Telegram delivery's digest list, which answers none.
- */
+/** Stubs the host's own routes and the mirrored Events routes, which answer an empty catalog. */
 export function stubEventsHost(options: EventsHostOptions = {}): void {
   vi.stubGlobal(
     'fetch',
@@ -118,10 +115,7 @@ export interface EventsAppOptions extends EventsHostOptions {
   readonly stubs?: Record<string, Component>;
 }
 
-/**
- * Mounts the whole app — the root with its session provider, the real route table, layout and pages — then opens
- * `path` once the session settles, as startup does.
- */
+/** Mounts the whole app, then opens `path` once the session settles, as startup does. */
 export async function mountEvents(
   path: string,
   options: EventsAppOptions = {},

@@ -3,17 +3,15 @@ import './index.css';
 import { createApp } from 'vue';
 import { queryPlugin } from '@wod-sdk-beta/fe/query';
 
-import { loadOcharoApps, ocharoAppsPlugin, reportOcharoAppsStartup } from '../application/shared/UseOcharoApps';
-import { initializeUiLocale } from '../application/shared/UseUiLocale';
+import { loadOcharoApps, ocharoAppsPlugin, reportOcharoAppsStartup } from '../application/common/hooks/UseOcharoApps';
+import { initializeUiLocale } from '../application/common/hooks/UseUiLocale';
 import AppRoot from './AppRoot.vue';
 import { createEventsQueryClient } from './EventsQueryClient';
 import { createEventsRouter } from './EventsRouter';
 
 initializeUiLocale();
 
-// The app menu's runtime settings load first, within a bounded wait; a failure falls back to the build-time addresses.
-// The static splash in `index.html` covers the wait. Once mounted, the root resolves the session and the frame's guard
-// waits for it: without a session the browser goes to sign in.
+// A failed or late read of the runtime settings falls back to the build-time addresses.
 void loadOcharoApps().then((startup) => {
   createApp(AppRoot)
     .use(createEventsRouter())

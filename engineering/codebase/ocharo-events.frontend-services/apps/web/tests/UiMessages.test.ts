@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { ocharoKinds, ocharoRegions, ocharoWorkflowSpec } from '@/domain/events/Events';
-import { translateUi, uiMessages } from '@/domain/shared/UiMessages';
+import { ocharoWorkflowSpec } from '@/domain/common/OcharoWorkflow';
+import { ocharoKinds, ocharoRegions } from '@/domain/events/models/Events';
+import { translateUi, uiMessages } from '@/domain/common/UiMessages';
 
 const root = join(process.cwd(), 'src') + '/';
 

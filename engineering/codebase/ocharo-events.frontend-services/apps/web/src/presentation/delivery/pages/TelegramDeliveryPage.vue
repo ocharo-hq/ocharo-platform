@@ -3,13 +3,9 @@ import { DigestsPanel } from '@wod-sdk-beta/fe-events/admin';
 import { DigestChannelConstants } from '@wod-sdk-beta/fe-events/contracts';
 
 import { useTelegramDelivery } from '@/application/delivery/UseTelegramDelivery';
-import { useUiLocale } from '@/application/shared/UseUiLocale';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
-/**
- * The organization's Telegram delivery for its admins: WoD Events' digest editor for the Events page's catalog, its
- * list, editor with preview and send now, and run history, starting a new digest from Ocharo's weekly default. Each
- * event in a message links to its page in this app; the sidebar leads back to the feed.
- */
+/** The organization's Telegram delivery for its admins: WoD Events' digest editor with Ocharo's defaults. */
 defineOptions({ name: 'TelegramDeliveryPage' });
 const props = defineProps<{ organizationId: string; subject: string | null }>();
 const { t, uiLocale } = useUiLocale();
@@ -40,6 +36,7 @@ const channels = [DigestChannelConstants.telegram];
       </p>
     </header>
     <DigestsPanel
+      class="pointer-coarse:[&_[data-test='digest-item']]:min-h-11 pointer-coarse:[&_label:has([type='checkbox'])]:min-h-11"
       :client="client"
       :catalog="catalog"
       :locale="uiLocale"

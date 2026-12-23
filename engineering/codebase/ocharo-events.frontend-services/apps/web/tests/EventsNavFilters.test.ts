@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
 
-import { useUiLocale } from '../src/application/shared/UseUiLocale';
+import { useUiLocale } from '../src/application/common/hooks/UseUiLocale';
 import { AdminSession, OrganizationId, mountEvents } from './helpers/EventsApp';
 
 let wrapper: VueWrapper | undefined;
@@ -9,7 +9,7 @@ const placePath = (place: string) => `/organizations/${OrganizationId}/${place}`
 /** The filter keys both pages share, as one address writes them (the keys' order, a list as a repeated key). */
 const shared =
   'q=silk+road&stages=shortlisted&kinds=runway&kinds=market&cities=tashkent&sources=afisha&regions=national&sort=added';
-/** An address holding the shared keys and others the links must leave behind: the feed's own `when`, and a stray `tab`. */
+/** An address holding the shared keys and two the links leave behind. */
 const held = `${shared}&when=past&tab=x`;
 
 async function renderAt(path: string, width = 1440) {

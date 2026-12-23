@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, type VueWrapper } from '@vue/test-utils';
 
-import { useUiLocale } from '../src/application/shared/UseUiLocale';
+import { useUiLocale } from '../src/application/common/hooks/UseUiLocale';
 import { OrganizationId, mountEvents } from './helpers/EventsApp';
 
 let wrapper: VueWrapper | undefined;

@@ -3,17 +3,13 @@ import { RouterLink } from 'vue-router';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 
-import { useServedOrganization } from '@/application/events/UseServedOrganization';
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { eventsPath } from '@/domain/events/Events';
-import NotFoundPage from '@/presentation/events/pages/NotFoundPage.vue';
+import { useServedOrganization } from '@/application/common/hooks/UseServedOrganization';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { eventsPath } from '@/domain/common/EventsAddresses';
+import NotFoundPage from '@/presentation/common/pages/NotFoundPage.vue';
 import TelegramDeliveryPage from './TelegramDeliveryPage.vue';
 
-/**
- * Opens the Telegram delivery settings for the organization the address names. Only the session's own organization is
- * served, as the API does; a member who may read its events but not set its delivery (`events:admin`) is told so, and
- * anyone else reads not found.
- */
+/** Opens the Telegram delivery for the session's own organization; a member who is no admin is told so. */
 defineOptions({ name: 'TelegramDeliveryRoute' });
 const { t } = useUiLocale();
 const { served, organizationId, canAdmin, person } = useServedOrganization();

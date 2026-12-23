@@ -1,7 +1,4 @@
-/**
- * The first-load splash's logo and stages, shared by the mounted `SplashScreen` and its static twin in `index.html`
- * (styled by `public/boot-splash.css`): the Ocharo wordmark, ink on the light canvas and reverse on the dark one.
- */
+/** The first-load splash's logo, for the mounted splash and its static twin in `index.html`. */
 export const SplashLogo = {
   ink: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-ink.svg`,
   reverse: `${import.meta.env.BASE_URL}brand/ocharo-wordmark-reverse.svg`,

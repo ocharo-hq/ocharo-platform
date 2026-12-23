@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { Card, EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
-/**
- * The scheduled reminders' settings: which events remind whom, on which channel and when. The reminder system is not
- * built yet, so the page says so, inside a card under the top bar like every other page's content (not a bare
- * empty state floating centered in the page); it fills in with that system (OE05's read-back is replaced by it).
- */
+/** The reminder settings' place, which says they are on their way until the reminder system is built. */
 defineOptions({ name: 'RemindersPage' });
 const { t } = useUiLocale();
 </script>

@@ -6,8 +6,8 @@ import {
   type EventsFilterSelection,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { chosenValue, chosenValues, withChoice } from '@/domain/events/EventFilterChoices';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { chosenValue, chosenValues, withChoice } from '@/domain/events/parsers/EventFilterChoices';
 
 import EventFacetPicker from './EventFacetPicker.vue';
 

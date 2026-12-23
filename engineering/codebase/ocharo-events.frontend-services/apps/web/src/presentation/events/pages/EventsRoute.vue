@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router';
 
-import { useEventsAccess, type EventsWorkspace } from '../../../application/events/UseEventsAccess';
-import { useServedOrganization } from '../../../application/events/UseServedOrganization';
-import { readEventsAddress } from '../../../domain/events/Events';
+import { useEventsAccess, type EventsWorkspace } from '@/application/events/hooks/UseEventsAccess';
+import { useServedOrganization } from '@/application/common/hooks/UseServedOrganization';
+import { readEventsAddress } from '@/domain/common/EventsAddresses';
 import EventsPage from './EventsPage.vue';
-import NotFoundPage from './NotFoundPage.vue';
+import NotFoundPage from '@/presentation/common/pages/NotFoundPage.vue';
 
-/**
- * Opens the Events feed for the organization the address names. Only the session's own organization is served, and only
- * to a person who may read it; anything else reads as not found, as the API answers.
- */
+/** Opens the Feed for the session's own organization; any other address reads as not found. */
 defineOptions({ name: 'EventsRoute' });
 const route = useRoute();
 const { served, organization, canRead, canEdit } = useServedOrganization();

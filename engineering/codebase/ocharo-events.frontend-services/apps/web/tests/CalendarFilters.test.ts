@@ -4,6 +4,7 @@ import type { TrackedEventModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   calendarFacetCounts,
   calendarFacetKeys,
+  calendarRows,
   calendarSelection,
   facetValue,
   filterCalendarEvents,
@@ -13,8 +14,8 @@ import {
   writeCalendarFilters,
   type CalendarFacetKey,
   type CalendarFilters,
-} from '@/domain/events/CalendarFilters';
-import type { EventsCalendarOptions } from '@/domain/events/EventsCalendar';
+} from '@/domain/events/models/CalendarFilters';
+import type { EventsCalendarOptions } from '@/domain/events/models/EventsCalendar';
 
 const options: EventsCalendarOptions = { locale: 'en', zone: 'Asia/Tashkent' };
 const at = '2026-10-01T00:00:00Z';
@@ -68,15 +69,7 @@ function item(id: string, fixture: Fixture = {}): TrackedEventModel {
   } as unknown as TrackedEventModel;
 }
 
-/**
- * Six events the window draws, in this order, and two it does not (a closed stage, a month with no day):
- *   a  UZ  runway       Tashkent  shortlisted  Afisha
- *   b  UZ  market       Bukhara   candidate    Afisha and Timepad
- *   c  KZ  runway       Almaty    applying     Timepad
- *   d  RU  trade-fair   Moscow    confirmed    no source named: curated
- *   e  FR  trade-fair   Paris     candidate    AFISHA (the same source in capitals)
- *   f  no country, kind, city or source
- */
+/** Six events the window draws, then two it does not: one at a closed stage, one known only to its month. */
 const events = [
   item('a', {
     title: { en: 'Tashkent Fashion Week' },
@@ -116,9 +109,9 @@ const events = [
 ];
 
 const filtered = (filters: Partial<CalendarFilters>, items = events) =>
-  filterCalendarEvents(items, options, { ...noCalendarFilters, ...filters }).map((entry) => entry.id);
+  filterCalendarEvents(calendarRows(items, options), { ...noCalendarFilters, ...filters }).map((entry) => entry.id);
 const counted = (filters: Partial<CalendarFilters>, items = events) =>
-  calendarFacetCounts(items, options, { ...noCalendarFilters, ...filters });
+  calendarFacetCounts(calendarRows(items, options), options, { ...noCalendarFilters, ...filters });
 /** One facet's choices as `value: count`. */
 const countsOf = (key: CalendarFacetKey, filters: Partial<CalendarFilters>, items = events) =>
   Object.fromEntries(
@@ -205,7 +198,7 @@ describe('filtering the calendar events', () => {
   });
 
   it('gives the blocks the calendar draws, in the order read', () => {
-    const [entry] = filterCalendarEvents(events, options, { ...noCalendarFilters, kind: ['market'] });
+    const [entry] = filterCalendarEvents(calendarRows(events, options), { ...noCalendarFilters, kind: ['market'] });
 
     expect(entry).toMatchObject({ id: 'b', title: 'Bukhara Craft Fair', isAllDay: true });
   });

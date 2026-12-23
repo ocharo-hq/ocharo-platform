@@ -2,9 +2,10 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 
-import type { AddressFilterQuery } from '@/application/events/UseAddressFilters';
-import { forgetSavedFiltersWarning, savedFiltersDelay, useSavedFilters } from '@/application/events/UseSavedFilters';
-import { savedFiltersText } from '@/domain/events/SavedFilters';
+import type { AddressFilterQuery } from '@/application/events/hooks/UseAddressFilters';
+import { forgetSavedFilters } from '@/application/events/SavedFiltersStore';
+import { savedFiltersDelay, useSavedFilters } from '@/application/events/hooks/UseSavedFilters';
+import { savedFiltersText } from '@/domain/events/models/SavedFilters';
 import { eventsRouter } from './helpers/EventsRouter';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
@@ -51,7 +52,7 @@ beforeEach(() => {
   applied = [];
   held.value = {};
   canRead.value = true;
-  forgetSavedFiltersWarning();
+  forgetSavedFilters();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {

@@ -9,16 +9,10 @@ import {
   type EventsFailure,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { ocharoClosingStages, type EventStatus } from '@/domain/events/Events';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { ocharoClosingStages, type EventStatus } from '@/domain/common/OcharoWorkflow';
 
-/**
- * "Past, not closed" (OE12): the events that have ended while Ocharo was still pursuing them, each closed with one click
- * as Attended or Skipped. It is the body of the feed's "past to close" attention pill (the `#attention` slot of
- * `EventsFeed`), so it only shows what the page's `usePastToClose` holds and asks it to close or reload; the pill, which
- * shows the count and is gone at zero, is the kit's. An ended event Ocharo never tracked needs no action, and the strip
- * hides itself when nothing is left to close.
- */
+/** The body of the "past to close" pill (OE12): each ended event, closed as Attended or Skipped. */
 defineOptions({ name: 'PastEventsStrip' });
 defineProps<{
   /** The ended events Ocharo was pursuing, read by `usePastToClose`. */

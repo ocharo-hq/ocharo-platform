@@ -12,8 +12,8 @@ import {
   ModalTrigger,
 } from '@wod-sdk-beta/fe/presentation/overlays';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import EventShareIcon from './EventShareIcon.vue';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import EventShareIcon from './icons/EventShareIcon.vue';
 
 defineProps<{
   count: number;
@@ -38,7 +38,7 @@ const { t } = useUiLocale();
       <Button
         variant="ghost"
         shape="circle"
-        class="size-10 shrink-0 p-0"
+        class="size-10 shrink-0 p-0 phone:size-11 pointer-coarse:size-11"
         :aria-label="t('Clear selection')"
         :is-disabled="pending"
         data-test="clear-event-selection"
@@ -51,7 +51,12 @@ const { t } = useUiLocale();
       </span>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
-      <Button v-if="drafts.length === 1" as-child variant="outline" class="min-h-10 rounded-full">
+      <Button
+        v-if="drafts.length === 1"
+        as-child
+        variant="outline"
+        class="min-h-10 rounded-full phone:min-h-11 pointer-coarse:min-h-11"
+      >
         <a
           :href="drafts[0]"
           target="_blank"
@@ -65,7 +70,11 @@ const { t } = useUiLocale();
       </Button>
       <Modal v-else-if="drafts.length > 1">
         <ModalTrigger as-child>
-          <Button variant="outline" class="min-h-10 rounded-full" data-test="forward-selected-events">
+          <Button
+            variant="outline"
+            class="min-h-10 rounded-full phone:min-h-11 pointer-coarse:min-h-11"
+            data-test="forward-selected-events"
+          >
             <EventShareIcon />
             {{ t('Forward') }}
           </Button>
@@ -87,7 +96,7 @@ const { t } = useUiLocale();
       <Button
         v-if="canTrack"
         variant="outline"
-        class="min-h-10 rounded-full"
+        class="min-h-10 rounded-full phone:min-h-11 pointer-coarse:min-h-11"
         :is-disabled="pending || !canHide"
         :title="t('Move selected events to Skipped')"
         data-test="hide-selected-events"
@@ -99,7 +108,7 @@ const { t } = useUiLocale();
       <Button
         v-if="canTrack"
         variant="outline"
-        class="min-h-10 rounded-full"
+        class="min-h-10 rounded-full phone:min-h-11 pointer-coarse:min-h-11"
         :is-disabled="pending || !canFavorite"
         data-test="favorite-selected-events"
         @click="emit('favorite')"

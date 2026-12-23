@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { CircleHelp } from 'lucide-vue-next';
-import { interpolate, useLocaleFormatters } from '@wod-sdk-beta/fe/foundation/i18n';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
+import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { ToggleInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/EventPillHints';
-import type { EventPillOption } from '@/domain/events/EventPillOption';
+import { useEventCountLine } from '@/application/events/hooks/UseEventCountLine';
+import { pillHintFadeDuration, pillHintOpenDelay } from '@/domain/events/constants/EventPillHints';
+import type { EventPillOption } from '@/domain/events/models/EventPillOption';
 
 import EventPillHintContent from './EventPillHintContent.vue';
 
@@ -20,17 +19,8 @@ const props = defineProps<{
   isEmpty: boolean;
 }>();
 defineSlots<{ tooltip?(): unknown }>();
-const { t } = useUiLocale();
-const formatters = useLocaleFormatters();
-
 /** The event count in the icon button's accessible name. */
-const countLine = computed(() =>
-  props.option.count === undefined
-    ? undefined
-    : interpolate(t(formatters.value.plural(props.option.count) === 'one' ? '{count} event' : '{count} events'), {
-        count: formatters.value.number(props.option.count),
-      }),
-);
+const countLine = useEventCountLine(() => props.option.count);
 </script>
 
 <template>
@@ -41,7 +31,8 @@ const countLine = computed(() =>
       :data-empty="isEmpty ? '' : undefined"
       variant="soft"
       tone="primary"
-      class="size-8 shrink-0 rounded-full bg-muted/60 p-0 text-muted-foreground data-[empty]:opacity-60 phone:size-10"
+      class="relative size-8 shrink-0 rounded-full bg-muted/60 p-0 text-muted-foreground [--coarse-hit-gap-x:calc(0.25rem+2px)] data-[empty]:opacity-60 phone:size-10 pointer-coarse:size-10"
+      :class="CoarseHitArea.After"
     >
       <Icon :icon="option.icon ?? CircleHelp" :size="22" />
     </ToggleInput>

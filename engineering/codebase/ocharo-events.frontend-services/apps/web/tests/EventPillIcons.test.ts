@@ -6,11 +6,11 @@ import {
   type EventsFacet,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { eventKindIcons } from '@/domain/events/EventKindIcons';
-import { eventRegionIcons } from '@/domain/events/EventRegionIcons';
-import { eventPillIcons, withPillIcons } from '@/domain/events/EventPillIcons';
-import type { EventPillChoiceFacet, EventPillFacet } from '@/domain/events/EventPillOption';
-import { ocharoKinds, ocharoRegions } from '@/domain/events/Events';
+import { eventKindIcons } from '@/presentation/events/icons/EventKindIcons';
+import { eventRegionIcons } from '@/presentation/events/icons/EventRegionIcons';
+import { eventPillIcons, withPillIcons } from '@/presentation/events/icons/EventPillIcons';
+import type { EventPillChoiceFacet, EventPillFacet } from '@/domain/events/models/EventPillOption';
+import { ocharoKinds, ocharoRegions } from '@/domain/events/models/Events';
 
 const choice = (
   key: string,

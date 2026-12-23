@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventModel } from '@wod-sdk-beta/fe-events/contracts';
 
-import { eventImagePath, storedImageSrc } from '@/domain/events/EventImages';
+import { eventImagePath, storedImageSrc } from '@/domain/events/builders/EventImages';
 
 const organization = '11111111-1111-4111-8111-111111111111';
 const prefix = `/api/organizations/${organization}/events-api`;

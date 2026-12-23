@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
-import { useIdentitySession } from '../../application/common/UseIdentitySession';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
+import { useIdentitySession } from '@/application/common/hooks/UseIdentitySession';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 
 /** Offers sign-in when the Ocharo session is missing or ended, in another tab so unsaved edits here stay. */
 defineOptions({ name: 'IdentityConnection' });

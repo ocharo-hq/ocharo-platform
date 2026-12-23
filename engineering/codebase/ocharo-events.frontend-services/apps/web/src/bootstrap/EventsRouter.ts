@@ -6,9 +6,9 @@ import {
   type RouteHandle,
 } from '@wod-sdk-beta/fe/router';
 
-import { useUiLocale } from '../application/shared/UseUiLocale';
-import { eventsPath } from '../domain/events/Events';
-import type { EventsSection } from '../domain/shared/EventsSections';
+import { useUiLocale } from '../application/common/hooks/UseUiLocale';
+import { eventsPath } from '../domain/common/EventsAddresses';
+import type { EventsSection } from '../domain/common/EventsSections';
 import { identityBridge, identityStrategy, SignInErrorParameter } from '../integration/common/IdentitySession';
 import AppLayout from './AppLayout.vue';
 
@@ -17,19 +17,12 @@ export const DocumentTitleSuffix = 'Ocharo Events';
 
 const { t } = useUiLocale();
 
-/**
- * A place's metadata. `label` is the English source the breadcrumb and the document title translate; `section` names
- * the sidebar entry the place belongs to, `null` for a place outside every section.
- */
+/** A place's metadata: its English label and the sidebar entry it belongs to, `null` for none. */
 function place(label: string, section: EventsSection | null): RouteHandle {
   return { label, section, title: () => t(label) };
 }
 
-/**
- * Lets a signed-in person into the frame once the session settles. Without a session it starts sign-in at Ocharo's
- * Identity and holds the navigation while the browser leaves, so the splash stays up. A failed sign-in's return
- * (`signInError`) opens the frame instead, which says so and offers sign-in again; a misconfigured client never loops.
- */
+/** Lets a signed-in person into the frame; anyone else goes to sign in, unless a sign-in just failed. */
 export const requireEventsSession: RouteGuard = async ({ to }): Promise<GuardDecision> => {
   if (await identityBridge.isAuthenticated()) return true;
   if (SignInErrorParameter in to.query) return true;
@@ -44,7 +37,7 @@ export const openSessionOrganization: RouteGuard = (): GuardDecision => {
   return { redirect: eventsPath(organizationId.toLowerCase(), { view: 'feed', eventId: null }) };
 };
 
-/** Code-split, directly addressable places inside the frame, each under the section it opens from; an unknown path is not found. */
+/** The lazily loaded places inside the frame, each under its section; an unknown path is not found. */
 export const eventsRoutes: RouteConfig = [
   {
     layout: AppLayout,
@@ -53,7 +46,7 @@ export const eventsRoutes: RouteConfig = [
       {
         index: true,
         guard: openSessionOrganization,
-        lazy: () => import('../presentation/events/pages/NotFoundPage.vue'),
+        lazy: () => import('../presentation/common/pages/NotFoundPage.vue'),
         handle: place('Page not found', null),
       },
       {
@@ -78,7 +71,7 @@ export const eventsRoutes: RouteConfig = [
       },
       {
         path: ':pathMatch(.*)*',
-        lazy: () => import('../presentation/events/pages/NotFoundPage.vue'),
+        lazy: () => import('../presentation/common/pages/NotFoundPage.vue'),
         handle: place('Page not found', null),
       },
     ],

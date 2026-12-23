@@ -2,16 +2,12 @@
 import { RouterLink } from 'vue-router';
 import { SidebarMenu, SidebarMenuItem, SidebarMenuSection } from '@wod-sdk-beta/fe/presentation/nav';
 
-import { useEventsSections } from '../../application/events/UseEventsSections';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
-import type { EventsSection } from '../../domain/shared/EventsSections';
+import { useEventsSections } from '@/application/events/hooks/UseEventsSections';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import type { EventsSection } from '@/domain/common/EventsSections';
 import { SectionIcons } from './ShellIcons';
 
-/**
- * Events' sidebar: the feed and the calendar, then Settings under its heading with the reminders and,
- * for an admin, the Telegram delivery. As an icon rail the labels stay for assistive technology and show as tooltips.
- * The frame owns the collapse control.
- */
+/** Events' sidebar: its sections by group; as an icon rail their labels show as tooltips. */
 defineOptions({ name: 'EventsNav' });
 const props = defineProps<{ current: EventsSection | null; collapsed: boolean }>();
 const { t } = useUiLocale();
@@ -22,7 +18,7 @@ const { groups } = useEventsSections();
   <SidebarMenu
     v-bind="{ 'aria-label': t('Events sections') }"
     :is-collapsed="props.collapsed"
-    class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 [scrollbar-width:thin]"
+    class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-3 [scrollbar-width:thin] pointer-coarse:[&_a]:h-11"
   >
     <template v-for="entry in groups" :key="entry.group">
       <template v-if="!entry.label">

@@ -9,8 +9,8 @@ import {
   savedFiltersPath,
   savedFiltersQuery,
   savedFiltersText,
-} from '@/domain/events/SavedFilters';
-import { sharedFilterQueryKeys } from '@/domain/events/EventFilterQuery';
+} from '@/domain/events/models/SavedFilters';
+import { sharedFilterQueryKeys } from '@/domain/events/parsers/EventFilterQuery';
 
 describe('the saved filters model', () => {
   it('holds the five address keys of the filter card, and not the search, the date or the sort', () => {

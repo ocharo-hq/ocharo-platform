@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, shallowRef, useTemplateRef, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { Check } from 'lucide-vue-next';
 import { Temporal } from 'temporal-polyfill';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { DateRangePicker, type DateRange } from '@wod-sdk-beta/fe/presentation/forms';
 import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
+import { UndoBar } from '@wod-sdk-beta/fe/presentation/feedback';
 import type { EventModel, TrackingModel } from '@wod-sdk-beta/fe-events/contracts';
 import {
   EventDetail,
@@ -15,91 +16,102 @@ import {
   eventTitle,
   isEventWhenValue,
   useEventsFilters,
-  type EventCardSlotBase,
+  type EventsClient,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import { bindAddressFilters } from '@/application/events/UseAddressFilters';
-import { useEventPageTitle } from '@/application/events/UseEventPageTitle';
-import type { EventsAccess, EventsWorkspace } from '@/application/events/UseEventsAccess';
-import { createEventsPageClient, useEventToday, useEventsNavigation } from '@/application/events/UseEvents';
-import { useSavedFilters } from '@/application/events/UseSavedFilters';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { useFocusRefetch } from '@/application/common/hooks/UseFocusRefetch';
+import { createFeedReads } from '@/application/events/CreateFeedReads';
+import { bindAddressFilters } from '@/application/events/hooks/UseAddressFilters';
+import { useBulkHide } from '@/application/events/hooks/UseBulkHide';
+import { useEventPageTitle } from '@/application/events/hooks/UseEventPageTitle';
+import { useEventSelection } from '@/application/events/hooks/UseEventSelection';
+import type { EventsAccess, EventsWorkspace } from '@/application/events/hooks/UseEventsAccess';
 import {
-  eventsPath,
+  createEventsPageClient,
+  useEventToday,
+  useEventsNavigation,
+  withoutCounts,
+} from '@/application/events/hooks/UseEvents';
+import { feedFileCutNotice, useFeedDownload } from '@/application/events/hooks/UseFeedDownload';
+import { usePastToClose } from '@/application/events/hooks/UsePastToClose';
+import { useSavedFilters } from '@/application/events/hooks/UseSavedFilters';
+import { useStageWrites, type StageChange, type StageWrites } from '@/application/events/hooks/UseStageWrites';
+import { eventsPath, eventsPlacePath, type EventsLocation } from '@/domain/common/EventsAddresses';
+import { ocharoDefaultStage, ocharoWorkflow, OcharoEventsCatalog } from '@/domain/common/OcharoWorkflow';
+import {
   ocharoCalendarOptions,
-  ocharoDefaultStage,
   ocharoKinds,
   ocharoProposal,
   ocharoRegions,
-  ocharoWorkflow,
-  OcharoEventsCatalog,
-  type EventsLocation,
-} from '@/domain/events/Events';
-import { storedImageSrc } from '@/domain/events/EventImages';
-import { eventFavorite } from '@/domain/events/EventFavorite';
-import { withChoice } from '@/domain/events/EventFilterChoices';
-import { eventTelegramDrafts } from '@/domain/events/EventForward';
+  readEventsOrigin,
+} from '@/domain/events/models/Events';
+import { storedImageSrc } from '@/domain/events/builders/EventImages';
+import { eventFavorite } from '@/domain/events/models/EventFavorite';
+import { withChoice } from '@/domain/events/parsers/EventFilterChoices';
+import { eventTelegramDrafts } from '@/domain/events/builders/EventForward';
 import {
   feedFilterQueryKeys,
   readQueryText,
   readQueryValues,
   sharedLinkQueryKey,
-} from '@/domain/events/EventFilterQuery';
+} from '@/domain/events/parsers/EventFilterQuery';
 
 import EventBulkActions from '../EventBulkActions.vue';
-import EventCardActions from '../EventCardActions.vue';
-import EventCardDetail from '../EventCardDetail.vue';
-import EventCardMeta from '../EventCardMeta.vue';
-import EventCardPills from '../EventCardPills.vue';
-import { eventDateTileBackground } from '../EventCardGradient';
-import EventFilterCard from '../EventFilterCard.vue';
-import EventShareIcon from '../EventShareIcon.vue';
+import EventCardActions from '../cards/EventCardActions.vue';
+import EventCardDetail from '../cards/EventCardDetail.vue';
+import EventCardMeta from '../cards/EventCardMeta.vue';
+import EventCardPills from '../cards/EventCardPills.vue';
+import { eventDateTileBackground } from '../cards/EventCardGradient';
+import EventFilterCard from '../filters/EventFilterCard.vue';
+import EventShareIcon from '../icons/EventShareIcon.vue';
 import EventFacetPicker from '../filters/EventFacetPicker.vue';
 import EventFilterDownload from '../filters/EventFilterDownload.vue';
+import PastEventsStrip from '../PastEventsStrip.vue';
 
-/**
- * Records events where Ocharo could show its products; it never applies, registers or pays. The page renders WoD Events'
- * own screens from `fe-events`' kit (OE07) over this app's mirror of Events' routes: the organization's tracking feed
- * (`EventsFeed` v2: a grid of the kit's `EventMediaCard`s that loads more on scroll, each with Ocharo's own top-end
- * actions in `EventCardActions`: forwarding through Telegram and the Favorites star. Card selection sits beside the
- * pills and opens a bulk action panel under the filter bar.
- * The `#card-detail` slot holds the deadline and source links. All tracking stages share the gallery. The event
- * detail shows its facts and sources. Tracking controls on that view are deferred.
- *
- * The filters are the kit's shared state (`useEventsFilters`, with server counts) in the filter card the calendar shares
- * (`EventFilterCard`). Stage, City, Source, and Date range sit in the expansion. The date sort and calendar download
- * live in the primary strip.
- * The address carries the state
- * (`filters.toRouteQuery()` replaced in place, read back on load and on back and forward: `bindAddressFilters`), under the
- * keys the calendar reads too. The Date filter includes a Past option for browsing past events in the same gallery.
- *
- * The five facet keys of the filters are also kept on the server (`useSavedFilters`, the one saved set the calendar
- * shares): a page with no explicit filter link takes the saved set through the filter state, and a change
- * saves after a pause; "Clear all" in the card writes the defaults; a page opened on a link's filters asks once, in a notice
- * at the top of the card, whether to save them.
- */
+/** The organization's Feed and one event's page: WoD Events' screens under Ocharo's filter card and actions. */
 defineOptions({ name: 'EventsPage' });
 const props = withDefaults(
   defineProps<{
     access: EventsAccess;
     workspace: EventsWorkspace;
     initialLocation?: EventsLocation | undefined;
-    /** Whether the feed offers "Propose an event" to a person who may track. Off for now: disabled for now (developer, 2026-11-22: "we'll work on it later"); the proposal code stays, so turning this on brings the button back. */
+    /** Whether the feed offers "Propose an event" to a person who may track. */
     offerProposal?: boolean;
   }>(),
   { initialLocation: undefined, offerProposal: false },
 );
 const { t, uiLocale } = useUiLocale();
 const router = useRouter();
+const route = useRoute();
 const { setName: setPageName } = useEventPageTitle();
 const organizationId = () => props.workspace.organization.value?.id.toLowerCase() ?? '';
 const client = createEventsPageClient(organizationId());
-/** Gives the kit the backend route of an image's stored copy; it falls back to the image's source link when that fails. */
+/** The backend route of an image's stored copy; the kit falls back to the source link when it fails. */
 const imageSrc = storedImageSrc(organizationId());
 const feed: EventsLocation = { view: 'feed', eventId: null };
 const navigation = useEventsNavigation(props.access, organizationId, props.initialLocation ?? feed);
 const current = navigation.current;
 const showsFeed = computed(() => current.value.view !== 'event' || !current.value.eventId);
+/** The Feed mounts when first shown, so opening one event reads nothing for a page nobody sees. */
+const feedSeen = shallowRef(showsFeed.value);
+watch(showsFeed, (shows) => {
+  if (shows) feedSeen.value = true;
+});
+const reads = createFeedReads(
+  client,
+  () => filters.trackingQuery.value,
+  (items) => {
+    for (const { event, tracking } of items) updateSelected(event.id, tracking ?? null);
+    // The Feed's Reload reads the list alone.
+    countAgain();
+  },
+);
+/** The client the Feed reads through; a fresh copy makes the Feed read again with its filters kept. */
+const feedClient = shallowRef<EventsClient>(reads.client);
+/** The client the counts are read through, renewed the same way. */
+const countsClient = shallowRef<EventsClient>(reads.client);
+const unseenClient = withoutCounts(client);
 const today = useEventToday();
 const canTrack = computed(() => props.workspace.canEdit.value);
 const canPropose = computed(() => props.offerProposal && canTrack.value);
@@ -107,11 +119,8 @@ const workflow = ocharoWorkflow();
 const kinds = ocharoKinds();
 const regions = ocharoRegions();
 const proposal = ocharoProposal();
-/**
- * The filter state, read from the address on load and kept in it after: the card edits it and the feed lists from it.
- */
 const filters = useEventsFilters({
-  client,
+  client: () => (feedSeen.value ? countsClient.value : unseenClient),
   catalog: OcharoEventsCatalog,
   locale: uiLocale,
   today,
@@ -149,15 +158,19 @@ bindAddressFilters({
   keys: feedFilterQueryKeys,
   write: writeFilters,
   read: readFilters,
+  // The address of an open event is not the Feed's.
+  active: () => showsFeed.value,
+  followed: () => followAddress(),
 });
 const {
   clear: clearSaved,
   offer: savedOffer,
   acceptOffer,
   declineOffer,
+  follow: followAddress,
 } = useSavedFilters({
   organizationId,
-  canRead: () => props.workspace.canRead.value,
+  canRead: () => props.workspace.canRead.value && feedSeen.value,
   write: writeFilters,
   read: readFilters,
 });
@@ -193,9 +206,26 @@ function sharedFiltersHref(): string {
 const eventHref = (id: string) => eventsPath(organizationId(), { view: 'event', eventId: id });
 const absoluteEventHref = (id: string) => new URL(eventHref(id), window.location.origin).href;
 const feedView = useTemplateRef<InstanceType<typeof EventsFeed>>('feedView');
-const selected = shallowRef(new Map<string, EventCardSlotBase>());
-const savingSelection = shallowRef(false);
-const selectionPending = computed(() => savingSelection.value || (feedView.value?.savingStages ?? false));
+const stageWrites = useStageWrites({
+  client,
+  reads,
+  throughFeed: async (changes) => feedView.value?.setTrackingStages(changes),
+  outdated: refreshFeed,
+});
+const selectionPending = computed(() => stageWrites.writing.value || (feedView.value?.savingStages ?? false));
+const {
+  selected,
+  toggle: toggleSelection,
+  clear: clearSelection,
+  update: updateSelected,
+  apply: applySelection,
+} = useEventSelection({
+  canTrack: () => canTrack.value,
+  pending: () => selectionPending.value,
+  save: saveStages,
+});
+watch(filters.queryKey, clearSelection);
+watch(canTrack, clearSelection);
 const selectionDrafts = computed(() =>
   eventTelegramDrafts(
     Array.from(selected.value.values(), ({ event }) => event),
@@ -203,15 +233,10 @@ const selectionDrafts = computed(() =>
     uiLocale.value,
   ),
 );
-const hideChanges = computed(() =>
-  [...selected.value.values()]
-    .filter(({ tracking }) => tracking?.stage !== 'skipped' && tracking?.stage !== 'rejected')
-    .map(({ event }) => ({ eventId: event.id, stage: 'skipped' })),
-);
 const favoriteChanges = computed(() =>
-  [...selected.value.values()].flatMap(({ event, tracking }) => {
+  [...selected.value.values()].flatMap(({ event, tracking }): StageChange[] => {
     const favorite = eventFavorite(tracking, workflow.defaultStage);
-    return favorite.next && !favorite.saved ? [{ eventId: event.id, stage: favorite.next }] : [];
+    return favorite.next && !favorite.saved ? [{ eventId: event.id, stage: favorite.next, tracking }] : [];
   }),
 );
 
@@ -219,41 +244,108 @@ function forwardHref(event: EventModel): string | undefined {
   return eventTelegramDrafts([event], absoluteEventHref, uiLocale.value)[0];
 }
 
-function clearSelection(): void {
-  selected.value = new Map();
-}
-watch(filters.queryKey, clearSelection);
-watch(canTrack, clearSelection);
-
-function toggleSelection(item: EventCardSlotBase): void {
-  if (selectionPending.value) return;
-  const next = new Map(selected.value);
-  if (!next.delete(item.event.id)) next.set(item.event.id, { event: item.event, tracking: item.tracking });
-  selected.value = next;
+async function saveStages(changes: readonly StageChange[]): Promise<StageWrites> {
+  const writes = await stageWrites.write(changes);
+  void past.reload();
+  return writes;
 }
 
-function updateSelectedTracking(tracking: TrackingModel): void {
-  const item = selected.value.get(tracking.eventId);
-  if (item) selected.value = new Map(selected.value).set(tracking.eventId, { event: item.event, tracking });
+function onTracked(tracking: TrackingModel): void {
+  updateSelected(tracking.eventId, tracking);
+  if (!stageWrites.writing.value) void past.reload();
 }
 
-async function applySelection(changes: readonly { eventId: string; stage: string }[]): Promise<void> {
-  if (!canTrack.value || selectionPending.value || !feedView.value || !changes.length) return;
-  savingSelection.value = true;
-  try {
-    const saved = new Set(await feedView.value.setTrackingStages(changes));
-    const failed = new Set(changes.filter(({ eventId }) => !saved.has(eventId)).map(({ eventId }) => eventId));
-    selected.value = new Map([...selected.value].filter(([id]) => failed.has(id)));
-  } finally {
-    savingSelection.value = false;
-  }
+/** The Feed reads again with its filters kept: a stage written elsewhere on the page reaches it. */
+function refreshFeed(): void {
+  feedClient.value = { ...reads.client };
+  countsClient.value = feedClient.value;
 }
+
+/** Reads the counts again when their last read failed; the cards stay as they are. */
+function countAgain(): void {
+  if (reads.countsFailed.value) countsClient.value = { ...reads.client };
+}
+
+const past = usePastToClose({
+  client: () => client,
+  catalog: () => OcharoEventsCatalog,
+  today: () => today.value,
+  closed: (tracking) => {
+    updateSelected(tracking.eventId, tracking);
+    refreshFeed();
+  },
+  active: () => feedSeen.value,
+});
+const { items: pastItems, failure: pastFailure, writing: pastWriting, changedNotice: pastChanged } = past;
+const pastKey = 'past';
+const attention = computed(() => [
+  { key: pastKey, label: t('{count} past to close', { count: past.count.value }), count: past.count.value },
+]);
+
+const bulkHide = useBulkHide({
+  selection: () => [...selected.value.values()],
+  defaultStage: workflow.defaultStage,
+  apply: applySelection,
+  save: saveStages,
+});
+const hideChanges = computed(() => bulkHide.changes());
+const { hidden: undoHidden, batch: undoBatch, message: undoMessage, undoFailed, stays: undoStays } = bulkHide;
+
+/** Moves a keyboard user into the undo bar a write opened: it sits at the page's end and closes by itself. */
+async function withUndoBar(write: () => Promise<void>): Promise<void> {
+  const byKeyboard = document.activeElement?.matches('button:focus-visible') ?? false;
+  await write();
+  await nextTick();
+  if (byKeyboard) [...document.querySelectorAll<HTMLElement>('.ocharo-undo button')].at(-1)?.focus();
+}
+
+const {
+  pending: downloading,
+  truncated: downloadTruncated,
+  download,
+} = useFeedDownload(client, () => ({
+  ...filters.trackingQuery.value,
+  sort: filters.sort.value,
+}));
+
+const feedRoot = useTemplateRef<HTMLElement>('feedRoot');
+/** Whether the Feed can start over and take nothing from the person: a selection, a place or a focused card. */
+const canStartOver = () =>
+  showsFeed.value &&
+  !selected.value.size &&
+  !selectionPending.value &&
+  (feedRoot.value?.getBoundingClientRect().top ?? 0) >= 0 &&
+  !feedRoot.value?.querySelector('[data-test="event-cards"] :focus-visible');
+async function readAgain(): Promise<void> {
+  if (!showsFeed.value) return;
+  void past.reload();
+  countAgain();
+  if (canStartOver() && (await reads.changed()) && canStartOver()) refreshFeed();
+}
+useFocusRefetch(() => void readAgain());
 
 function open(location: EventsLocation): void {
   void navigation.open(location);
 }
 function openEvent(id: string): void {
   open({ view: 'event', eventId: id });
+}
+
+/** The page the open event came from, as its history entry says. */
+const origin = computed(() => {
+  void route.fullPath;
+  return readEventsOrigin(router.options.history.state);
+});
+
+/** Returns to that page: back in history when the entry before is that page, so it keeps its place. */
+async function goBack(): Promise<void> {
+  if (props.access.busy.value) return;
+  const fromCalendar = origin.value === 'calendar';
+  const path = fromCalendar ? eventsPlacePath(organizationId(), 'calendar') : eventsPath(organizationId(), feed);
+  const previous = router.options.history.state.back;
+  if (typeof previous === 'string' && router.resolve(previous).path.toLowerCase() === path.toLowerCase()) router.back();
+  else if (fromCalendar) await router.push({ path, query: route.query });
+  else await navigation.open(feed);
 }
 </script>
 
@@ -264,7 +356,7 @@ function openEvent(id: string): void {
       <h1 class="sr-only">{{ t('Feed') }}</h1>
     </header>
     <!-- The feed stays mounted behind an open event, so its filters survive the round trip. -->
-    <div v-show="showsFeed" class="flex flex-col gap-4" data-test="events-feed">
+    <div v-if="feedSeen" v-show="showsFeed" ref="feedRoot" class="flex flex-col gap-4" data-test="events-feed">
       <EventFilterCard
         v-model="selection"
         v-model:search="search"
@@ -273,6 +365,7 @@ function openEvent(id: string): void {
         :labels="labels"
         :match-count="matchCount"
         :total-count="totalCount"
+        :count-failed="reads.countsFailed.value"
         :get-share-href="sharedFiltersHref"
         :offer="savedOffer"
         @clear="clearSaved"
@@ -302,6 +395,9 @@ function openEvent(id: string): void {
           <div :id="actionsId" data-test="feed-actions" />
         </template>
       </EventFilterCard>
+      <p v-if="downloadTruncated" role="status" class="text-sm text-muted-foreground" data-test="events-truncated">
+        {{ t(feedFileCutNotice) }}
+      </p>
       <EventBulkActions
         v-if="selected.size"
         :count="selected.size"
@@ -311,13 +407,38 @@ function openEvent(id: string): void {
         :can-hide="hideChanges.length > 0"
         :can-favorite="favoriteChanges.length > 0"
         @clear="clearSelection"
-        @hide="applySelection(hideChanges)"
+        @hide="withUndoBar(bulkHide.hide)"
         @favorite="applySelection(favoriteChanges)"
       />
+      <UndoBar
+        v-if="canTrack"
+        :key="undoBatch"
+        :open="undoHidden.length > 0"
+        :undo-label="t(undoFailed ? 'Try again' : 'Undo')"
+        :duration="undoStays ? Infinity : undefined"
+        class="ocharo-undo w-max pointer-coarse:py-0.5 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11"
+        @undo="withUndoBar(bulkHide.undo)"
+        @update:open="(shown: boolean) => !shown && bulkHide.dismiss()"
+      >
+        <template #message>
+          <span class="flex items-center gap-3">
+            {{ undoMessage }}
+            <button
+              v-if="undoStays"
+              type="button"
+              class="ms-auto rounded-sm px-1 text-muted-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden active:underline"
+              data-test="dismiss-undo"
+              @click="bulkHide.dismiss"
+            >
+              {{ t('Dismiss') }}
+            </button>
+          </span>
+        </template>
+      </UndoBar>
       <EventsFeed
         ref="feedView"
-        class="ocharo-event-gallery [--event-card-action-target:2.75rem] desktop:[--event-card-action-target:var(--event-card-pill-height)]"
-        :client="client"
+        class="ocharo-event-gallery [--event-card-action-target:2.75rem] desktop:pointer-fine:[--event-card-action-target:var(--event-card-pill-height)]"
+        :client="feedClient"
         :catalog="OcharoEventsCatalog"
         :locale="uiLocale"
         :today="today"
@@ -338,11 +459,28 @@ function openEvent(id: string): void {
         :image-src="imageSrc"
         :date-tile-background="eventDateTileBackground"
         card-panel-height="14rem"
+        :attention="attention"
         @open="openEvent"
-        @tracked="updateSelectedTracking"
+        @proposed="past.reload"
+        @tracked="onTracked"
       >
-        <template #calendar-action="{ pending, download }">
-          <EventFilterDownload :pending="pending" @download="download" />
+        <template #calendar-action>
+          <EventFilterDownload :pending="downloading" @download="download" />
+        </template>
+        <template #attention="{ key }">
+          <PastEventsStrip
+            v-if="key === pastKey"
+            :items="pastItems"
+            :failure="pastFailure"
+            :writing="pastWriting"
+            :changed-notice="pastChanged"
+            :stages="workflow.stages"
+            :can-track="canTrack"
+            :event-href="eventHref"
+            @open="openEvent"
+            @close="past.close"
+            @retry="past.reload"
+          />
         </template>
         <template #card-pills="pills">
           <EventCardPills :pills="pills">
@@ -395,13 +533,13 @@ function openEvent(id: string): void {
         :class="CoarseHitArea.After"
         :disabled="access.busy.value"
         data-test="back-to-feed"
-        @click="open(feed)"
+        @click="goBack"
       >
-        ← {{ t('All events') }}
+        ← {{ t(origin === 'calendar' ? 'Calendar' : 'All events') }}
       </button>
       <EventDetail
         :key="current.eventId"
-        class="[&_ul_a]:relative pointer-coarse:[&_ul_a]:after:absolute pointer-coarse:[&_ul_a]:after:top-1/2 pointer-coarse:[&_ul_a]:after:left-1/2 pointer-coarse:[&_ul_a]:after:size-full pointer-coarse:[&_ul_a]:after:min-h-11 pointer-coarse:[&_ul_a]:after:min-w-11 pointer-coarse:[&_ul_a]:after:-translate-1/2"
+        class="ocharo-event-detail"
         :client="client"
         :catalog="OcharoEventsCatalog"
         :event-id="current.eventId"
@@ -415,7 +553,7 @@ function openEvent(id: string): void {
         @title-change="setPageName"
       >
         <template #header-actions="{ event }">
-          <Button as-child variant="outline" class="min-h-11 rounded-full">
+          <Button as-child variant="outline" class="min-h-11 rounded-full pointer-coarse:mt-1">
             <a :href="forwardHref(event)" target="_blank" rel="noopener noreferrer" data-test="forward-event-detail">
               <EventShareIcon />
               {{ t('Forward to Telegram') }}
@@ -451,10 +589,7 @@ function openEvent(id: string): void {
   flex-shrink: 0;
 }
 
-/*
- * Caps the touch hit areas of the card actions row at its gap (gap-1.5) plus the actions' two 1px borders, so
- * Forward and Favorite never share a tap where they are smaller than 44px.
- */
+/* The touch areas of Forward and Favorite end at the gap between them, so they never share a tap. */
 .ocharo-event-gallery :deep([data-media-card-top='end']:has(.event-card-action)) {
   --coarse-hit-gap-x: calc(0.375rem + 2px);
 }
@@ -493,48 +628,89 @@ function openEvent(id: string): void {
   }
 }
 
-@variant md {
-  @variant max-lg {
-    .ocharo-event-gallery :deep([data-test='event-pills']) {
-      margin-block-start: calc((var(--event-card-action-target) - var(--event-card-pill-height)) / 2);
-    }
+/* A stage below the kind stays clear of the tile's day. */
+.ocharo-event-gallery :deep([data-test='event-date-tile']) {
+  padding-block-start: 3rem;
+}
 
-    /* The inset surface follows the badges while the button keeps its full tap area. It is drawn with `::after`,
-       since the SDK Button draws its touch hit area with `::before`. */
-    .ocharo-event-gallery :deep(.event-card-action) {
-      position: relative;
-      isolation: isolate;
-      border-color: transparent;
-      background-color: transparent;
-      backdrop-filter: none;
-    }
+/* On a phone the undo bar stands above the bottom bar, out of the SDK's fixed box, which would cover its links. */
+:global([data-device-class='phone'] .ocharo-undo) {
+  --undo-width: min(28rem, calc(100vw - 2rem));
+  position: absolute;
+  inset-block-end: calc(3.5rem + env(safe-area-inset-bottom));
+  inset-inline-start: calc(var(--undo-width) / -2);
+  inline-size: var(--undo-width);
+}
 
-    .ocharo-event-gallery :deep(.event-card-action::after) {
-      position: absolute;
-      z-index: -1;
-      inset: calc((100% - var(--event-card-pill-height)) / 2);
-      border: 1px solid rgb(255 255 255 / 10%);
-      border-radius: inherit;
-      background-color: rgb(0 0 0 / 45%);
-      backdrop-filter: blur(var(--blur-md));
-      pointer-events: none;
-      content: '';
-    }
+/* What the kit draws under 44px grows to it under touch. */
+@media (pointer: coarse) {
+  .ocharo-event-gallery :deep([data-test='attention-pills'] > button),
+  .ocharo-event-detail :deep([data-test='event-calendar']) {
+    min-block-size: 2.75rem;
+  }
 
-    @media (hover: hover) {
-      .ocharo-event-gallery :deep(.event-card-action:where(:hover)::after) {
-        background-color: rgb(0 0 0 / 65%);
-      }
-    }
+  .ocharo-event-gallery :deep([data-test='attention-panel'] a) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
 
-    .ocharo-event-gallery :deep(.event-card-action:where(:active)::after) {
-      background-color: rgb(0 0 0 / 75%);
-    }
+  .ocharo-event-detail :deep(:is(p, ul) a) {
+    position: relative;
+  }
 
-    .event-card-select[aria-checked='true']::after {
-      border-color: transparent;
-      background-color: var(--event-card-selection-fill);
+  .ocharo-event-detail :deep(:is(p, ul) a)::after {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    translate: -50% -50%;
+    content: '';
+  }
+}
+
+@media (width >= 48rem) and ((width < 64rem) or (pointer: coarse)) {
+  .ocharo-event-gallery :deep([data-test='event-pills']) {
+    margin-block-start: calc((var(--event-card-action-target) - var(--event-card-pill-height)) / 2);
+  }
+
+  /* The inset surface is drawn with `::after`; the SDK Button draws its touch area with `::before`. */
+  .ocharo-event-gallery :deep(.event-card-action) {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background-color: transparent;
+    backdrop-filter: none;
+  }
+
+  .ocharo-event-gallery :deep(.event-card-action::after) {
+    position: absolute;
+    z-index: -1;
+    inset: calc((100% - var(--event-card-pill-height)) / 2);
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: inherit;
+    background-color: rgb(0 0 0 / 45%);
+    backdrop-filter: blur(var(--blur-md));
+    pointer-events: none;
+    content: '';
+  }
+
+  @media (hover: hover) {
+    .ocharo-event-gallery :deep(.event-card-action:where(:hover)::after) {
+      background-color: rgb(0 0 0 / 65%);
     }
+  }
+
+  .ocharo-event-gallery :deep(.event-card-action:where(:active)::after) {
+    background-color: rgb(0 0 0 / 75%);
+  }
+
+  .event-card-select[aria-checked='true']::after {
+    border-color: transparent;
+    background-color: var(--event-card-selection-fill);
   }
 }
 </style>

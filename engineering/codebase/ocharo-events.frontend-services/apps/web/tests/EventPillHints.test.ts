@@ -6,9 +6,14 @@ import {
   type EventsFacet,
 } from '@wod-sdk-beta/fe-events/kit';
 
-import type { EventPillChoiceFacet } from '@/domain/events/EventPillOption';
-import { eventPillHints, pillHintFadeDuration, pillHintOpenDelay, withPillHints } from '@/domain/events/EventPillHints';
-import { ocharoKinds, ocharoRegions } from '@/domain/events/Events';
+import type { EventPillChoiceFacet } from '@/domain/events/models/EventPillOption';
+import {
+  eventPillHints,
+  pillHintFadeDuration,
+  pillHintOpenDelay,
+  withPillHints,
+} from '@/domain/events/constants/EventPillHints';
+import { ocharoKinds, ocharoRegions } from '@/domain/events/models/Events';
 
 const choice = (
   key: string,
@@ -23,9 +28,9 @@ const choice = (
 });
 
 describe('the pill hints', () => {
-  it('defines tooltips for the four region buttons and all eight kinds', () => {
+  it('defines a line for the three regions and all eight kinds', () => {
     expect(Object.keys(eventPillHints)).toEqual(['scope', 'kind']);
-    expect(Object.keys(eventPillHints.scope!)).toEqual(['all', 'national', 'central-asia', 'international']);
+    expect(Object.keys(eventPillHints.scope!)).toEqual(['national', 'central-asia', 'international']);
     expect(Object.keys(eventPillHints.kind!)).toEqual([
       'runway',
       'trade-fair',
@@ -36,7 +41,6 @@ describe('the pill hints', () => {
       'conference',
       'other',
     ]);
-    expect(eventPillHints.scope!.all).toBe('Events in all regions.');
     expect(eventPillHints.scope!.national).toBe('Events in Uzbekistan.');
     expect(eventPillHints.scope!['central-asia']).toBe(
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
@@ -59,7 +63,7 @@ describe('the pill hints', () => {
   });
 
   it('cover every region and every kind Ocharo offers', () => {
-    expect(['all', ...ocharoRegions().map((region) => region.key)]).toEqual(Object.keys(eventPillHints.scope!));
+    expect(ocharoRegions().map((region) => region.key)).toEqual(Object.keys(eventPillHints.scope!));
     expect(ocharoKinds().map((kind) => kind.key)).toEqual(Object.keys(eventPillHints.kind!));
   });
 
@@ -72,12 +76,11 @@ describe('the pill hints', () => {
 describe('decorating facets with hints', () => {
   it('gives each scope and kind option a hint with its description when the table holds its value', () => {
     const [scope, kind] = withPillHints([
-      choice('scope', ['all', 'national', 'central-asia', 'international'], EventsFacetKind.Single),
+      choice('scope', ['national', 'central-asia', 'international'], EventsFacetKind.Single),
       choice('kind', ['runway', 'trade-fair', 'webinar']),
     ]) as EventPillChoiceFacet[];
 
     expect(scope!.options.map((option) => option.hint?.description)).toEqual([
-      'Events in all regions.',
       'Events in Uzbekistan.',
       'Events in Kazakhstan, Kyrgyzstan, Tajikistan and Turkmenistan.',
       'Events anywhere else in the world.',
@@ -87,7 +90,7 @@ describe('decorating facets with hints', () => {
       'A business fair where brands, makers and buyers meet to sell and source goods.',
       undefined,
     ]);
-    expect(scope!.options[1]!.hint).toEqual({ description: 'Events in Uzbekistan.' });
+    expect(scope!.options[0]!.hint).toEqual({ description: 'Events in Uzbekistan.' });
   });
 
   it('keeps the rest of each option: its value, label and count', () => {

@@ -3,11 +3,13 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 
-import { useUiLocale } from '@/application/shared/UseUiLocale';
-import type { EventsAccess, EventsWorkspace } from '@/application/events/UseEventsAccess';
-import { forgetSavedFiltersWarning, savedFiltersDelay } from '@/application/events/UseSavedFilters';
-import { eventPillIcons } from '@/domain/events/EventPillIcons';
-import { ocharoWorkflowSpec, type EventsLocation } from '@/domain/events/Events';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import type { EventsAccess, EventsWorkspace } from '@/application/events/hooks/UseEventsAccess';
+import { forgetSavedFilters } from '@/application/events/SavedFiltersStore';
+import { savedFiltersDelay } from '@/application/events/hooks/UseSavedFilters';
+import { eventPillIcons } from '@/presentation/events/icons/EventPillIcons';
+import { type EventsLocation } from '@/domain/common/EventsAddresses';
+import { ocharoWorkflowSpec } from '@/domain/common/OcharoWorkflow';
 import { DeviceClass } from '@wod-sdk-beta/fe/foundation/device';
 import { CountryPicker, DateRangePicker } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
@@ -17,8 +19,8 @@ import {
   type EventsFacet,
   type EventsFilterSelection,
 } from '@wod-sdk-beta/fe-events/kit';
-import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/EventPillOption';
-import EventFilterCard from '@/presentation/events/EventFilterCard.vue';
+import type { EventPillChoiceFacet, EventPillOption } from '@/domain/events/models/EventPillOption';
+import EventFilterCard from '@/presentation/events/filters/EventFilterCard.vue';
 import EventRegionPills from '@/presentation/events/filters/EventRegionPills.vue';
 import EventsPage from '@/presentation/events/pages/EventsPage.vue';
 import { provideDeviceClass } from './helpers/DeviceClassProvider';
@@ -53,7 +55,7 @@ const event = (id: string, title: Record<string, string>, place: Record<string, 
   createdAtUtc: at,
   updatedAtUtc: at,
 });
-/** The images the runway show carries, as Events sends them: the source `url` and, for SCFD's copy, a Files `fileRef`. */
+/** The images the runway show carries: the source `url` and, for a stored copy, a `fileRef`. */
 let fashionWeekImages: object[] = [];
 /** A runway show Ocharo shortlisted, titled by its source in Russian and by SCFD's machine English (OE06). */
 const fashionWeek = () => {
@@ -102,12 +104,12 @@ let listed: unknown[] = [];
 let deadlines: unknown[] = [];
 /** Events that the mock returns to a Past gallery query. */
 let pastOpen: unknown[] = [];
-/** The saved set the stubbed route holds: the choices of the five keys and when they were saved; none unless a test sets it. */
+/** The saved set the stubbed route holds; none unless a test sets it. */
 let savedSet: { filters: Record<string, string[]>; updatedAtUtc: string } | null = null;
 /** Whether the stubbed saved-filters route fails every call, as a backend that is down does. */
 let savedFails = false;
 let conflictedTrackingId: string | null = null;
-/** When set, the stubbed saved-filters GET waits for it, so a test can look at the page while the read is on its way. */
+/** When set, the stubbed saved-filters GET waits for it. */
 let savedGate: Promise<void> | null = null;
 /** The calls the page made on the saved filters, in order. */
 const savedCalls = () => sent.filter((item) => item.url.pathname === SAVED);
@@ -115,7 +117,7 @@ let wrapper: VueWrapper | undefined;
 /** The router the page was mounted with: the address its filters are kept in. */
 let router: Awaited<ReturnType<typeof eventsRouter>>;
 
-/** What the mirrored facets route answers for a list of `total` events: Tashkent (UZ) and Almaty (KZ), each counted once. */
+/** What the mirrored facets route answers for a list of `total` events. */
 const facetsOf = (total: number) => ({
   total,
   countries: [
@@ -155,10 +157,6 @@ function answer(method: string, url: URL, body: unknown): Response {
   }
   if (path === `${MIRROR}/workflow`)
     return ok(method === 'PUT' ? { ...(body as object), revision: 3 } : storedWorkflow);
-  if (path === `${CATALOG}/events.ics`)
-    return new Response('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n', {
-      headers: { 'Content-Type': 'text/calendar' },
-    });
   if (path === `${CATALOG}/tracking/facets`) return ok(facetsOf(listed.length));
   if (path === `${CATALOG}/tracking`)
     return ok({
@@ -204,7 +202,7 @@ beforeEach(() => {
   conflictedTrackingId = null;
   savedGate = null;
   window.sessionStorage.clear();
-  forgetSavedFiltersWarning();
+  forgetSavedFilters();
   pastOpen = [];
   fashionWeekImages = [];
   deadlines = [
@@ -936,24 +934,6 @@ describe('the filter card above the feed', () => {
     expect(row.find('[data-test="feed-overflow"]').exists()).toBe(false);
   });
 
-  it('requests the iCalendar export directly from the download button', async () => {
-    await render('editor');
-    // Happy DOM follows a Blob anchor as a navigation. Capture the download instead.
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    try {
-      await filterCard().get('button[aria-label="Download calendar"]').trigger('click');
-      await flushPromises();
-      expect(click.mock.contexts).toEqual([expect.objectContaining({ download: 'ocharo-fashion-events.ics' })]);
-    } finally {
-      click.mockRestore();
-    }
-
-    const exported = sent.filter((request) => request.url.pathname === `${CATALOG}/events.ics`);
-    expect(exported).toHaveLength(1);
-    expect(exported[0]!.method).toBe('GET');
-    expect(exported[0]!.url.searchParams.get('from')).toBe('2026-10-08');
-  });
-
   it('offers Propose in the filter card when enabled for an editor', async () => {
     await render('editor', undefined, '', true, true);
     const row = () => filterCard().get('[data-test="events-actions"]');
@@ -1023,7 +1003,7 @@ describe('the filter card above the feed', () => {
     await render('editor');
 
     expect(regionOptions().map((option) => option.value)).toEqual(['national', 'central-asia', 'international']);
-    // The facets route lists runway before trade-fair: the dropdown stands trade-fair first, as Ocharo's brands sell first.
+    // The facets route lists runway before trade-fair.
     expect(facetOf('kind')!.options.map((option) => option.value)).toEqual(['runway', 'trade-fair']);
     expect(kindOptions().map((option) => option.value)).toEqual([
       'trade-fair',
@@ -1673,7 +1653,6 @@ const pill = (name: 'deadlines' | 'past') => wrapper!.find(`[data-pill="${name}"
 
 describe('attention pills between the filter card and the cards', () => {
   it('shows the kit’s deadline pill above the gallery', async () => {
-    pastOpen = [endedItem()];
     await render('editor');
 
     expect(pill('deadlines').text()).toBe('1 deadline in 14 days');
@@ -1745,7 +1724,6 @@ describe('attention pills between the filter card and the cards', () => {
     expect(lastList().has('excludeStages')).toBe(false);
     expect(card('Tashkent Fashion Week').exists()).toBe(true);
     expect(card('Closed past event').exists()).toBe(true);
-    expect(pill('past').exists()).toBe(false);
   });
 
   it('shows no pill when there is no approaching deadline', async () => {

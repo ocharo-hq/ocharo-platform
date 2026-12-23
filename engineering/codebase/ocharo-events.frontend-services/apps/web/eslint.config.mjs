@@ -3,9 +3,27 @@ import vue from 'eslint-plugin-vue';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-function disallow(layers) {
-  return ['error', { patterns: layers.flatMap((layer) => [`**/${layer}`, `**/${layer}/**`]) }];
+/** What each layer may not import: the layers above it. */
+const layersAbove = {
+  domain: ['bootstrap', 'application', 'integration', 'presentation'],
+  integration: ['bootstrap', 'application', 'presentation'],
+  application: ['bootstrap', 'presentation'],
+  presentation: ['bootstrap', 'integration'],
+};
+/** The domain slices; none imports another, and `common/` imports none. */
+const slices = ['delivery', 'events', 'reminders'];
+
+function boundary(files, folders) {
+  const patterns = folders.flatMap((folder) => [`**/${folder}`, `**/${folder}/**`]);
+  return { files, rules: { 'no-restricted-imports': ['error', { patterns }] } };
 }
+const boundaries = Object.entries(layersAbove).flatMap(([layer, above]) => [
+  boundary([`src/${layer}/**/*.{ts,vue}`], above),
+  boundary([`src/${layer}/common/**/*.{ts,vue}`], [...above, ...slices]),
+  ...slices.map((slice) =>
+    boundary([`src/${layer}/${slice}/**/*.{ts,vue}`], [...above, ...slices.filter((other) => other !== slice)]),
+  ),
+]);
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**', '**/.local/**'] },
@@ -30,20 +48,5 @@ export default [
     },
   },
   { files: ['*.mjs', 'scripts/**/*.mjs', '*config.ts'], languageOptions: { globals: globals.node } },
-  {
-    files: ['src/domain/**/*.ts'],
-    rules: { 'no-restricted-imports': disallow(['bootstrap', 'application', 'integration', 'presentation']) },
-  },
-  {
-    files: ['src/integration/**/*.ts'],
-    rules: { 'no-restricted-imports': disallow(['bootstrap', 'application', 'presentation']) },
-  },
-  {
-    files: ['src/application/**/*.ts'],
-    rules: { 'no-restricted-imports': disallow(['bootstrap', 'presentation']) },
-  },
-  {
-    files: ['src/presentation/**/*.{ts,vue}'],
-    rules: { 'no-restricted-imports': disallow(['bootstrap', 'integration']) },
-  },
+  ...boundaries,
 ];

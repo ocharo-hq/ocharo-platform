@@ -1,11 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { DeviceClass, DeviceClassKey, type DeviceClassState } from '@wod-sdk-beta/fe/foundation/device';
 
-/**
- * The `global.provide` entry that serves a component below `AppRoot`'s `provideDeviceTargets` the class `effective`,
- * whatever the viewport the test stubs: how a test mounts a page or the filter card on its own and still picks the
- * served class. Pass a ref to change the class while the component is open, and `isCoarsePointer` for a touch device.
- */
+/** The `global.provide` entry that serves the class `effective`, whatever viewport the test stubs. */
 export function provideDeviceClass(
   effective: MaybeRefOrGetter<DeviceClass>,
   isCoarsePointer = false,

@@ -8,25 +8,21 @@ import { ColorModeProvider } from '@wod-sdk-beta/fe/foundation/primitives';
 import { SplashScreen } from '@wod-sdk-beta/fe/presentation/feedback';
 import { RouteAnnouncer } from '@wod-sdk-beta/fe/router';
 
-import { provideEventPageTitle } from '../application/events/UseEventPageTitle';
-import { useUiLocale } from '../application/shared/UseUiLocale';
+import { provideEventPageTitle } from '../application/events/hooks/UseEventPageTitle';
+import { useUiLocale } from '../application/common/hooks/UseUiLocale';
 import { identityBridge, identityStrategy } from '../integration/common/IdentitySession';
 import { BootStageCount, SplashLogo } from './BootSplash';
 import FeedbackHost from '../presentation/common/FeedbackHost.vue';
 import { DocumentTitleSuffix } from './EventsRouter';
 import { ThemeStorageKey } from './theme';
 
-/**
- * Composes the colour mode, the device class, the SDK copy in the interface language, the Ocharo session, app feedback
- * and the operator frame's routes, under the first-load splash that takes over from the static one in `index.html`.
- */
+/** Composes the providers, app feedback and the frame's routes under the first-load splash. */
 defineOptions({ name: 'AppRoot' });
 const route = useRoute();
 const router = useRouter();
 const { t, uiLocale } = useUiLocale();
 const { name: eventName } = provideEventPageTitle();
-// The design spec's screens: desktop (primary) and phone, no tablet. A 768-1023px tablet is served the phone layout, and
-// the frame follows the class provided here.
+// No tablet class: a 768-1023px tablet is served the phone layout.
 provideDeviceTargets([DeviceClass.Desktop, DeviceClass.Phone], TailwindBreakpoints);
 provideLocale(
   uiLocale,
@@ -92,8 +88,7 @@ watch(
   { flush: 'post' },
 );
 
-// Boot stages: the shell is mounting (the static splash's third), the session settled, the first place resolved. The
-// splash lifts once both later stages land and never returns; while sign-in redirects, the place never resolves.
+// The splash lifts once the session has settled and the first place has resolved, and never returns.
 const sessionSettled = ref(false);
 const routeReady = ref(false);
 const stopSession = identityBridge.subscribeSession(({ status }) => {

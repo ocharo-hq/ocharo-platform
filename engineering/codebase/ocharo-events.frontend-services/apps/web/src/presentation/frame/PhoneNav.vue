@@ -2,16 +2,12 @@
 import { RouterLink } from 'vue-router';
 import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/fe/presentation/nav';
 
-import { useEventsSections } from '../../application/events/UseEventsSections';
-import { useUiLocale } from '../../application/shared/UseUiLocale';
-import type { EventsSection } from '../../domain/shared/EventsSections';
+import { useEventsSections } from '@/application/events/hooks/UseEventsSections';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import type { EventsSection } from '@/domain/common/EventsSections';
 import { SectionIcons } from './ShellIcons';
 
-/**
- * The phone's navigation: a bottom bar with every section the session is offered, three or four (the feed, the calendar,
- * the reminders and, for an admin, the Telegram delivery), so none hides behind a menu. The frame places the bar below the
- * scrolling region and hides it from tablets up and in print.
- */
+/** The phone's bottom bar: every section the session is offered, none behind a menu. */
 defineOptions({ name: 'PhoneNav' });
 const props = defineProps<{ current: EventsSection | null }>();
 const { t } = useUiLocale();
