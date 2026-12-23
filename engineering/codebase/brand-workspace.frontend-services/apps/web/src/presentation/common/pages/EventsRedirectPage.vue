@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { onMounted } from 'vue';
 
 import { useOcharoApps } from '@/application/common/hooks/UseOcharoApps';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { eventsLink } from '@/domain/common/EventsLinks';
 
 import NotFoundPage from './NotFoundPage.vue';
 
-/**
- * Events moved to its own app: its old Desk address opens that app in this tab when the app's address is set, and
- * reads as an unknown address otherwise.
- */
+/** Opens the page an old Desk address names in the Events app, or shows not found while that app has no address. */
 defineOptions({ name: 'EventsRedirectPage' });
 const { t } = useUiLocale();
-const target = computed(() => useOcharoApps().find((app) => app.key === 'events')?.url ?? null);
+const { pathname: path, search, hash } = window.location;
+const base = useOcharoApps().find((app) => app.key === 'events')?.url;
+const target = base ? eventsLink(base, { path, search, hash }) : null;
 
 onMounted(() => {
-  if (target.value) window.location.replace(target.value);
+  if (target) window.location.replace(target);
 });
 </script>
 

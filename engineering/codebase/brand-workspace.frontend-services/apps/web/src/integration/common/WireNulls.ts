@@ -1,11 +1,6 @@
-/** @internal Checks an untrusted JSON object. */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+import { isRecord } from '@/domain/common/WireGuards';
 
-/**
- * Restores the members Desk's SDK JSON leaves out when they are null, so a decoded value carries the `null` its model
- * declares. Present members, and values that are not objects, pass through unchanged for the decoder to judge.
- */
+/** Restores the members the wire leaves out when null; anything else passes unchanged for the decoder to judge. */
 export function withNulls(value: unknown, keys: readonly string[]): unknown {
   if (!isRecord(value)) return value;
   const missing = keys.filter((key) => !(key in value));

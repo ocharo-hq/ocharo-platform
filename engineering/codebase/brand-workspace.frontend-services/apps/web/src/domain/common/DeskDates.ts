@@ -6,7 +6,14 @@ export const DeskDateFormat = {
   /** The day alone: `9 noy 2026`, `09.11.2026`, `11/9/2026`. */
   Date: { year: 'numeric', month: 'numeric', day: 'numeric' },
   /** The day and the time to the second: `9 noy 2026 · 17:02:50`. */
-  DateTime: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' },
+  DateTime: {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  },
   /** The day with a short month name and the time to the second: `9 noy 2026 · 17:02:50`, `Nov 9, 2026, 5:02:50 PM`. */
   Medium: { dateStyle: 'medium', timeStyle: 'medium' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
@@ -28,11 +35,7 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.Da
   return cached;
 }
 
-/**
- * Prints a timestamp in the interface language, in the viewer's time zone unless `timeZone` names one. Browsers ship no
- * Uzbek date data (`2026 M09 28`), so Uzbek takes its numbers from a numeric formatter and its month from Desk's own
- * table. An absent or unreadable value prints `—`.
- */
+/** Prints a timestamp in the interface language and `timeZone`, or `—`; Uzbek month names come from Desk. */
 export function formatDeskDate(
   value: string | Date | null | undefined,
   locale: string,
@@ -47,7 +50,14 @@ export function formatDeskDate(
   const withTime = 'hour' in format || 'timeStyle' in format;
   const withSeconds = 'second' in format || ('timeStyle' in format && format.timeStyle !== 'short');
   const parts = formatter('en-GB', {
-    day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', ...zone,
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+    ...zone,
   }).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   const day = `${part('day')} ${UzbekMonths[Number(part('month')) - 1]} ${part('year')}`;

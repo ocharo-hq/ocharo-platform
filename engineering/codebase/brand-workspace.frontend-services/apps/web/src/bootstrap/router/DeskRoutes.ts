@@ -37,32 +37,100 @@ function sectionPlace(path: string, section: DeskSection, page: LazyRoute, pageP
   return { path, lazy: lazyRoute(page), handle: place(section, deskSectionLabel(section), pageProps) };
 }
 
-/**
- * Desk's places. Every place renders inside the operator frame (`AppLayout`), which keeps the session, the
- * organization's reads and the sidebar mounted while places swap. An address outside these places opens the not-found
- * page; System sits outside every organization, and the organization chooser opens at the start and the Catalogue entry.
- */
+/** Desk's places, rendered inside the persistent `AppLayout` frame; any other address opens the not-found page. */
 export const deskRoutes: RouteConfig = [
   {
     id: DeskLayoutRoute,
     layout: AppLayout,
     children: [
-      { index: true, lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')), handle: place('overview', deskSectionLabel('overview'), organizationsPage(false)) },
-      { path: 'organizations', lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')), handle: place('overview', deskSectionLabel('overview'), organizationsPage(false)) },
-      { path: 'catalogue', lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')), handle: place('catalogue', deskSectionLabel('catalogue'), organizationsPage(true)) },
+      {
+        index: true,
+        lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')),
+        handle: place('overview', deskSectionLabel('overview'), organizationsPage(false)),
+      },
+      {
+        path: 'organizations',
+        lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')),
+        handle: place('overview', deskSectionLabel('overview'), organizationsPage(false)),
+      },
+      {
+        path: 'catalogue',
+        lazy: lazyRoute(() => import('@/presentation/access/pages/OrganizationPage.vue')),
+        handle: place('catalogue', deskSectionLabel('catalogue'), organizationsPage(true)),
+      },
       sectionPlace('system', 'system', () => import('@/presentation/system/pages/FoundationPage.vue'), plainPage),
-      sectionPlace(Organization, 'overview', () => import('@/presentation/common/pages/OverviewPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/events/:view(.*)*`, 'events', () => import('@/presentation/common/pages/EventsRedirectPage.vue'), plainPage),
-      sectionPlace(`${Organization}/sourcing/:view(.*)*`, 'sourcing', () => import('@/presentation/sourcing/pages/SourcingPage.vue'), sourcingPage),
-      sectionPlace(`${Organization}/products`, 'products', () => import('@/presentation/commerce/pages/CommercePage.vue'), workspacePage),
-      sectionPlace(`${Organization}/catalogue`, 'catalogue', () => import('@/presentation/design/pages/CatalogueWorkspacePage.vue'), designPage('catalogue')),
-      sectionPlace(`${Organization}/business-cards`, 'business-cards', () => import('@/presentation/design/pages/DesignEditorPage.vue'), designPage('business-card')),
-      sectionPlace(`${Organization}/media`, 'media', () => import('@/presentation/media/pages/MediaPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/brands`, 'brands', () => import('@/presentation/brands/pages/BrandsPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/content`, 'content', () => import('@/presentation/content/pages/DraftListPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/drafts`, 'content', () => import('@/presentation/content/pages/DraftListPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/drafts/:draftId`, 'content', () => import('@/presentation/content/pages/DraftEditorPage.vue'), workspacePage),
-      sectionPlace(`${Organization}/integrations`, 'integrations', () => import('@/presentation/integrations/pages/IntegrationsPage.vue'), workspacePage),
+      sectionPlace(
+        Organization,
+        'overview',
+        () => import('@/presentation/common/pages/OverviewPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/events/:view(.*)*`,
+        'events',
+        () => import('@/presentation/common/pages/EventsRedirectPage.vue'),
+        plainPage,
+      ),
+      sectionPlace(
+        `${Organization}/sourcing/:view(.*)*`,
+        'sourcing',
+        () => import('@/presentation/sourcing/pages/SourcingPage.vue'),
+        sourcingPage,
+      ),
+      sectionPlace(
+        `${Organization}/products`,
+        'products',
+        () => import('@/presentation/commerce/pages/CommercePage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/catalogue`,
+        'catalogue',
+        () => import('@/presentation/design/pages/CatalogueWorkspacePage.vue'),
+        designPage('catalogue'),
+      ),
+      sectionPlace(
+        `${Organization}/business-cards`,
+        'business-cards',
+        () => import('@/presentation/design/pages/DesignEditorPage.vue'),
+        designPage('business-card'),
+      ),
+      sectionPlace(
+        `${Organization}/media`,
+        'media',
+        () => import('@/presentation/media/pages/MediaPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/brands`,
+        'brands',
+        () => import('@/presentation/brands/pages/BrandsPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/content`,
+        'content',
+        () => import('@/presentation/content/pages/DraftListPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/drafts`,
+        'content',
+        () => import('@/presentation/content/pages/DraftListPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/drafts/:draftId`,
+        'content',
+        () => import('@/presentation/content/pages/DraftEditorPage.vue'),
+        workspacePage,
+      ),
+      sectionPlace(
+        `${Organization}/integrations`,
+        'integrations',
+        () => import('@/presentation/integrations/pages/IntegrationsPage.vue'),
+        workspacePage,
+      ),
       {
         path: ':pathMatch(.*)*',
         lazy: lazyRoute(() => import('@/presentation/common/pages/NotFoundPage.vue')),

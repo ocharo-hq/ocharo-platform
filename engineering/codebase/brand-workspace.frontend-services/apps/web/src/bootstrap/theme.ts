@@ -1,5 +1,2 @@
-/**
- * The `localStorage` key Desk's colour mode lives under: the SDK `ColorModeProvider` persists `light`, `dark` or
- * `system` there, and the pre-paint `/theme.js` the build generates reads it before the first frame.
- */
+/** The `localStorage` key of Desk's colour mode, shared by `ColorModeProvider` and the pre-paint `/theme.js`. */
 export const ThemeStorageKey = 'ocharo.desk.theme';

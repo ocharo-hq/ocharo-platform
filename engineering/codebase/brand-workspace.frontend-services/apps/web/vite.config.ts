@@ -34,26 +34,24 @@ function themeScript(): Plugin {
   };
 }
 
-/** Shares verified HTTPS proxying for the app API and stateless MCP transport. */
+/** Shares verified HTTPS proxying for the app API. */
 function deskProxy(command: 'build' | 'serve'): ProxyOptions {
   return {
     target: httpsTarget(process.env.VITE_API_TARGET ?? 'https://localhost:8264'),
     secure: true,
-    configure: proxy => { proxy.on('error', proxyUnavailable); },
+    configure: (proxy) => {
+      proxy.on('error', proxyUnavailable);
+    },
     ...(command === 'serve' && process.env.VITE_API_CA_PATH
-      ? { agent: new Agent({ ca: readFileSync(process.env.VITE_API_CA_PATH) }) } : {}),
+      ? { agent: new Agent({ ca: readFileSync(process.env.VITE_API_CA_PATH) }) }
+      : {}),
   };
 }
 
 export default defineConfig(({ command }) => ({
   base: '/',
-  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || "dev") },
-  plugins: [
-    vue(),
-    tailwindcss(),
-    themeScript(),
-    ...(command === "serve" ? [mkcert()] : []),
-  ],
+  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION || 'dev') },
+  plugins: [vue(), tailwindcss(), themeScript(), ...(command === 'serve' ? [mkcert()] : [])],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: 'localhost',

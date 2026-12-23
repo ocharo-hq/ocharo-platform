@@ -1,6 +1,6 @@
 import { feedbackBus } from '@/application/common/hooks/UseFeedback';
 import { computed, ref } from 'vue';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
@@ -28,7 +28,10 @@ const draft: Draft = {
   approval: null,
 };
 const notices = vi.fn();
-beforeEach(() => { notices.mockClear(); vi.spyOn(feedbackBus, 'notify').mockImplementation(notices); });
+beforeEach(() => {
+  notices.mockClear();
+  vi.spyOn(feedbackBus, 'notify').mockImplementation(notices);
+});
 let wrapper: VueWrapper;
 afterEach(() => wrapper?.unmount());
 
@@ -57,6 +60,7 @@ function mountEditor(value: Draft, role: 'owner' | 'viewer' = 'owner') {
       workspace: workspace as unknown as WorkspaceControls,
       access: access as unknown as AccessControls,
     },
+    global: { stubs: { RouterLink: RouterLinkStub } },
   });
   return { workspace, access };
 }
@@ -83,10 +87,14 @@ describe('revision editing', () => {
     expect(wrapper.text()).toContain('Unsaved changes');
     expect(workspace.saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({ caption: 'My unsaved caption' }),
-      3,
+      expect.objectContaining({ id: draft.id, revision: 3 }),
       expect.any(AbortSignal),
     );
-    expect(notices).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining(status ? 'This record changed' : 'could not complete') }));
+    expect(notices).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: expect.stringContaining(status ? 'This record changed' : 'could not complete'),
+      }),
+    );
     expect(notices).toHaveBeenCalledTimes(1);
   });
 
@@ -97,7 +105,12 @@ describe('revision editing', () => {
     );
     await button('Request review').trigger('click');
     await flushPromises();
-    expect(workspace.transition).toHaveBeenCalledWith('request-review', 3, '', expect.any(AbortSignal));
+    expect(workspace.transition).toHaveBeenCalledWith(
+      'request-review',
+      expect.objectContaining({ id: draft.id, revision: 3 }),
+      '',
+      expect.any(AbortSignal),
+    );
     expect(wrapper.text()).toContain('Review requested for revision 3');
     expect(button('Approve revision 3').exists()).toBe(true);
   });
@@ -133,7 +146,7 @@ describe('revision editing', () => {
     await button('Prepare ZIP').trigger('click');
     await flushPromises();
     expect(workspace.createExport.mock.calls[0]![1]).toBe(workspace.createExport.mock.calls[1]![1]);
-    expect(wrapper.get('a').attributes('href')).toBe(downloadUrl);
+    expect(wrapper.get('a[href]').attributes('href')).toBe(downloadUrl);
     expect(wrapper.text()).toContain('Publication remains unverified');
     expect(wrapper.text()).toContain('Test operator (you)');
   });
@@ -145,8 +158,10 @@ describe('revision editing', () => {
     );
     await button('Prepare ZIP').trigger('click');
     await flushPromises();
-    expect(wrapper.find('a').exists()).toBe(false);
-    expect(notices).toHaveBeenCalledWith(expect.objectContaining({ description: 'The service returned an unexpected download location.' }));
+    expect(wrapper.find('a[href]').exists()).toBe(false);
+    expect(notices).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'The service returned an unexpected download location.' }),
+    );
     expect(wrapper.text()).toContain('Download unavailable');
   });
 

@@ -1,1 +1,7 @@
-export { downloadBlob, exportDesignPdf, exportDesignPng, renderDesignPage, renderCatalogueBundle, safeFilename } from '@/integration/design/DesignExport';
+export {
+  downloadDesignBackup,
+  exportDesignPdf,
+  exportDesignPng,
+  renderDesignPage,
+  renderCatalogueBundle,
+} from '@/integration/design/DesignExport';

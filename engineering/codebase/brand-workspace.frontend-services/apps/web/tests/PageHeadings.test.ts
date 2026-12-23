@@ -2,11 +2,7 @@
 import { parse } from '@vue/compiler-sfc';
 import { describe, expect, it } from 'vitest';
 
-/**
- * The top bar names each page (developer, 2026-11-21: "remove page title from page content - it must be in navbar only"),
- * so a page keeps its heading for screen readers only. The organization chooser is the exception: no organization is
- * open yet, so the bar shows no label, and its heading stays visible. The not-found page is an error screen.
- */
+/** The bar names each page (developer, 2026-11-21); only the chooser and the not-found screen show a heading. */
 const VisibleHeadingPages = ['access/pages/OrganizationPage.vue', 'common/pages/NotFoundPage.vue'];
 
 /** The pages that keep a screen-reader-only heading, with the place each one fills in the top bar. */
@@ -24,11 +20,14 @@ const ScreenReaderHeadingPages = [
   'system/pages/FoundationPage.vue',
 ];
 
-const sources = import.meta.glob<string>(['../src/presentation/**/pages/*.vue', '../src/presentation/design/catalogue/CatalogueGalleryPage.vue'], {
-  eager: true,
-  query: '?raw',
-  import: 'default',
-});
+const sources = import.meta.glob<string>(
+  ['../src/presentation/**/pages/*.vue', '../src/presentation/design/catalogue/CatalogueGalleryPage.vue'],
+  {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  },
+);
 
 /** The template markup of one page, without comments. */
 function markupOf(page: string): string {
@@ -47,7 +46,8 @@ describe('page headings', () => {
   });
 
   it('removes the eyebrow line that labelled each page by its section', () => {
-    for (const page of ScreenReaderHeadingPages) expect(markupOf(page), page).not.toMatch(/<p class="eyebrow">[^<]*<\/p>\s*<h1\b/);
+    for (const page of ScreenReaderHeadingPages)
+      expect(markupOf(page), page).not.toMatch(/<p class="eyebrow">[^<]*<\/p>\s*<h1\b/);
   });
 
   it.each(VisibleHeadingPages)('keeps the visible heading of %s', (page) => {

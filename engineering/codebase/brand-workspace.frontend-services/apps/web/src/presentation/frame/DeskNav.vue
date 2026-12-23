@@ -15,10 +15,7 @@ import {
 
 import { SectionIcons } from './ShellIcons';
 
-/**
- * Desk's sidebar: Overview, then each group of sections under its heading. As an icon
- * rail the labels stay for assistive technology and show as tooltips.
- */
+/** Desk's sidebar: Overview, then grouped sections; as an icon rail the labels become tooltips. */
 defineOptions({ name: 'DeskNav' });
 const props = defineProps<{ organizationId: string; current: DeskSection | null; collapsed: boolean }>();
 const { t } = useUiLocale();
@@ -28,7 +25,9 @@ const groups = computed(() =>
   Object.values(DeskSectionGroup).map((group) => ({
     group,
     label: DeskGroupLabels[group],
-    sections: DeskSections.filter((section) => section.group === group && (!section.app || addresses.value[section.app])),
+    sections: DeskSections.filter(
+      (section) => section.group === group && (!section.app || addresses.value[section.app]),
+    ),
   })),
 );
 const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate text-start'));
@@ -50,7 +49,10 @@ const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1
             :is-active="props.current === section.id"
           >
             <template #icon><component :is="SectionIcons[section.id]" :size="17" /></template>
-            <RouterLink v-if="!section.app" :to="deskSectionPath(props.organizationId, section.id)" :title="props.collapsed ? t(section.label) : undefined"
+            <RouterLink
+              v-if="!section.app"
+              :to="deskSectionPath(props.organizationId, section.id)"
+              :title="props.collapsed ? t(section.label) : undefined"
               ><span :class="labelClass">{{ t(section.label) }}</span></RouterLink
             >
             <a v-else :href="addresses[section.app]" :title="props.collapsed ? t(section.label) : undefined"
@@ -66,7 +68,10 @@ const labelClass = computed(() => (props.collapsed ? 'sr-only' : 'min-w-0 flex-1
             :is-active="props.current === section.id"
           >
             <template #icon><component :is="SectionIcons[section.id]" :size="17" /></template>
-            <RouterLink v-if="!section.app" :to="deskSectionPath(props.organizationId, section.id)" :title="props.collapsed ? t(section.label) : undefined"
+            <RouterLink
+              v-if="!section.app"
+              :to="deskSectionPath(props.organizationId, section.id)"
+              :title="props.collapsed ? t(section.label) : undefined"
               ><span :class="labelClass">{{ t(section.label) }}</span></RouterLink
             >
             <a v-else :href="addresses[section.app]" :title="props.collapsed ? t(section.label) : undefined"

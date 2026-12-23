@@ -11,10 +11,7 @@ import { DeskSections, deskSectionPath, type DeskSection } from '@/domain/common
 
 import { SectionIcons } from './ShellIcons';
 
-/**
- * The phone's navigation: a bottom bar of the four sections used most, then More, which opens every other section as
- * a full-screen dialog. The frame places the bar below the scrolling region and hides it from tablets up and in print.
- */
+/** The phone's bottom bar: four sections and More, which opens the rest full screen; hidden from tablets up. */
 defineOptions({ name: 'PhoneNav' });
 const props = defineProps<{ organizationId: string; current: DeskSection | null }>();
 const { t } = useUiLocale();
@@ -31,18 +28,31 @@ const moreIsCurrent = computed(() => moreSections.value.some((section) => sectio
 
 <template>
   <BottomNavMenu :is-fixed="false" :aria-label="t('Desk sections')" variant="glass">
-    <BottomNavMenuItem v-for="section in barSections" :key="section.id" as-child :is-active="props.current === section.id">
+    <BottomNavMenuItem
+      v-for="section in barSections"
+      :key="section.id"
+      as-child
+      :is-active="props.current === section.id"
+    >
       <template #icon><component :is="SectionIcons[section.id]" :size="20" /></template>
-      <RouterLink v-if="!section.app" :to="deskSectionPath(props.organizationId, section.id)">{{ t(section.shortLabel) }}</RouterLink>
+      <RouterLink v-if="!section.app" :to="deskSectionPath(props.organizationId, section.id)">{{
+        t(section.shortLabel)
+      }}</RouterLink>
       <a v-else :href="addresses[section.app]">{{ t(section.shortLabel) }}</a>
     </BottomNavMenuItem>
     <BottomNavMenuItem as-child :is-active="moreIsCurrent">
       <template #icon><Ellipsis :size="20" /></template>
-      <button type="button" aria-haspopup="dialog" :aria-expanded="moreOpen" @click="moreOpen = true">{{ t('More') }}</button>
+      <button type="button" aria-haspopup="dialog" :aria-expanded="moreOpen" @click="moreOpen = true">
+        {{ t('More') }}
+      </button>
     </BottomNavMenuItem>
   </BottomNavMenu>
   <Modal v-model:open="moreOpen">
-    <ModalContent v-if="moreOpen" variant="glass-menu" class="flex max-h-dvh flex-col gap-4 overflow-y-auto p-5 pt-[calc(1.25rem+env(safe-area-inset-top))] text-foreground sm:max-w-md sm:rounded-2xl">
+    <ModalContent
+      v-if="moreOpen"
+      variant="glass-menu"
+      class="flex max-h-dvh flex-col gap-4 overflow-y-auto p-5 pt-[calc(1.25rem+env(safe-area-inset-top))] text-foreground sm:max-w-md sm:rounded-2xl"
+    >
       <div class="flex items-center justify-between gap-3">
         <ModalTitle class="text-lg font-semibold">{{ t('More in Desk') }}</ModalTitle>
         <button
@@ -63,7 +73,8 @@ const moreIsCurrent = computed(() => moreSections.value.some((section) => sectio
               class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-soft-foreground"
               @click="moreOpen = false"
             >
-              <span class="oc-app-icon"><component :is="SectionIcons[section.id]" :size="18" /></span>{{ t(section.label) }}
+              <span class="oc-app-icon"><component :is="SectionIcons[section.id]" :size="18" /></span
+              >{{ t(section.label) }}
             </RouterLink>
           </li>
         </ul>

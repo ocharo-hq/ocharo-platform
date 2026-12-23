@@ -1,23 +1,61 @@
-import { requestConfirmation, resolveConfirmation, notifyError } from '@/application/common/hooks/UseFeedback';
+import {
+  feedbackBus,
+  notifyError,
+  notifyHeldNavigation,
+  requestConfirmation,
+  resolveConfirmation,
+} from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { computed, inject, onScopeDispose, ref, shallowRef } from 'vue';
+import { computed, inject, onScopeDispose, readonly, ref, shallowRef } from 'vue';
 import { routerKey, type RouteLocationNormalized, type Router } from 'vue-router';
 
 import { createAuthBridge, type AuthStrategy } from '@wod-sdk-beta/fe/auth';
 import { createSyncChannel } from '@wod-sdk-beta/fe/foundation/channels';
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ProblemDetailsExtensions, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 
 import { readWorkspaceLocation, type Session } from '@/domain/common/models/Workspace';
 import { safeWorkspaceDestination } from '@/domain/common/EditorNavigation';
 import { createWorkspaceApi, signInPath, type SessionTransport } from '@/integration/common/WorkspaceApi';
 
-/** Produces safe product messages without rendering server diagnostic text. */
+import { keepTypedCopies } from './UseTypedCopy';
+
+/** @internal How long a background recheck may hold a write before the last good session is used. */
+const RecheckTimeoutMs = 10_000;
+
+/** @internal The one notice of a session recheck outage. */
+const SessionStaleNoticeId = 'session-stale';
+
+/** @internal What a tab notes, for its reload, about unsaved work when the organization changed. */
+const OrganizationChangedKey = 'ocharo.desk.organization-changed';
+
+/** @internal The note itself; it speaks only to the person it is about. */
+interface OrganizationChanged {
+  readonly person: string;
+  readonly kept: boolean;
+}
+
+/** @internal Writes the note into the page's own history entry, which a reload keeps even when storage is refused. */
+const writeOrganizationChanged = (note: OrganizationChanged | null): void =>
+  window.history.replaceState({ ...window.history.state, [OrganizationChangedKey]: note }, '');
+
+/** Reads the reason the API authored for a refused request; access refusals and every other failure give `null`. */
+export function failureDetail(error: ApiFailure): string | null {
+  if (error.status < 400 || error.status >= 500 || error.status === 401 || error.status === 403) return null;
+  const detail = ProblemDetailsExtensions.of(error)?.detail;
+  return detail === undefined ? null : (ProblemDetailsExtensions.text({ detail }) ?? null);
+}
+
+/** Describes a failed request: the API's own reason for a refusal, else safe product wording. */
 export function failureMessage(error: ApiFailure): string {
   if (error.problem?.code === 'https_required')
     return 'Sign-in requires HTTPS. Open the secure application URL, then retry.';
+  const detail = failureDetail(error);
   if (error.status === 409)
-    return 'This record changed. Your edits are still here. Reload the latest version before trying again.';
+    return detail
+      ? `${detail} Your edits are still here.`
+      : 'This record changed. Your edits are still here. Reload the latest version before trying again.';
+  if (detail) return detail;
   if (error.status === 400) return 'Check the entered values and try again.';
   if (error.status === 401) return 'Your session is no longer valid. Sign in again.';
   if (error.status === 403)
@@ -45,27 +83,39 @@ function documentNavigation(): DocumentNavigation {
   };
 }
 
+/** Reads a route's address without its fragment. */
+export const addressOf = (route: RouteLocationNormalized): string => route.fullPath.split('#', 1)[0]!;
+
+/** Whether a move stays on the open page: it follows a fragment link, or only the fragment differs. */
+export const isFragmentMove = (to: RouteLocationNormalized, from: RouteLocationNormalized): boolean =>
+  to.meta.followsFragment === true || (addressOf(to) === addressOf(from) && to.hash !== from.hash);
+
 /** Owns the document's immutable session context and whole-document context transitions. */
 export function useAccess(navigation: DocumentNavigation = documentNavigation()) {
   const { t } = useUiLocale();
   const session = shallowRef<Session | null>(null);
+  /** Why the first check failed, while no session is known; a failed recheck sets `sessionStale` instead. */
   const sessionError = ref<string | null>(null);
-  const checking = ref(false);
+  /** The first check is running: nothing is known about the session yet. */
+  const checking = computed(() => session.value === null && sessionError.value === null);
+  const recheckRun = shallowRef<Promise<void> | null>(null);
+  /** A known session is being confirmed in the background; the page stays usable and writes wait for the answer. */
+  const rechecking = computed(() => recheckRun.value !== null);
+  /** The last recheck got no answer; the last good session stays in use. */
+  const sessionStale = ref(false);
   const invalidated = ref(false);
   const pendingWrites = ref(0);
   const dirty = ref(false);
   const channel = createSyncChannel<string>('brand-workspace.auth');
   const controller = new AbortController();
   let disposed = false;
-  /* The SDK session bridge: a signed-in session's first current 401 expires it once, cancels that session's requests,
-     then replaces the document. Sign-in renders in place, so the reloaded address is the return location. */
+  // The first current 401 of a signed-in session expires it once; the reloaded address is where sign-in returns.
   const bridge = createAuthBridge<Session>({ getIdentity: (user) => user.sessionId ?? user.user?.id });
   const unsubscribeExpired = bridge.subscribeExpired(() => invalidate());
   const transport: SessionTransport = { scope: bridge.scope, onUnauthorized: bridge.onUnauthorized };
   const api = createWorkspaceApi(() => session.value?.csrfToken ?? '', transport);
-  const busy = computed(
-    () => pendingWrites.value > 0 || checking.value || invalidated.value || sessionError.value !== null,
-  );
+  /** A write is in flight or the document is being replaced; a background recheck never counts. */
+  const busy = computed(() => pendingWrites.value > 0 || invalidated.value);
   const strategy: AuthStrategy<Session> = {
     async resolveUser({ signal }) {
       sessionError.value = null;
@@ -76,6 +126,7 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
         return result;
       }
       session.value = result.value;
+      sayOrganizationChanged(result.value);
       return ResultExtensions.ok(result.value.authenticated ? result.value : null);
     },
   };
@@ -88,6 +139,11 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     controller.abort();
     navigation.reload();
   }
+  /** Loads this page again without asking; the caller has kept what was not saved. */
+  function reload(): void {
+    dirty.value = false;
+    navigation.reload();
+  }
   /** The organization this document loaded; its reads and caches stay bound to it until the document is replaced. */
   const documentOrganizationId = readWorkspaceLocation(window.location.pathname).organizationId?.toLowerCase() ?? null;
   /** Whether a path stays in this document: the same organization, or the organization-free diagnostics. */
@@ -95,33 +151,47 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
     const target = readWorkspaceLocation(new URL(path, window.location.origin).pathname);
     return target.section === 'system' || (target.organizationId?.toLowerCase() ?? null) === documentOrganizationId;
   }
+  /** Decides whether this page must stay open; a pending write says so, a replaced document already shows it. */
+  function mustStay(): boolean {
+    if (pendingWrites.value > 0 && !invalidated.value && !disposed) notifyHeldNavigation();
+    return busy.value || disposed;
+  }
   /** Prevents accidental loss of edits; moves inside the organization in place and replaces the document otherwise. */
   async function navigate(path: string): Promise<void> {
-    if (busy.value || !path.startsWith('/') || path.startsWith('//')) return;
-    if (dirty.value && !await requestConfirmation(t('Discard unsaved changes and leave this page?'), {confirmLabel:t('Discard changes')})) return;
-    if (busy.value || disposed) return;
+    if (!path.startsWith('/') || path.startsWith('//') || mustStay()) return;
+    if (
+      dirty.value &&
+      !(await requestConfirmation(t('Discard unsaved changes and leave this page?'), {
+        confirmLabel: t('Discard changes'),
+      }))
+    )
+      return;
+    if (mustStay()) return;
     dirty.value = false;
     if (navigation.router && staysInDocument(path)) await navigation.router.push(path);
     else navigation.assign(path);
   }
-  /**
-   * Decides a router navigation; the router's guard calls it. Back, forward and in-app links pass the same checks as
-   * `navigate`: pending writes hold the page, unsaved edits ask first, and a move to another organization replaces the
-   * document so no private state crosses it. The first navigation (`from` matches nothing) always passes.
-   */
+  /** Decides a router navigation as `navigate` does; the first one and a fragment-only one always pass. */
   async function admit(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<boolean> {
-    if (!from.matched.length || to.fullPath === from.fullPath) return true;
-    if (busy.value || disposed) return false;
-    if (dirty.value && !await requestConfirmation(t('Discard unsaved changes and leave this page?'), {confirmLabel:t('Discard changes')})) return false;
+    if (!from.matched.length || isFragmentMove(to, from)) return true;
+    if (mustStay()) return false;
+    if (
+      dirty.value &&
+      !(await requestConfirmation(t('Discard unsaved changes and leave this page?'), {
+        confirmLabel: t('Discard changes'),
+      }))
+    )
+      return false;
     dirty.value = false;
     if (staysInDocument(to.fullPath)) return true;
     navigation.assign(to.fullPath);
     return false;
   }
-  /** Counts writes across all active forms; session cancellation reaches the HTTP transport. */
+  /** Counts writes across all active forms; each waits for a running recheck, and invalidation cancels it. */
   async function write<T>(operation: (signal: AbortSignal) => Promise<Result<T, ApiFailure>>, signal?: AbortSignal) {
     pendingWrites.value += 1;
     try {
+      if (recheckRun.value) await recheckRun.value;
       const result = await operation(AbortSignal.any([controller.signal, ...(signal ? [signal] : [])]));
       if (!result.ok && result.failure.problem?.code === 'AntiforgeryValidationFailed') invalidate();
       return result;
@@ -142,39 +212,89 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   }
   /** Ends the session here, then sends the browser to end it at the Identity instance. */
   async function logout(): Promise<void> {
-    if (busy.value || (dirty.value && !await requestConfirmation(t('Discard unsaved changes and sign out?'), {confirmLabel:t('Discard changes')}))) return;
-    if (busy.value || disposed) return;
+    if (
+      mustStay() ||
+      (dirty.value &&
+        !(await requestConfirmation(t('Discard unsaved changes and sign out?'), {
+          confirmLabel: t('Discard changes'),
+        })))
+    )
+      return;
+    if (mustStay()) return;
     const result = await write((signal) => api.logout(signal));
     if (result.ok) {
       dirty.value = false;
       channel.post('changed');
       navigation.assign(result.value.endSessionUrl);
-    }
-    else { sessionError.value = failureMessage(result.failure); notifyError(sessionError.value); }
+    } else notifyError(failureMessage(result.failure), 'sign-out');
   }
-  /** Revalidates cookies after tab resumption while preventing writes with unchecked authority. */
+  /** Confirms the known session in the background after tab resumption; overlapping requests share one check. */
   async function recheck(): Promise<void> {
-    if (checking.value || invalidated.value || !session.value) return;
-    checking.value = true;
-    const result = await api.getSession(controller.signal);
-    if (disposed) return;
-    checking.value = false;
+    if (invalidated.value || !session.value) return;
+    recheckRun.value ??= confirmSession(session.value).finally(() => {
+      recheckRun.value = null;
+    });
+    await recheckRun.value;
+  }
+  /** Replaces the page for a sign-out, another person or another organization; no answer keeps the session. */
+  async function confirmSession(known: Session): Promise<void> {
+    const result = await api.getSession(AbortSignal.any([controller.signal, AbortSignal.timeout(RecheckTimeoutMs)]));
+    if (disposed || invalidated.value) return;
     if (!result.ok) {
-      sessionError.value = 'Session verification is unavailable. Retry before continuing.';
-      if (result.failure.code !== 'cancelled') notifyError(sessionError.value);
+      if (result.failure.code !== 'cancelled') markStale(known);
       return;
     }
-    if (
-      result.value.sessionId !== session.value.sessionId ||
-      result.value.authenticated !== session.value.authenticated
-    )
+    if (result.value.authenticated !== known.authenticated || result.value.sessionId !== known.sessionId) {
       invalidate();
-    else {
-      session.value = result.value;
-      sessionError.value = null;
+      return;
     }
+    if (result.value.organizationId !== known.organizationId) {
+      leaveOrganization(known);
+      return;
+    }
+    session.value = result.value;
+    if (sessionStale.value) feedbackBus.dismiss(SessionStaleNoticeId);
+    sessionStale.value = false;
+  }
+  /** Replaces the page of an organization the same person left elsewhere; its pages keep what is not saved. */
+  function leaveOrganization(known: Session): void {
+    const person = known.user?.id;
+    if (person && dirty.value) writeOrganizationChanged({ person, kept: keepTypedCopies() });
+    invalidate();
+  }
+  /** Says once, after the reload, what became of the unsaved work; another person is told nothing. */
+  function sayOrganizationChanged(current: Session): void {
+    const note = (window.history.state as Record<string, OrganizationChanged | null> | null)?.[OrganizationChangedKey];
+    if (!note) return;
+    writeOrganizationChanged(null);
+    if (note.person !== current.user?.id) return;
+    feedbackBus.notify({
+      tone: note.kept ? 'info' : 'warning',
+      title: t(note.kept ? 'Unsaved text kept' : 'Unsaved changes lost'),
+      description: t(
+        note.kept
+          ? 'Your organization changed in another window; what you had not saved is kept in this tab and offered again when its organization is open.'
+          : 'Your organization changed in another window, and this page could not keep what you had not saved.',
+      ),
+      id: OrganizationChangedKey,
+      durationMs: 30000,
+    });
+  }
+  /** Says once per outage that a signed-in session could not be confirmed. */
+  function markStale(known: Session): void {
+    if (!sessionStale.value && known.authenticated)
+      feedbackBus.notify({
+        tone: 'warning',
+        title: t('Session check unavailable'),
+        description: t('You can keep working. Desk checks your session again when you return to this window.'),
+        id: SessionStaleNoticeId,
+        durationMs: 10000,
+      });
+    sessionStale.value = true;
   }
   function beforeUnload(event: BeforeUnloadEvent): void {
+    // A replaced document has nothing left to lose; staying would hold the tab on its session check for good.
+    if (invalidated.value) return;
     if (dirty.value || pendingWrites.value) {
       event.preventDefault();
       event.returnValue = '';
@@ -210,17 +330,20 @@ export function useAccess(navigation: DocumentNavigation = documentNavigation())
   }
   return {
     session,
-    sessionError,
+    sessionError: readonly(sessionError),
     checking,
+    rechecking,
+    sessionStale: readonly(sessionStale),
     invalidated,
     busy,
-    pendingWrites,
-    dirty,
+    pendingWrites: readonly(pendingWrites),
+    dirty: readonly(dirty),
     strategy,
     bridge,
     transport,
     api,
     navigate,
+    reload,
     admit,
     write,
     signIn,

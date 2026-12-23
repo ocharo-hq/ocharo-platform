@@ -1,88 +1,157 @@
-import { requestConfirmation, notifyError } from '@/application/common/hooks/UseFeedback';
+import { requestConfirmation, useErrorToast } from '@/application/common/hooks/UseFeedback';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { cloneSnapshot, validateSnapshot, type DesignDocument, type DesignKind, type DesignSnapshot, type DesignSummary } from '@/domain/common/models/EditorModels';
+import { createSnapshotHistory } from '@wod-sdk-beta/fe/foundation/history';
+import { computed, onScopeDispose, readonly, ref, shallowReadonly, shallowRef, watch } from 'vue';
+import {
+  cloneSnapshot,
+  validateSnapshot,
+  type DesignDocument,
+  type DesignKind,
+  type DesignSnapshot,
+} from '@/domain/common/models/EditorModels';
+import { isSameDesign, keepUnchangedPages } from '@/domain/design/DesignPages';
 import { useDesignRecovery } from './hooks/UseDesignRecovery';
 import type { DesignRecoverySource } from '@/domain/design/DesignRecovery';
 import { failureMessage, type AccessControls } from '../common/hooks/UseAccess';
 
-/** Owns immutable edits, bounded history, and server-confirmed revision saves. */
-export function useDesignDocument(access: AccessControls, organizationId: string, kind: DesignKind) {
+/** How many edits can be undone. */
+const HistoryLimit = 50;
+
+/** Owns immutable edits, bounded history, and server-confirmed revision saves; `onSaved` follows each saved one. */
+export function useDesignDocument(
+  access: AccessControls,
+  organizationId: string,
+  kind: DesignKind,
+  onSaved: () => void = () => {},
+) {
   const { t } = useUiLocale();
-  const snapshot = shallowRef<DesignSnapshot | null>(null);
+  const history = createSnapshotHistory<DesignSnapshot | null>(null, { limit: HistoryLimit });
+  const edits = ref(0);
+  onScopeDispose(history.subscribe(() => (edits.value += 1)));
+  /** Reads the history through its change counter, so what it returns follows every edit, undo and redo. */
+  const tracked = <T>(read: () => T) => computed(() => (void edits.value, read()));
+  const snapshot = tracked(() => history.present);
   const title = ref('');
   const record = shallowRef<DesignDocument | null>(null);
   // A confirmed write receipt protects retry identity without replacing the editable projection.
   const receipt = shallowRef<{ id: string; revision: number } | null>(null);
-  const documents = shallowRef<DesignSummary[]>([]);
   const error = ref('');
   const status = ref('');
   const loading = ref(false);
-  const listLoaded = ref(false);
   const busy = ref(false);
-  const baseline = ref('');
-  const history = shallowRef<DesignSnapshot[]>([]);
-  const future = shallowRef<DesignSnapshot[]>([]);
+  /** The design as the server last confirmed it; `null` until a new one is saved. */
+  const saved = shallowRef<{ title: string; snapshot: DesignSnapshot } | null>(null);
   const controller = new AbortController();
-  const serialize = () => JSON.stringify({ title: title.value, snapshot: snapshot.value });
   let changing = false;
   let recoveryOrigin: DesignRecoverySource | null = null;
-  const dirty = computed(() => snapshot.value !== null && serialize() !== baseline.value);
-  const recovery = useDesignRecovery(access, organizationId, kind,
-    () => snapshot.value && dirty.value ? { title: title.value, snapshot: snapshot.value,
-      source: record.value ? { documentId: record.value.id, revision: record.value.revision } : recoveryOrigin } : null,
-    async candidate => {
-      if (!await create(candidate.snapshot, `${candidate.title || 'Untitled design'} · recovered copy`.slice(0, 160))) return false;
-      recoveryOrigin = candidate.source; return true;
-    });
-  watch([snapshot, title], () => { if (!changing) recovery.capture(); }, { flush: 'sync' });
+  const dirty = computed(
+    () =>
+      snapshot.value !== null &&
+      !(saved.value && title.value === saved.value.title && isSameDesign(snapshot.value, saved.value.snapshot)),
+  );
+  const recovery = useDesignRecovery(
+    access,
+    organizationId,
+    kind,
+    () =>
+      snapshot.value && dirty.value
+        ? {
+            title: title.value,
+            snapshot: snapshot.value,
+            source: record.value ? { documentId: record.value.id, revision: record.value.revision } : recoveryOrigin,
+          }
+        : null,
+    async (candidate) => {
+      if (!(await create(candidate.snapshot, `${candidate.title || 'Untitled design'} · recovered copy`.slice(0, 160))))
+        return false;
+      recoveryOrigin = candidate.source;
+      return true;
+    },
+  );
+  watch(
+    [snapshot, title],
+    () => {
+      if (!changing) recovery.captureSoon();
+    },
+    { flush: 'sync' },
+  );
   watch(dirty, (value) => access.setDirty(value));
-  watch(error, value => { if(value) notifyError(value); });
-  onScopeDispose(() => { controller.abort(); access.setDirty(false); });
-  async function list(): Promise<void> {
-    loading.value = true;
-    const result = await access.api.getDesigns(organizationId, kind, controller.signal);
-    if (result.ok) { documents.value = result.value; listLoaded.value = true; }
-    else error.value = failureMessage(result.failure);
-    loading.value = false;
+  // A toast follows each set, so every action clears `error` first and the same failure is said again.
+  useErrorToast(error);
+  onScopeDispose(() => {
+    controller.abort();
+    access.setDirty(false);
+  });
+  /** Says why something done with the open design failed; the same failure is said again. */
+  function fail(message: string): void {
+    error.value = '';
+    error.value = message;
   }
+  const rename = (name: string): void => void (title.value = name);
+  /** Starts a history at `next`; nothing before it can be undone. */
+  function open(next: DesignSnapshot): void {
+    history.record(next);
+    history.clear();
+  }
+  /** Takes an edit; one made while this design is being saved stays, and waits for the next save. */
   function replace(next: DesignSnapshot): void {
-    if (busy.value || loading.value || access.busy.value) return;
+    if (loading.value || (access.busy.value && !busy.value)) return;
+    error.value = '';
     let checked: DesignSnapshot;
     try {
       checked = validateSnapshot(next);
       if (checked.kind !== kind) throw new Error('This file belongs in the other editor.');
-    } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Invalid design edit.'; return; }
-    if (snapshot.value) history.value = [...history.value.slice(-49), cloneSnapshot(snapshot.value)];
-    snapshot.value = checked;
-    future.value = [];
-    status.value = ''; error.value = '';
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Invalid design edit.';
+      return;
+    }
+    if (snapshot.value) {
+      if (isSameDesign(snapshot.value, checked)) return;
+      history.record(keepUnchangedPages(snapshot.value, checked));
+    } else open(checked);
+    status.value = '';
   }
   async function create(next: DesignSnapshot, name: string): Promise<boolean> {
     if (busy.value || loading.value || access.busy.value) return false;
-    if (dirty.value && !await requestConfirmation(t('Discard unsaved changes and create a new design?'))) return false;
+    if (dirty.value && !(await requestConfirmation(t('Discard unsaved changes and create a new design?'))))
+      return false;
     const checked = validateSnapshot(next);
-    if (checked.kind !== kind) { error.value = 'This file belongs in the other editor.'; return false; }
-    recovery.preserve(); changing = true; recoveryOrigin = null;
-    record.value = null; receipt.value = null;
-    snapshot.value = checked;
+    error.value = '';
+    if (checked.kind !== kind) {
+      error.value = 'This file belongs in the other editor.';
+      return false;
+    }
+    recovery.preserve();
+    changing = true;
+    recoveryOrigin = null;
+    record.value = null;
+    receipt.value = null;
+    open(checked);
     title.value = name;
-    baseline.value = '';
-    history.value = []; future.value = []; error.value = ''; status.value = 'New draft · not saved';
-    changing = false; recovery.capture(); return true;
+    saved.value = null;
+    status.value = 'New draft · not saved';
+    changing = false;
+    recovery.capture();
+    return true;
   }
   async function load(id: string): Promise<boolean> {
     if (loading.value || busy.value || access.busy.value) return false;
-    if (dirty.value && !await requestConfirmation(t('Discard unsaved changes and open this saved design?'))) return false;
-    loading.value = true; error.value = '';
+    if (dirty.value && !(await requestConfirmation(t('Discard unsaved changes and open this saved design?'))))
+      return false;
+    loading.value = true;
+    error.value = '';
     const result = await access.api.getDesign(organizationId, id, controller.signal);
     if (result.ok && result.value.kind === kind) {
-      recovery.preserve(); changing = true; recoveryOrigin = null;
-      record.value = result.value; receipt.value = { id: result.value.id, revision: result.value.revision };
-      snapshot.value = cloneSnapshot(result.value.snapshot);
+      recovery.preserve();
+      changing = true;
+      recoveryOrigin = null;
+      record.value = result.value;
+      receipt.value = { id: result.value.id, revision: result.value.revision };
       title.value = result.value.title;
-      baseline.value = serialize(); history.value = []; future.value = [];
-      status.value = t('Saved revision {revision}',{revision:result.value.revision}); changing = false;
+      open(cloneSnapshot(result.value.snapshot));
+      saved.value = { title: title.value, snapshot: snapshot.value! };
+      status.value = t('Saved revision {revision}', { revision: result.value.revision });
+      changing = false;
     } else if (!result.ok) error.value = failureMessage(result.failure);
     else error.value = 'This design belongs in the other editor.';
     loading.value = false;
@@ -90,42 +159,97 @@ export function useDesignDocument(access: AccessControls, organizationId: string
   }
   async function save(asCopy = false): Promise<void> {
     if (!snapshot.value || busy.value || loading.value || access.busy.value) return;
-    if (!title.value.trim()) { error.value = 'Give your design a name.'; return; }
-    const recoveryToken = recovery.checkpoint();
-    busy.value = true; error.value = ''; status.value = '';
-    const input = { kind, title: title.value.trim(), snapshot: cloneSnapshot(snapshot.value), expectedRevision: asCopy ? null : receipt.value?.revision ?? record.value?.revision ?? null };
+    error.value = '';
+    if (!title.value.trim()) {
+      error.value = 'Give your design a name.';
+      return;
+    }
+    recovery.checkpoint();
+    busy.value = true;
+    status.value = '';
+    const sent = snapshot.value;
+    const input = {
+      kind,
+      title: title.value.trim(),
+      snapshot: cloneSnapshot(sent),
+      expectedRevision: asCopy ? null : (receipt.value?.revision ?? record.value?.revision ?? null),
+    };
     try {
-      const result = await access.write((signal) => access.api.saveDesign(organizationId, asCopy ? null : receipt.value?.id ?? record.value?.id ?? null, input, signal), controller.signal);
+      const result = await access.write(
+        (signal) =>
+          access.api.saveDesign(
+            organizationId,
+            asCopy ? null : (receipt.value?.id ?? record.value?.id ?? null),
+            input,
+            signal,
+          ),
+        controller.signal,
+      );
       if (result.ok) {
         receipt.value = { id: result.value.id, revision: result.value.revision };
         status.value = t('Saved revision {revision}', { revision: result.value.revision });
-        loading.value = true;
+        onSaved();
         const current = await access.api.getDesign(organizationId, result.value.id, controller.signal);
-        loading.value = false;
-        if (!current.ok) { error.value = 'Saved successfully. The current view could not refresh. Your local edits are preserved.'; await list(); return; }
-        if (current.value.kind !== kind) { error.value = 'This design belongs in the other editor.'; return; }
-        changing = true; recoveryOrigin = null;
-        record.value = current.value; receipt.value = { id: current.value.id, revision: current.value.revision };
-        title.value = current.value.title;
-        snapshot.value = cloneSnapshot(current.value.snapshot);
-        baseline.value = serialize(); status.value = t('Saved revision {revision}',{revision:current.value.revision});
-        changing = false; recovery.saved(recoveryToken);
-        await list();
-      } else error.value = result.failure.status === 409
-        ? 'A newer revision exists. Your edits are retained. Save a copy, or open the saved design to reload.'
-        : failureMessage(result.failure);
-    } finally { busy.value = false; loading.value = false; }
+        if (!current.ok) {
+          error.value = 'Saved successfully. The current view could not refresh. Your local edits are preserved.';
+          return;
+        }
+        if (current.value.kind !== kind) {
+          error.value = 'This design belongs in the other editor.';
+          return;
+        }
+        changing = true;
+        recoveryOrigin = null;
+        record.value = current.value;
+        receipt.value = { id: current.value.id, revision: current.value.revision };
+        saved.value = settle(current.value, { title: input.title, snapshot: sent });
+        status.value = t('Saved revision {revision}', { revision: current.value.revision });
+        changing = false;
+        if (dirty.value) recovery.capture();
+        else recovery.saved(recovery.checkpoint());
+      } else
+        error.value =
+          result.failure.status === 409
+            ? 'A newer revision exists. Your edits are retained. Save a copy, or open the saved design to reload.'
+            : failureMessage(result.failure);
+    } finally {
+      busy.value = false;
+    }
   }
-  function undo(): void {
-    const previous = history.value.at(-1);
-    if (!previous || !snapshot.value || busy.value || loading.value || access.busy.value) return;
-    future.value = [...future.value, snapshot.value];
-    history.value = history.value.slice(0, -1); snapshot.value = previous;
+  /** Shows what the server saved where nothing changed since it was sent, and names the saved state. */
+  function settle(server: DesignDocument, sent: { title: string; snapshot: DesignSnapshot }) {
+    if (title.value.trim() === sent.title && sent.title !== server.title) title.value = server.title;
+    const local = snapshot.value ?? sent.snapshot;
+    const received = keepUnchangedPages(local, server.snapshot);
+    // The server answers with what was sent; a difference is shown, and can be undone like any edit.
+    if (isSameDesign(local, sent.snapshot) && !isSameDesign(local, received)) history.record(received);
+    // Spaces around a name are not saved; the field keeps the one just typed before the next word.
+    return { title: title.value.trim() === server.title ? title.value : server.title, snapshot: received };
   }
-  function redo(): void {
-    const next = future.value.at(-1);
-    if (!next || !snapshot.value || busy.value || loading.value || access.busy.value) return;
-    history.value = [...history.value, snapshot.value]; future.value = future.value.slice(0, -1); snapshot.value = next;
-  }
-  return { snapshot, title, record, receipt, documents, error, status, loading, listLoaded, busy, dirty, history, future, recovery, list, replace, create, load, save, undo, redo };
+  const travelHeld = () => busy.value || loading.value || access.busy.value;
+  const undo = (): boolean => !travelHeld() && history.undo();
+  const redo = (): boolean => !travelHeld() && history.redo();
+  return {
+    snapshot,
+    title: readonly(title),
+    record: shallowReadonly(record),
+    receipt: shallowReadonly(receipt),
+    error: readonly(error),
+    status: readonly(status),
+    loading: readonly(loading),
+    busy: readonly(busy),
+    dirty,
+    canUndo: tracked(() => history.canUndo),
+    canRedo: tracked(() => history.canRedo),
+    recovery,
+    rename,
+    fail,
+    replace,
+    create,
+    load,
+    save,
+    undo,
+    redo,
+  };
 }
+export type DesignDocumentControls = ReturnType<typeof useDesignDocument>;

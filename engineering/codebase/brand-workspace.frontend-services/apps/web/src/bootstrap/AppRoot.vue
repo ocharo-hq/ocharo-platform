@@ -13,10 +13,7 @@ import RouteFailure from '@/presentation/common/RouteFailure.vue';
 import { installDeskGuards } from './router/DeskGuards';
 import { ThemeStorageKey } from './theme';
 
-/**
- * Composes the colour mode, the cookie session boundary and the routed operator frame. A first address whose page code
- * could not load leaves nothing matched; its failure offers a reload, which fetches the current build.
- */
+/** Composes the colour mode, the session boundary and the routed frame; a failed first page offers a reload. */
 defineOptions({ name: 'AppRoot' });
 provideUiLocale();
 const access = useAccess();
@@ -33,7 +30,8 @@ function reload(): void {
     <FeedbackHost />
     <AuthProvider :strategy="access.strategy" :bridge="access.bridge"
       ><SessionGate :access="access"
-        ><RouterView v-if="route.matched.length" v-slot="{ Component }"><component :is="Component" :access="access" /></RouterView
+        ><RouterView v-if="route.matched.length" v-slot="{ Component }"
+          ><component :is="Component" :access="access" /></RouterView
         ><RouteFailure v-else @retry="reload" /></SessionGate
     ></AuthProvider>
   </ColorModeProvider>

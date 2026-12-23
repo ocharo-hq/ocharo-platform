@@ -1,5 +1,6 @@
-/** The Identity session Desk's BFF answers at `/api/identity/session`: the person, their active organization and its
- *  `desk:*` permissions, and the CSRF token unsafe requests carry. Signed out, every member but `authenticated` is empty. */
+import { hasStrings, isRecord } from '../WireGuards';
+
+/** Desk's session as the BFF answers it; signed out, every member but `authenticated` is empty. */
 export interface Session {
   authenticated: boolean;
   user: { id: string; email: string; displayName: string; phone?: string | null; picture?: string | null } | null;
@@ -43,6 +44,12 @@ export interface DraftInput {
   sourceNotes: string;
   mediaIds: string[];
 }
+/** Tells whether a value has every field of a draft's form. */
+export const isDraftInput = (value: unknown): value is DraftInput =>
+  isRecord(value) &&
+  hasStrings(value, ['brandId', 'title', 'caption', 'language', 'destination', 'sourceNotes']) &&
+  Array.isArray(value.mediaIds) &&
+  value.mediaIds.every((id) => typeof id === 'string');
 export interface DraftSummary {
   id: string;
   brandId: string;
@@ -72,21 +79,45 @@ export interface ManualExport {
 }
 export interface WorkspaceLocation {
   organizationId: string | null;
-  section: 'overview' | 'catalogue' | 'business-cards' | 'content' | 'brands' | 'media' | 'products' | 'sourcing' | 'events' | 'integrations' | 'system';
+  section:
+    | 'overview'
+    | 'catalogue'
+    | 'business-cards'
+    | 'content'
+    | 'brands'
+    | 'media'
+    | 'products'
+    | 'sourcing'
+    | 'events'
+    | 'integrations'
+    | 'system';
   draftId: string | null;
 }
 
-/**
- * Resolves only the product's known document routes. Sourcing reads its own views from the segments after
- * its section: `readSourcingAddress`. Events lives in its own app; its address only redirects there.
- */
+/** Resolves Desk's document routes only; Sourcing reads its own views with `readSourcingAddress`. */
 export function readWorkspaceLocation(pathname: string): WorkspaceLocation {
   const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 1 && parts[0] === 'catalogue') return { organizationId: null, section: 'catalogue', draftId: null };
+  if (parts.length === 1 && parts[0] === 'catalogue')
+    return { organizationId: null, section: 'catalogue', draftId: null };
   if (parts[0] === 'system') return { organizationId: null, section: 'system', draftId: null };
   const organizationId = parts[0] === 'organizations' && /^[0-9a-f-]{36}$/i.test(parts[1] ?? '') ? parts[1]! : null;
   if (parts[2] === 'sourcing') return { organizationId, section: 'sourcing', draftId: null };
   if (parts[2] === 'events') return { organizationId, section: 'events', draftId: null };
-  const section = parts[2] === 'products' ? 'products' : parts[2] === 'integrations' ? 'integrations' : parts[2] === 'media' ? 'media' : parts[2] === 'brands' ? 'brands' : parts[2] === 'catalogue' ? 'catalogue' : parts[2] === 'business-cards' ? 'business-cards' : parts[2] === 'content' || parts[2] === 'drafts' ? 'content' : 'overview';
+  const section =
+    parts[2] === 'products'
+      ? 'products'
+      : parts[2] === 'integrations'
+        ? 'integrations'
+        : parts[2] === 'media'
+          ? 'media'
+          : parts[2] === 'brands'
+            ? 'brands'
+            : parts[2] === 'catalogue'
+              ? 'catalogue'
+              : parts[2] === 'business-cards'
+                ? 'business-cards'
+                : parts[2] === 'content' || parts[2] === 'drafts'
+                  ? 'content'
+                  : 'overview';
   return { organizationId, section, draftId: organizationId && parts[2] === 'drafts' ? (parts[3] ?? null) : null };
 }

@@ -11,6 +11,8 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "typecheck": "vue-tsc --noEmit && node scripts/check-sfc.mjs",
+    "format": "prettier --write src tests scripts *.ts *.mjs *.json index.html",
+    "format:check": "prettier --check src tests scripts *.ts *.mjs *.json index.html",
     "lint": "eslint src tests scripts *.ts *.mjs",
     "test": "vitest run",
     "preview": "vite preview"
@@ -32,6 +34,7 @@
     "eslint": "^10.0.0",
     "eslint-plugin-vue": "^10.0.0",
     "jsdom": "^26.1.0",
+    "prettier": "3.9.9",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.0.0",

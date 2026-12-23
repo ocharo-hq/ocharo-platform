@@ -1,126 +1,211 @@
 <script setup lang="ts">
-import DeskSelect from '@/presentation/common/DeskSelect.vue';
-import SourceDirectoryPanel from '../SourceDirectoryPanel.vue';
-import { useErrorToast } from '@/application/common/hooks/UseFeedback';
-import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
-import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
-import { formatDeskDate } from '@/domain/common/DeskDates';
 import { computed, onScopeDispose, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
-import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
-import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
+import { Field } from '@wod-sdk-beta/fe/presentation/forms';
+
+import type { AccessControls } from '@/application/common/hooks/UseAccess';
+import { useCreativeImports } from '@/application/common/hooks/UseCreativeImports';
 import { useOcharoApps } from '@/application/common/hooks/UseOcharoApps';
-import type { CreativeImport, Product } from '@/domain/common/models/Commerce';
-import { useCommerce } from '@/application/common/hooks/UseCommerce';
+import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
+import { formatDeskDate } from '@/domain/common/DeskDates';
+import { deskSectionPath } from '@/domain/common/DeskSections';
+import { mediaImage } from '@/domain/common/StoredImages';
+import ContentSkeleton from '@/presentation/common/ContentSkeleton.vue';
+import DeskSelect from '@/presentation/common/DeskSelect.vue';
+import ThumbnailImage from '@/presentation/common/ThumbnailImage.vue';
+
+import SourceDirectoryPanel from '../SourceDirectoryPanel.vue';
 
 const { t, uiLocale } = useUiLocale();
 
+/** Opens the connected apps and takes in the images Studio exports, unreviewed. */
 defineOptions({ name: 'IntegrationsPage' });
 const props = defineProps<{ access: AccessControls; workspace: WorkspaceControls }>();
-const api = useCommerce(props.access);
-const controller = new AbortController();
 const connectedKeys = ['studio', 'marketing', 'editorial'];
-const apps = useOcharoApps().filter(app => connectedKeys.includes(app.key));
-const error = ref('');
-useErrorToast(error);
-let loadedBrand = '';
-const brandId = ref('');
-const imports = ref<CreativeImport[]>([]);
-const loading = ref(false);
-const hasLoaded = ref(false);
-const products = ref<Product[]>([]);
+const apps = useOcharoApps().filter((app) => connectedKeys.includes(app.key));
+const { brandId, imports, products, hasLoaded, loading, importing, refusal, clearRefusal, refresh, importPackage } =
+  useCreativeImports(props.access, props.workspace);
 const productId = ref('');
 const manifestFile = ref<File | null>(null);
 const imageFile = ref<File | null>(null);
-const importing = ref(false);
 const message = ref('');
+/** Renews the two file inputs, whose choice only the browser can clear. */
 const fileSelection = ref(0);
-let loadSequence = 0;
 const blocked = computed(() => props.access.busy.value || importing.value);
-watch(() => manifestFile.value !== null || imageFile.value !== null, dirty => props.access.setDirty(dirty), { flush: 'sync' });
-onScopeDispose(() => { controller.abort(); props.access.setDirty(false); });
-watch(() => props.workspace.brands.value, brands => {
-  if (!brandId.value && brands?.length) brandId.value = brands[0]!.id;
-}, { immediate: true });
-watch(brandId, () => void loadImports(), { immediate: true });
-async function loadImports(): Promise<void> {
-  const organization = props.workspace.organization.value?.id;
-  if (!organization || !brandId.value) return;
-  const selected = brandId.value;
-  const sequence = ++loadSequence;
-  loading.value = true;
-  if (loadedBrand !== selected) { imports.value = []; products.value = []; productId.value = ''; loadedBrand = selected; hasLoaded.value = false; }
-  const [result, draft] = await Promise.all([api.imports(organization, selected, controller.signal), api.get(organization, selected, controller.signal)]);
-  if (controller.signal.aborted || sequence !== loadSequence) return;
-  loading.value = false;
-  if (draft.ok) products.value = draft.value?.snapshot.products ?? [];
-  else error.value = failureMessage(draft.failure);
-  if (!products.value.some(item => item.document.id === productId.value)) productId.value = '';
-  if (result.ok) { imports.value = result.value; hasLoaded.value = true; }
-  else error.value = failureMessage(result.failure);
-}
+watch(
+  () => manifestFile.value !== null || imageFile.value !== null,
+  (dirty) => props.access.setDirty(dirty),
+  { flush: 'sync' },
+);
+onScopeDispose(() => props.access.setDirty(false));
+watch(products, (items) => {
+  if (!items.some((item) => item.document.id === productId.value)) productId.value = '';
+});
 function selectFile(event: Event, kind: 'manifest' | 'image'): void {
   const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-  if (kind === 'manifest') manifestFile.value = file; else imageFile.value = file;
+  if (kind === 'manifest') manifestFile.value = file;
+  else imageFile.value = file;
   message.value = '';
+  clearRefusal();
 }
 async function importFiles(): Promise<void> {
-  const organization = props.workspace.organization.value?.id;
-  if (!organization || !brandId.value || !manifestFile.value || !imageFile.value || blocked.value) return;
-  importing.value = true;
-  error.value = '';
-
-  try {
-    await api.importPackage(props.workspace, organization, brandId.value, productId.value || null, manifestFile.value, imageFile.value, controller.signal);
-    if (controller.signal.aborted) return;
-    await loadImports();
-    manifestFile.value = null; imageFile.value = null; fileSelection.value += 1;
-    message.value = 'Studio image imported for review. Attach it from Media to a product, then review its provenance before publication.';
-  } catch {
-    if (!controller.signal.aborted) {
-      error.value = 'The Studio import could not complete.';
-    }
-  }
-  finally { importing.value = false; }
+  if (!brandId.value || !manifestFile.value || !imageFile.value || blocked.value) return;
+  message.value = '';
+  if (!(await importPackage(productId.value || null, manifestFile.value, imageFile.value))) return;
+  manifestFile.value = null;
+  imageFile.value = null;
+  fileSelection.value += 1;
+  message.value =
+    'Studio image imported for review. Attach it from Media to a product, then review its provenance before publication.';
 }
 </script>
 
 <template>
   <section class="space-y-7">
-    <header><h1 class="sr-only">{{ t("Integrations") }}</h1><p class="max-w-2xl text-muted-foreground">{{ t("Open an Ocharo app. Each app signs you in through Ocharo's Identity.") }}</p></header>
+    <header>
+      <h1 class="sr-only">{{ t('Integrations') }}</h1>
+      <p class="max-w-2xl text-muted-foreground">
+        {{ t("Open an Ocharo app. Each app signs you in through Ocharo's Identity.") }}
+      </p>
+    </header>
 
     <SourceDirectoryPanel />
 
     <p v-if="message" role="status" class="rounded-lg bg-muted p-4 text-sm">{{ t(message) }}</p>
     <div class="grid gap-5 lg:grid-cols-3">
       <article v-for="app in apps" :key="app.key" class="workspace-card flex flex-col gap-4 p-6">
-        <h2 class="text-xl font-semibold">{{ t(app.label) }}</h2><p class="flex-1 text-sm text-muted-foreground">{{ t(app.summary) }}</p>
-        <p class="text-xs text-muted-foreground">{{ workspace.organization.value?.name }} · {{ t(workspace.organization.value?.role ?? '') }}</p>
-        <Button as-child><a :href="app.url">{{ t('Open {name}', { name: t(app.label) }) }}</a></Button>
+        <h2 class="text-xl font-semibold">{{ t(app.label) }}</h2>
+        <p class="flex-1 text-sm text-muted-foreground">{{ t(app.summary) }}</p>
+        <p class="text-xs text-muted-foreground">
+          {{ workspace.organization.value?.name }} · {{ t(workspace.organization.value?.role ?? '') }}
+        </p>
+        <Button as-child
+          ><a :href="app.url">{{ t('Open {name}', { name: t(app.label) }) }}</a></Button
+        >
       </article>
     </div>
-    <p v-if="!apps.length" role="status" class="workspace-card p-5">{{ t("Connected apps are available from the configured local Ocharo workspace.") }}</p>
+    <p v-if="!apps.length" role="status" class="workspace-card p-5">
+      {{ t('Connected apps are available from the configured local Ocharo workspace.') }}
+    </p>
     <section class="space-y-4 border-t border-border pt-6">
-      <div class="flex flex-wrap items-end justify-between gap-4"><div><h2 class="text-xl font-semibold">{{ t("Creative imports") }}</h2><p class="mt-1 text-sm text-muted-foreground">{{ t("Studio renders arrive as unreviewed images. Review their source and rights before adding them to your catalogue.") }}</p></div>
-        <Button variant="outline" :is-disabled="blocked||loading||!brandId" :is-loading="loading" @click="loadImports">{{t("Refresh")}}</Button><label>{{ t("Brand") }}<DeskSelect v-model="brandId" :disabled="blocked" class="mt-2" :label="t('Brand')" :options="[({ value: '' as const, label: (t('Choose a brand')) }), ...(workspace.brands.value ?? []).map(brand => ({ value: brand.id, label: (brand.name) }))]" /></label>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-semibold">{{ t('Creative imports') }}</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{
+              t(
+                'Studio renders arrive as unreviewed images. Review their source and rights before adding them to your catalogue.',
+              )
+            }}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          :is-disabled="blocked || loading || !brandId"
+          :is-loading="loading"
+          @click="refresh"
+          >{{ t('Refresh') }}</Button
+        >
+        <Field :label="t('Brand')" class="min-w-48">
+          <DeskSelect
+            v-model="brandId"
+            :disabled="blocked"
+            :label="t('Brand')"
+            :options="[
+              { value: '', label: t('Choose a brand') },
+              ...(workspace.brands.value ?? []).map((brand) => ({ value: brand.id, label: brand.name })),
+            ]"
+          />
+        </Field>
       </div>
-      <form v-if="workspace.canEdit.value && brandId" class="workspace-card grid gap-4 p-5 sm:grid-cols-2" @submit.prevent="importFiles">
-        <label class="flex min-w-0 flex-col gap-2">{{ t("Studio manifest") }}<input :key="`manifest-${fileSelection}`" type="file" accept="application/json,.json" :disabled="blocked" class="block w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm file:mr-3" @change="selectFile($event, 'manifest')" /></label>
-        <label class="flex min-w-0 flex-col gap-2">{{ t("Exported image") }}<input :key="`image-${fileSelection}`" type="file" accept="image/png,image/jpeg" :disabled="blocked" class="block w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm file:mr-3" @change="selectFile($event, 'image')" /></label>
-        <label>{{ t("Product (optional)") }}<DeskSelect v-model="productId" :disabled="blocked" class="mt-2" :label="t('Product (optional)')" :options="[({ value: '' as const, label: (t('Assign during review')) }), ...(products).map(product => ({ value: product.document.id, label: (product.document.locales.en.name || product.document.id) }))]" /></label>
-        <div class="flex items-end"><Button type="submit" :is-disabled="blocked || !manifestFile || !imageFile">{{ t(importing ? 'Importing…' : 'Import Studio image') }}</Button></div>
-        <p class="text-xs text-muted-foreground sm:col-span-2">{{ t("Choose both files downloaded by Studio. The image fingerprint must match. Studio's author submission does not approve catalogue publication.") }}</p>
+      <form
+        v-if="workspace.canEdit.value && brandId"
+        class="workspace-card grid gap-4 p-5 sm:grid-cols-2"
+        @submit.prevent="importFiles"
+      >
+        <label class="flex min-w-0 flex-col gap-2"
+          >{{ t('Studio manifest')
+          }}<input
+            :key="`manifest-${fileSelection}`"
+            type="file"
+            accept="application/json,.json"
+            :disabled="blocked"
+            class="block w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm file:mr-3"
+            @change="selectFile($event, 'manifest')"
+        /></label>
+        <label class="flex min-w-0 flex-col gap-2"
+          >{{ t('Exported image')
+          }}<input
+            :key="`image-${fileSelection}`"
+            type="file"
+            accept="image/png,image/jpeg"
+            :disabled="blocked"
+            class="block w-full min-w-0 rounded-lg border border-border bg-background p-3 text-sm file:mr-3"
+            @change="selectFile($event, 'image')"
+        /></label>
+        <Field :label="t('Product (optional)')">
+          <DeskSelect
+            v-model="productId"
+            :disabled="blocked"
+            :label="t('Product (optional)')"
+            :options="[
+              { value: '', label: t('Assign during review') },
+              ...products.map((product) => ({
+                value: product.document.id,
+                label: product.document.locales.en.name || product.document.id,
+              })),
+            ]"
+          />
+        </Field>
+        <div class="flex items-end">
+          <Button type="submit" :is-disabled="blocked || !manifestFile || !imageFile">{{
+            t(importing ? 'Importing…' : 'Import Studio image')
+          }}</Button>
+        </div>
+        <p v-if="refusal" role="alert" class="form-error sm:col-span-2">{{ t(refusal) }}</p>
+        <p class="text-xs text-muted-foreground sm:col-span-2">
+          {{
+            t(
+              "Choose both files downloaded by Studio. The image fingerprint must match. Studio's author submission does not approve catalogue publication.",
+            )
+          }}
+        </p>
       </form>
-      <ContentSkeleton v-if="loading&&!hasLoaded" variant="imports" :cards="2" :label="t('Loading creative imports…')"/>
-      <p v-else-if="!hasLoaded" role="status" class="query-label">{{t("Content unavailable. Try refreshing.")}}</p>
-      <p v-else-if="!imports.length" class="empty-state">{{ t("No Studio renders have been imported for this brand.") }}</p>
-      <div v-else :aria-busy="loading" class="grid gap-4 sm:grid-cols-2"><article v-for="item in imports" :key="item.id" class="workspace-card space-y-3 p-5">
-        <img :src="`/api/organizations/${workspace.organization.value!.id}/media/${item.input.derivative.mediaId}/content`" :alt="t('Unreviewed Studio visualization')" class="h-48 w-full rounded-lg bg-muted object-contain"/>
-        <h3 class="font-semibold">{{ item.input.productId || t('Unassigned render') }}</h3><p class="text-sm">{{ t(item.status) }} · {{ formatDeskDate(item.createdAt, uiLocale) }}</p>
-        <p class="text-xs text-muted-foreground">{{ t("Look") }} {{ item.input.source.lookId }} {{ t("· Revision") }} {{ item.input.source.revision }}</p>
-        <p class="text-sm">{{ item.input.assetReleases.length }} {{ t("asset releases ·") }} {{ item.input.materials.length }} {{ t("materials recorded") }}</p>
-        <Button variant="outline" size="sm" @click="access.navigate(`/organizations/${workspace.organization.value!.id}/products`)">{{ t("Review in Products") }}</Button>
-      </article></div>
+      <ContentSkeleton
+        v-if="loading && !hasLoaded"
+        variant="imports"
+        :cards="2"
+        :label="t('Loading creative imports…')"
+      />
+      <p v-else-if="!hasLoaded" role="status" class="query-label">{{ t('Content unavailable. Try refreshing.') }}</p>
+      <p v-else-if="!imports.length" class="empty-state">
+        {{ t('No Studio renders have been imported for this brand.') }}
+      </p>
+      <div v-else :aria-busy="loading" class="grid gap-4 sm:grid-cols-2">
+        <article v-for="item in imports" :key="item.id" class="workspace-card space-y-3 p-5">
+          <ThumbnailImage
+            :image="mediaImage(workspace.organization.value!.id, item.input.derivative.mediaId)"
+            :alt="t('Unreviewed Studio visualization')"
+            class="h-48 w-full rounded-lg bg-muted object-contain"
+          />
+          <h3 class="font-semibold">{{ item.input.productId || t('Unassigned render') }}</h3>
+          <p class="text-sm">{{ t(item.status) }} · {{ formatDeskDate(item.createdAt, uiLocale) }}</p>
+          <p class="text-xs text-muted-foreground">
+            {{ t('Look') }} {{ item.input.source.lookId }} {{ t('· Revision') }} {{ item.input.source.revision }}
+          </p>
+          <p class="text-sm">
+            {{ item.input.assetReleases.length }} {{ t('asset releases ·') }} {{ item.input.materials.length }}
+            {{ t('materials recorded') }}
+          </p>
+          <Button as-child variant="outline" size="sm"
+            ><RouterLink :to="deskSectionPath(workspace.organization.value!.id, 'products')">{{
+              t('Review in Products')
+            }}</RouterLink></Button
+          >
+        </article>
+      </div>
     </section>
   </section>
 </template>

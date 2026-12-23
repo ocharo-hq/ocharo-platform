@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 
-import { resolveConfirmation } from '@/application/common/hooks/UseFeedback';
+import { confirmation, feedbackBus, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 import { useAccess, type AccessControls } from '@/application/common/hooks/UseAccess';
 
 import { installDeskGuards } from '@/bootstrap/router/DeskGuards';
@@ -45,6 +45,8 @@ beforeEach(async () => {
 afterEach(() => {
   resolveConfirmation(false);
   wrapper?.unmount();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
 
@@ -73,15 +75,65 @@ describe('in-document navigation guard', () => {
     expect(access.dirty.value).toBe(false);
   });
 
-  it('holds the page while a write is pending', async () => {
+  it('holds the page while a write is pending and says so', async () => {
+    const notify = vi.spyOn(feedbackBus, 'notify');
     let finish!: () => void;
-    const pending = access.write<void>(() => new Promise((resolve) => { finish = () => resolve(ResultExtensions.ok(undefined)); }));
+    const pending = access.write<void>(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(ResultExtensions.ok(undefined));
+        }),
+    );
     await router.push(`/organizations/${ORG}/media`);
     expect(router.currentRoute.value.path).toBe(`/organizations/${ORG}/brands`);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tone: 'info', title: 'Finishing your upload or save' }),
+    );
     finish();
     await pending;
     await router.push(`/organizations/${ORG}/media`);
     expect(router.currentRoute.value.path).toBe(`/organizations/${ORG}/media`);
+    expect(notify).toHaveBeenCalledOnce();
+  });
+
+  it('moves while the session is rechecked in the background', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    window.dispatchEvent(new Event('focus'));
+    expect(access.rechecking.value).toBe(true);
+    await router.push(`/organizations/${ORG}/media`);
+    expect(router.currentRoute.value.path).toBe(`/organizations/${ORG}/media`);
+  });
+
+  it('lets a move inside the same address through without asking, even beside a pending write', async () => {
+    const notify = vi.spyOn(feedbackBus, 'notify');
+    access.setDirty(true);
+    let finish!: () => void;
+    const pending = access.write<void>(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(ResultExtensions.ok(undefined));
+        }),
+    );
+    await router.push(`/organizations/${ORG}/brands#app-shell-main`);
+    expect(router.currentRoute.value.hash).toBe('#app-shell-main');
+    expect(confirmation.value).toBeNull();
+    expect(access.dirty.value).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+    finish();
+    await pending;
+  });
+
+  it('still asks when the query changes along with the fragment', async () => {
+    access.setDirty(true);
+    const move = router.push(`/organizations/${ORG}/brands?view=all#app-shell-main`);
+    await flushPromises();
+    expect(confirmation.value).not.toBeNull();
+    resolveConfirmation(false);
+    await move;
+    expect(router.currentRoute.value.fullPath).toBe(`/organizations/${ORG}/brands`);
   });
 
   it('replaces the document to reach another organization, so no private state crosses it', async () => {

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref } from 'vue';
+import { onBeforeUnmount, readonly, ref } from 'vue';
 
 import { buildIdentityApi } from '@/integration/common/BuildIdentityApi';
 
@@ -12,12 +12,13 @@ export function useBuildIdentity() {
     const current = ++generation;
     backendVersion.value = 'Checking…';
     const result = await buildIdentityApi.getVersion(controller.signal);
-    if (!controller.signal.aborted && current === generation) backendVersion.value = result.ok ? result.value : 'Unavailable';
+    if (!controller.signal.aborted && current === generation)
+      backendVersion.value = result.ok ? result.value : 'Unavailable';
   }
   /** The API's version for the frame's badge; a failed read answers nothing, so the badge keeps its last answer. */
   async function readRunningVersion(): Promise<string | null> {
     const result = await buildIdentityApi.getVersion(controller.signal);
     return result.ok ? result.value : null;
   }
-  return { backendVersion, refresh, readRunningVersion };
+  return { backendVersion: readonly(backendVersion), refresh, readRunningVersion };
 }

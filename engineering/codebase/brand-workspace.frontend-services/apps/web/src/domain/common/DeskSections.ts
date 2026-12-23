@@ -24,20 +24,45 @@ export interface DeskSectionEntry {
   readonly group: DeskSectionGroup;
   /** Shown in the phone's bottom bar; every other section opens from More. */
   readonly onPhoneBar: boolean;
-  /** Set when the section lives in another Ocharo app: the item links to that app's address, and is hidden while it is unset. */
+  /** Set for a section of another Ocharo app: it links there, and is hidden while that address is unset. */
   readonly app?: OcharoAppKey;
 }
 
 /** Every Desk section in sidebar order. The phone's bottom bar takes the four marked ones, then More. */
 export const DeskSections: readonly DeskSectionEntry[] = [
   { id: 'overview', label: 'Overview', shortLabel: 'Overview', group: DeskSectionGroup.Home, onPhoneBar: false },
-  { id: 'events', label: 'Events', shortLabel: 'Events', group: DeskSectionGroup.Operations, onPhoneBar: true, app: 'events' },
+  {
+    id: 'events',
+    label: 'Events',
+    shortLabel: 'Events',
+    group: DeskSectionGroup.Operations,
+    onPhoneBar: true,
+    app: 'events',
+  },
   { id: 'sourcing', label: 'Sourcing', shortLabel: 'Sourcing', group: DeskSectionGroup.Operations, onPhoneBar: true },
-  { id: 'products', label: 'Products & releases', shortLabel: 'Products', group: DeskSectionGroup.Products, onPhoneBar: true },
-  { id: 'catalogue', label: 'Catalogues', shortLabel: 'Catalogues', group: DeskSectionGroup.Products, onPhoneBar: false },
+  {
+    id: 'products',
+    label: 'Products & releases',
+    shortLabel: 'Products',
+    group: DeskSectionGroup.Products,
+    onPhoneBar: true,
+  },
+  {
+    id: 'catalogue',
+    label: 'Catalogues',
+    shortLabel: 'Catalogues',
+    group: DeskSectionGroup.Products,
+    onPhoneBar: false,
+  },
   { id: 'media', label: 'Media', shortLabel: 'Media', group: DeskSectionGroup.Products, onPhoneBar: true },
   { id: 'brands', label: 'Brands', shortLabel: 'Brands', group: DeskSectionGroup.Brand, onPhoneBar: false },
-  { id: 'business-cards', label: 'Business cards', shortLabel: 'Cards', group: DeskSectionGroup.Brand, onPhoneBar: false },
+  {
+    id: 'business-cards',
+    label: 'Business cards',
+    shortLabel: 'Cards',
+    group: DeskSectionGroup.Brand,
+    onPhoneBar: false,
+  },
   { id: 'content', label: 'Content', shortLabel: 'Content', group: DeskSectionGroup.Brand, onPhoneBar: false },
   { id: 'integrations', label: 'Connected apps', shortLabel: 'Apps', group: DeskSectionGroup.Admin, onPhoneBar: false },
   { id: 'system', label: 'System', shortLabel: 'System', group: DeskSectionGroup.Admin, onPhoneBar: false },

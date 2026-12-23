@@ -1,8 +1,7 @@
 @import 'tailwindcss';
 @import '@wod-sdk-beta/fe/styles.css';
 
-/* The fe SDK's Ocharo theme (Ink and Raspberry / Neutral graphite), its ambient backdrop and its frame glass, applied
-   by `theme-ocharo` on <html> (index.html) with `dark` from the colour-mode provider. After styles.css, so it wins. */
+/* The SDK's Ocharo theme, backdrop and frame glass (`theme-ocharo` on <html>); it follows styles.css, so it wins. */
 @import '@wod-sdk-beta/fe/themes.css';
 @source '../../node_modules/@wod-sdk-beta/fe/dist';
 
@@ -11,8 +10,7 @@
 }
 
 @layer base {
-  /* The frame's main region scrolls; the document never does, so the canvas only needs the page colour for
-     overscroll and the first paint. */
+  /* The frame's main region scrolls, never the document: this colour is only overscroll and first paint. */
   html {
     background-color: var(--color-background);
   }
@@ -51,9 +49,6 @@
   .form-error {
     @apply text-sm leading-6 text-destructive;
   }
-  .native-select {
-    @apply min-h-10 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:outline-2 focus:outline-primary disabled:opacity-60;
-  }
   button,
   a,
   input,
@@ -67,23 +62,37 @@
   .brand-mark span {
     @apply -ml-0.5 text-primary-soft;
   }
-  .step-number {
-    @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-primary;
-  }
   .oc-mark {
     @apply grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-lg font-bold leading-none tracking-tight text-primary-foreground;
   }
   .oc-app-icon {
     @apply grid size-9 shrink-0 place-items-center rounded-[10px] border border-primary/10 bg-primary-soft/70 text-primary-soft-foreground;
   }
-  .skip-link {
-    @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3 focus:outline-2 focus:outline-primary;
-  }
 }
 
 @import './editor.css';
 
-.query-region { min-height: 18rem; }
-.query-label { min-height: 18rem; display: grid; place-content: center; padding: 1.5rem; text-align: center; font-size: .875rem; color: var(--color-muted-foreground); }
-.editor-prompt { border: 1px dashed var(--color-border); border-radius: 1rem; padding: 2rem; font-size: .875rem; color: var(--color-muted-foreground); }
-@media (prefers-reduced-motion: reduce) { .animate-pulse { animation: none; } }
+.query-region {
+  min-height: 18rem;
+}
+.query-label {
+  min-height: 18rem;
+  display: grid;
+  place-content: center;
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-muted-foreground);
+}
+.editor-prompt {
+  border: 1px dashed var(--color-border);
+  border-radius: 1rem;
+  padding: 2rem;
+  font-size: 0.875rem;
+  color: var(--color-muted-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse {
+    animation: none;
+  }
+}

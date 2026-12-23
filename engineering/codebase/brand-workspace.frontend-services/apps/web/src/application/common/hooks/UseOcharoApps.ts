@@ -10,7 +10,12 @@ import {
   type InferConfig,
 } from '@wod-sdk-beta/fe/foundation/config';
 
-import { ocharoApps, type OcharoApp, type OcharoAppAddresses, type OcharoAppKey } from '@/domain/common/models/OcharoApps';
+import {
+  ocharoApps,
+  type OcharoApp,
+  type OcharoAppAddresses,
+  type OcharoAppKey,
+} from '@/domain/common/models/OcharoApps';
 import { runtimeConfigApi, type RuntimeConfigValues } from '@/integration/common/RuntimeConfigApi';
 
 import { notifyError } from './UseFeedback';
@@ -18,19 +23,33 @@ import { notifyError } from './UseFeedback';
 /** The build reads every key under this prefix: `OCHARO_DESK_URL` is `VITE_OCHARO_DESK_URL` there. */
 export const BuildTimePrefix = 'VITE_';
 
-/** Every app address Desk reads, keyed as `/api/runtime-config` serves it; each default is the local-run address. */
+/** Every app address Desk reads, keyed as `/api/runtime-config` serves it; another app without one leaves the menu. */
 export const OcharoAppsConfigSchema = {
-  OCHARO_DESK_URL: url({ default: 'https://localhost:8264/' }),
-  OCHARO_CATALOGUE_URL: url({ default: 'https://localhost:8282/catalogues' }),
-  OCHARO_STUDIO_URL: url({ default: 'https://localhost:8262/studio' }),
-  OCHARO_MARKETING_URL: url({ default: 'https://localhost:8358/' }),
-  OCHARO_EDITORIAL_URL: url({ default: 'https://localhost:8284/studio/' }),
-  OCHARO_BRAND_URL: url({ default: 'https://localhost:8288/' }),
-  OCHARO_ATLAS_URL: url({ default: 'https://localhost:8284/atlas/' }),
-  OCHARO_WEAR_URL: url({ default: 'https://localhost:8284/wear/' }),
-  OCHARO_BLOG_URL: url({ default: 'https://localhost:8284/' }),
-  OCHARO_EVENTS_URL: url({ default: 'https://localhost:8292/' }),
+  OCHARO_DESK_URL: url({ required: false }),
+  OCHARO_CATALOGUE_URL: url({ required: false }),
+  OCHARO_STUDIO_URL: url({ required: false }),
+  OCHARO_MARKETING_URL: url({ required: false }),
+  OCHARO_EDITORIAL_URL: url({ required: false }),
+  OCHARO_BRAND_URL: url({ required: false }),
+  OCHARO_ATLAS_URL: url({ required: false }),
+  OCHARO_WEAR_URL: url({ required: false }),
+  OCHARO_BLOG_URL: url({ required: false }),
+  OCHARO_EVENTS_URL: url({ required: false }),
 } satisfies ConfigSchema;
+
+/** @internal Where each app runs on a developer's machine; a production build names none of these. */
+const LocalRunAddresses: Readonly<Record<keyof typeof OcharoAppsConfigSchema, string>> = {
+  OCHARO_DESK_URL: 'https://localhost:8264/',
+  OCHARO_CATALOGUE_URL: 'https://localhost:8282/catalogues',
+  OCHARO_STUDIO_URL: 'https://localhost:8262/studio',
+  OCHARO_MARKETING_URL: 'https://localhost:8358/',
+  OCHARO_EDITORIAL_URL: 'https://localhost:8284/studio/',
+  OCHARO_BRAND_URL: 'https://localhost:8288/',
+  OCHARO_ATLAS_URL: 'https://localhost:8284/atlas/',
+  OCHARO_WEAR_URL: 'https://localhost:8284/wear/',
+  OCHARO_BLOG_URL: 'https://localhost:8284/',
+  OCHARO_EVENTS_URL: 'https://localhost:8292/',
+};
 
 /** The resolved app addresses, one per schema key. */
 export type OcharoAppsConfig = InferConfig<typeof OcharoAppsConfigSchema>;
@@ -51,7 +70,7 @@ const AppKeys: Readonly<Record<keyof OcharoAppsConfig, OcharoAppKey>> = {
 
 /** What the operator is told when startup could not use every source or value. */
 export const OcharoAppsProblem = {
-  Unavailable: 'Ocharo app links could not be loaded, so the app menu uses the built-in addresses.',
+  Unavailable: 'Ocharo app links could not be loaded, so the app menu may leave some apps out.',
   Rejected: 'Some Ocharo app links are misconfigured, so the app menu leaves them out.',
 } as const;
 
@@ -66,7 +85,9 @@ export interface OcharoAppsStartup {
 
 /** The runtime source: the served settings under the build prefix, so one lookup key reads every source. */
 export function runtimeConfigSource(values: RuntimeConfigValues): ConfigSource {
-  return staticSource(Object.fromEntries(Object.entries(values).map(([key, value]) => [`${BuildTimePrefix}${key}`, value])));
+  return staticSource(
+    Object.fromEntries(Object.entries(values).map(([key, value]) => [`${BuildTimePrefix}${key}`, value])),
+  );
 }
 
 /** Resolves every address, earlier sources first; throws one `ConfigError` naming each malformed value. */
@@ -74,9 +95,10 @@ export function resolveOcharoAppsConfig(sources: readonly ConfigSource[]): Ochar
   return defineConfig(OcharoAppsConfigSchema, { sources, prefix: BuildTimePrefix });
 }
 
-/** @internal Maps resolved keys onto menu destinations. */
+/** @internal Maps resolved keys onto menu destinations; Desk without an address stands where it already runs. */
 function toAddresses(config: Readonly<Record<string, unknown>>): OcharoAppAddresses {
-  const addresses: Partial<Record<OcharoAppKey, string>> = {};
+  const { origin, protocol } = window.location;
+  const addresses: Partial<Record<OcharoAppKey, string>> = protocol === 'https:' ? { desk: `${origin}/` } : {};
   for (const [key, app] of Object.entries(AppKeys)) {
     const value = config[key];
     if (typeof value === 'string') addresses[app] = value;
@@ -85,7 +107,10 @@ function toAddresses(config: Readonly<Record<string, unknown>>): OcharoAppAddres
 }
 
 /** @internal Resolves the addresses; a malformed value leaves its app out instead of yielding to a lower source. */
-function resolveAddresses(sources: readonly ConfigSource[]): { addresses: OcharoAppAddresses; error: ConfigError | null } {
+function resolveAddresses(sources: readonly ConfigSource[]): {
+  addresses: OcharoAppAddresses;
+  error: ConfigError | null;
+} {
   try {
     return { addresses: toAddresses(resolveOcharoAppsConfig(sources)), error: null };
   } catch (error) {
@@ -96,17 +121,29 @@ function resolveAddresses(sources: readonly ConfigSource[]): { addresses: Ocharo
   }
 }
 
-/** Reads the served settings once, then resolves every address over the build-time values and local defaults. */
-export async function loadOcharoApps(signal: AbortSignal = new AbortController().signal): Promise<OcharoAppsStartup> {
-  const runtime = await runtimeConfigApi.get(signal);
+/** @internal The sources under the served settings: build-time values, then, in development, local-run addresses. */
+function buildSources(): ConfigSource[] {
   // Desk hands the SDK its own `import.meta.env`: Vite inlines the `VITE_` values only in app modules.
   const buildTime = importMetaEnvSource(import.meta.env);
-  const sources = runtime.ok ? [runtimeConfigSource(runtime.value), buildTime] : [buildTime];
+  return import.meta.env.DEV ? [buildTime, runtimeConfigSource(LocalRunAddresses)] : [buildTime];
+}
+
+/** Reads the served settings once, then resolves every address over the sources under them. */
+export async function loadOcharoApps(signal: AbortSignal = new AbortController().signal): Promise<OcharoAppsStartup> {
+  const runtime = await runtimeConfigApi.get(signal);
+  const sources = runtime.ok ? [runtimeConfigSource(runtime.value), ...buildSources()] : buildSources();
   const { addresses, error } = resolveAddresses(sources);
   return {
     addresses,
     problems: [
-      ...(runtime.ok ? [] : [{ message: OcharoAppsProblem.Unavailable, detail: `GET /api/runtime-config failed: ${runtime.failure.code}.` }]),
+      ...(runtime.ok
+        ? []
+        : [
+            {
+              message: OcharoAppsProblem.Unavailable,
+              detail: `GET /api/runtime-config failed: ${runtime.failure.code}.`,
+            },
+          ]),
       ...(error ? [{ message: OcharoAppsProblem.Rejected, detail: error.message }] : []),
     ],
   };
@@ -132,7 +169,7 @@ export function ocharoAppsPlugin(addresses: OcharoAppAddresses): Plugin {
   };
 }
 
-/** The app menu's destinations: the startup resolution, or the build-time values and defaults where none is provided. */
+/** The app menu's destinations: the startup resolution, or what stands under it where none is provided. */
 export function useOcharoApps(): OcharoApp[] {
-  return ocharoApps(inject(OcharoAppsKey, () => resolveAddresses([importMetaEnvSource(import.meta.env)]).addresses, true));
+  return ocharoApps(inject(OcharoAppsKey, () => resolveAddresses(buildSources()).addresses, true));
 }

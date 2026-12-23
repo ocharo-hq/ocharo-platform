@@ -1,4 +1,4 @@
-import { ref } from 'vue';
+import { ref, shallowReadonly } from 'vue';
 import type { AccessControls } from '../../common/hooks/UseAccess';
 import { createSourcingPreferencesStorage } from '@/integration/sourcing/SourcingPreferencesStorage';
 import type { SourcingPreferences } from '@/domain/sourcing/models/SourcingPreferences';
@@ -10,8 +10,16 @@ export function useSourcingPreferences(access: AccessControls, organizationId: (
   const storage = createSourcingPreferencesStorage(scope);
   const preferences = ref(storage.read());
   function canChange(): boolean {
-    return storage.supported && access.session.value?.authenticated === true && !access.invalidated?.value && !access.checking?.value &&
-      !access.busy.value && !access.dirty.value && access.session.value.user?.id === scope.userId && organizationId() === scope.organizationId;
+    return (
+      storage.supported &&
+      access.session.value?.authenticated === true &&
+      !access.invalidated?.value &&
+      !access.checking?.value &&
+      !access.busy.value &&
+      !access.dirty.value &&
+      access.session.value.user?.id === scope.userId &&
+      organizationId() === scope.organizationId
+    );
   }
   function save(value: SourcingPreferences): boolean {
     if (!canChange()) return false;
@@ -22,5 +30,5 @@ export function useSourcingPreferences(access: AccessControls, organizationId: (
     preferences.value = storage.read();
     return true;
   }
-  return { preferences, supported: storage.supported, canChange, save };
+  return { preferences: shallowReadonly(preferences), supported: storage.supported, canChange, save };
 }

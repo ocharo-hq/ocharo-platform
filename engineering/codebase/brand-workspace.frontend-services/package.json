@@ -11,6 +11,8 @@
     "dev": "pnpm --filter @brand-workspace/web dev",
     "build": "pnpm --filter @brand-workspace/web build && node scripts/deploy.mjs",
     "lint": "pnpm --filter @brand-workspace/web lint",
+    "format": "pnpm --filter @brand-workspace/web format",
+    "format:check": "pnpm --filter @brand-workspace/web format:check",
     "typecheck": "pnpm --filter @brand-workspace/web typecheck",
     "test": "pnpm --filter @brand-workspace/web test"
   }
