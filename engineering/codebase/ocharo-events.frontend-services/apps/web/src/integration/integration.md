@@ -8,7 +8,8 @@ Endpoint clients over the SDK transport.
   refresh before it expires. A signed-in session's first 401 expires it once; another person or organization drops every
   request and cached read the old one started, and the same person's refreshed session keeps them. `onPersonChange` tells
   when another one signs in at the tab, an expiry between them or not, and `holdTab` lets a caller ask whether it has.
-  `lastSignedInUser` and `tabOwner` name who signed in last, also once that session has ended.
+  `lastSignedInUser` and `tabOwner` name who signed in last, also once that session has ended. `isSessionEnded` says
+  one has, and `onSignInAgain` tells when the same person is back.
 - `common/EventsClient`: a `fe-events` client over one of this app's mirrors of WoD Events, `/events-api` for the pages
   (OE07) and `/delivery` for the digest editor. Writes carry the CSRF token; a 401 or 403 reads the session again. A
   client made for one person sends nothing once another has signed in: its calls answer as cancelled.

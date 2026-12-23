@@ -2,6 +2,8 @@ import { shallowRef } from 'vue';
 import type { TrackedEventModel, TrackingModel, TrackingPage, TrackingQuery } from '@wod-sdk-beta/fe-events/contracts';
 import type { EventsClient, EventsResult } from '@wod-sdk-beta/fe-events/kit';
 
+import { isHiddenStage, namesStages } from '@/domain/events/builders/HiddenEvents';
+
 /** One read as it was asked, with what it answered, to ask it again and compare. */
 interface Held<Answer> {
   readonly catalog: string;
@@ -56,9 +58,13 @@ export function createFeedReads(
       const result = await client.putTracking(catalog, eventId, spec);
       writes?.set(eventId, result);
       if (!result.ok) return result;
-      // The card shows this write already.
-      if (page)
-        page.answer = page.answer.map((row) => (row[0] === eventId ? [row[0], row[1], result.value.revision] : row));
+      // The card shows this write already, and the next read leaves out an event it hid.
+      if (page) {
+        const gone = isHiddenStage(result.value.stage) && !namesStages(page.query);
+        page.answer = page.answer.flatMap((row) =>
+          row[0] !== eventId ? [row] : gone ? [] : [[row[0], row[1], result.value.revision] as const],
+        );
+      }
       if (revisions.has(eventId)) revisions.set(eventId, result.value.revision);
       return result;
     },

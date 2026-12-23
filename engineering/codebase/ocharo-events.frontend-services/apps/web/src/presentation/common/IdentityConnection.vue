@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { useIdentitySession } from '@/application/common/hooks/UseIdentitySession';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
+import { useUncoveredFocus } from '@/application/common/hooks/UseUncoveredFocus';
 
 /** Offers sign-in when the Ocharo session is missing or ended, in another tab so unsaved edits here stay. */
 defineOptions({ name: 'IdentityConnection' });
@@ -11,6 +12,8 @@ const { isAuthenticated, organizationDenied, canEdit, reconnect, signInHref, sig
 const busy = ref(false);
 const failed = signInFailed();
 const signInUrl = computed(() => (isAuthenticated.value ? '' : signInHref()));
+// The banner stays in view below the bar while the page scrolls, and never over the field in use.
+useUncoveredFocus(useTemplateRef<HTMLElement>('banner'));
 async function check() {
   busy.value = true;
   try {
@@ -23,8 +26,10 @@ async function check() {
 <template>
   <div
     v-if="!isAuthenticated"
+    ref="banner"
     role="status"
-    class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm"
+    class="sticky top-2 z-sticky mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm shadow-md"
+    data-test="sign-in-banner"
   >
     <span v-if="failed" role="alert" class="text-destructive">{{ t('Sign-in was not completed. Try again.') }}</span>
     <span v-else>{{ t('Reconnect to Ocharo. Your unsaved changes stay in this tab.') }}</span>

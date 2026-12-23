@@ -26,9 +26,11 @@ network is needed: each test stubs `fetch` (the session, status and runtime-sett
 - `BrandApproval.test.ts` — the approval-only controls, and the reason shown when they are off.
 - `BrandHistory.test.ts` — older releases and draft revisions, and who made them.
 - `BrandContract.test.ts` — the server's own refusals, the re-read after a conflict, people's names and the sample.
+- `ImageLimit.test.ts` — a picture over the pixel limits told before the upload, and left to the server when unreadable.
 - `ConnectPage.test.ts` — the copy buttons.
 - `BrandFirstPaint.test.ts` — `index.html` (English `lang`, title and splash label), the pre-paint colour script, the icons and the splash twin.
 - `OcharoAppsConfig.test.ts` — the app menu's runtime and build-time addresses.
 - `OcharoAppsProduction.test.ts` — a production build's menu: only the apps given an address, none on `localhost`.
+- `BrandOwnAppEntry.test.ts` — Brand keeping its own entry in the menu when no address is configured for it.
 - `Architecture.test.ts` — the layer import rules.
 - `helpers/` — the app and store mounts, the Brand fixtures and the page lookups they share.

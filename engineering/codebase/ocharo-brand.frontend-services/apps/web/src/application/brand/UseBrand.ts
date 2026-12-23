@@ -1,6 +1,6 @@
 import { computed, ref, toRaw } from 'vue';
 import { AuthStatus, BffSessionExtensions } from '@wod-sdk-beta/fe/auth';
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { useAppQuery, useQueryCache } from '@wod-sdk-beta/fe/query';
 import type {
@@ -13,7 +13,15 @@ import type {
   ReleaseSummary,
   RevisionSummary,
 } from '../../domain/brand/BrandModels';
-import { brandApi, brandUrls, describeFailure, describeRefusal } from '../../integration/brand';
+import { isOverImageLimits } from '../../domain/brand/ImageLimits';
+import {
+  brandApi,
+  brandUrls,
+  describeFailure,
+  describeRefusal,
+  oversizedImageRefusal,
+  readImageSize,
+} from '../../integration/brand';
 import { identityBridge } from '../../integration/common/IdentitySession';
 import { notifyError } from '../common/UseFeedback';
 import { noteRefusal } from '../common/UseIdentitySession';
@@ -232,11 +240,16 @@ export function useBrand() {
       });
     },
     async upload(slot: string, file: File, note: string | null) {
-      // Brand's server alone knows what is wrong with a file, such as its pixel size.
-      return run(() => brandApi.upload(slot, file, note), {
-        message: `${file.name} uploaded.`,
-        serverWorded: [400, 422],
-      });
+      const person = sessionIdentity;
+      const send = async () => {
+        const size = await readImageSize(file);
+        // Reading takes a moment, in which another person may take the tab: nothing of the last one goes out as theirs.
+        if (person !== sessionIdentity) return ResultExtensions.fail(ApiFailureFactory.create('cancelled'));
+        if (size && isOverImageLimits(size)) return ResultExtensions.fail(oversizedImageRefusal());
+        return brandApi.upload(slot, file, note);
+      };
+      // Past the size, Brand's server alone knows what is wrong with a file, so its own words are shown.
+      return run(send, { message: `${file.name} uploaded.`, serverWorded: [400, 422] });
     },
     async setCurrent(slot: string, versionId: string) {
       const current = draft.value;

@@ -1,3 +1,4 @@
+using OcharoBrand.Application.Brand.Constants;
 using OcharoBrand.Application.Brand.Errors;
 using SkiaSharp;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -15,9 +16,14 @@ internal static class MediaBytes
             return Result<string>.Fail(BrandErrors.ImageTooLarge(maximumBytes));
         if (DetectType(bytes) is not { } type)
             return Result<string>.Fail(BrandErrors.ImageTypeUnsupported());
+        // The guard refuses for one reason alone, so the size is read first to be named.
+        var (width, height) = Dimensions(bytes);
+        if (width > LogoConstants.MaxImageSide || height > LogoConstants.MaxImageSide || (long?)width * height > LogoConstants.MaxImagePixels)
+            return Result<string>.Fail(BrandErrors.ImageDimensionsTooLarge());
         try
         {
-            RasterImageGuard.Validate(bytes, (int)Math.Min(maximumBytes, int.MaxValue));
+            RasterImageGuard.Validate(
+                bytes, (int)Math.Min(maximumBytes, int.MaxValue), LogoConstants.MaxImagePixels, LogoConstants.MaxImageSide);
         }
         catch (BackgroundRemovalException)
         {

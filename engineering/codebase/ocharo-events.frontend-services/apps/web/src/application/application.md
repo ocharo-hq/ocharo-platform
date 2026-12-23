@@ -15,8 +15,10 @@ filter rules, this file how the hooks keep them.
 - `UseUiLocale`: English only until the SDKs' translation layer improves; a stored or browser language is ignored and
   left as it is, and the uz and ru tables stay for when the choice returns.
 - `UseOcharoApps`: the app menu's addresses from `/api/runtime-config`, within a bounded wait, else the build-time ones.
-  The local-run addresses stand under both in development only; an app without an address is left out of the menu.
+  The local-run addresses stand under both in development only. Served over HTTPS, Events with no address stands at the
+  one it is served from; another app without one is left out of the menu.
 - `UseFeedback`: the toast bus and the one confirmation dialog; another person starts with no toast or open question.
+- `UseUncoveredFocus`: keeps a focused field clear of a notice that sticks over the page's scrolling region.
 - `UseNextPerson`: when another person or organization signs in at the tab, the frame drops the open place, clears the
   address's query and builds the place anew, so no filter, selection, question or typed field crosses over. A person of
   another organization is moved to the same section of their own (`ownPath`).
@@ -32,6 +34,7 @@ filter rules, this file how the hooks keep them.
   when the entry before is that page, so the page keeps its place, and opens it otherwise.
 - The Feed mounts when it is first shown, so an event opened by its own address reads nothing for it.
 - `UseEventsSections`: the sidebar's places; the Feed's and the Calendar's links carry the open address's filter keys.
+  They follow the person last signed in, so a session that ends keeps them.
 
 ## Filters and the address
 
@@ -57,6 +60,7 @@ filter rules, this file how the hooks keep them.
 - Refused as a bad request while naming a revision, a write drops it and goes once more: the service was rolled back.
 - When the tab is left, the unsent set, or one on its way under a revision, goes out on a request that outlives it, in
   place of the write underway, naming no revision: nothing would hear a refusal, and it stands whichever lands first.
+- A write refused because the session ended is held: it goes out when the same person signs in again.
 - Another person at the tab drops every store: nothing unsent goes out, and a page of the last one reads and saves no more.
 - A failure is silent for the person and logs one warning a session.
 
@@ -64,6 +68,8 @@ filter rules, this file how the hooks keep them.
 
 - `createFeedReads` is the client the Feed reads through. It remembers the first page, the counts and each listed
   event's tracking revision, so a return to the tab starts the Feed over only when something is new.
+- `withoutHiddenEvents` is what the Feed lists, counts and downloads through: skipped and rejected events stay out
+  until the stage filter names them.
 - It also knows when the counts failed to load. The kit's Reload reads the list alone, so the page then reads the counts
   again as soon as the list answers; a return to the tab reads them again too, and moves nothing else.
 - The Feed does not start over under a selection, once it is scrolled, or while the keyboard stands on a card.
@@ -74,7 +80,8 @@ filter rules, this file how the hooks keep them.
   ends a run: the rest is neither sent nor reported.
 - `UseBulkHide` moves the selection to Skipped and offers Undo, which writes the earlier stages back at the revision the
   Hide left. An event someone changed since stays as it is and is reported; one whose write failed stays in the bar,
-  beside the events of a Hide that landed meanwhile. The bar does not close by itself while the session is ended.
+  beside the events of a Hide that landed meanwhile. The bar does not close by itself while the session is ended. A
+  hidden card stays while the bar or a write `holds` its event.
 - `UsePastToClose` reads the ended events Ocharo was still pursuing (OE12) by stage and start day, and keeps those whose
   last day has passed. A failed read keeps the list; a close that meets a newer version reads it again.
 - `UseFeedDownload` pages the Feed's own query for the calendar file: the kit's export takes only dates, text, one kind

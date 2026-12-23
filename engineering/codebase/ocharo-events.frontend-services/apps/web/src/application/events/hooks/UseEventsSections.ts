@@ -1,7 +1,7 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
-import { useIdentitySession } from '@/application/common/hooks/UseIdentitySession';
+import { useServedOrganization } from '@/application/common/hooks/UseServedOrganization';
 import { withSharedFilters } from '@/domain/events/parsers/EventFilterQuery';
 import { isEventIdentifier } from '@/domain/common/EventsAddresses';
 import {
@@ -14,7 +14,8 @@ import {
 
 /** Provides the sections the session is offered, addressed for its organization, grouped and flat. */
 export function useEventsSections() {
-  const { organization, canAdmin } = useIdentitySession();
+  // A session that ends keeps the open page, so its menu stays as the last person's session offered it.
+  const { organization, canAdmin } = useServedOrganization();
   const route = useRoute();
   const links = computed<readonly EventsSectionLink[]>(() => {
     const id = organization.value?.id.toLowerCase();

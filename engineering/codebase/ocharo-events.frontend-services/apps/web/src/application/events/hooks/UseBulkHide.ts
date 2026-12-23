@@ -29,6 +29,8 @@ export function useBulkHide(source: {
   const undoFailed = shallowRef(false);
   /** Whether the bar holds events an undo left behind, and so stays until it is answered. */
   const stays = shallowRef(false);
+  /** The writes of each Hide and undo under way, which neither the bar nor a saved stage speaks for yet. */
+  const moving = shallowRef<readonly (readonly StageChange[])[]>([]);
   let asking = false;
   let disposed = false;
   onScopeDispose(() => {
@@ -57,6 +59,16 @@ export function useBulkHide(source: {
     hidden.value = next;
   }
 
+  /** Holds the events while their stages are written; the answer lets them go. */
+  function move(batch: readonly StageChange[]): () => void {
+    moving.value = [...moving.value, batch];
+    return () => (moving.value = moving.value.filter((other) => other !== batch));
+  }
+
+  /** Whether an event's Hide can still be undone, or is being written: its card stays where it is. */
+  const holds = (eventId: string): boolean =>
+    [hidden.value, ...moving.value].some((batch) => batch.some((change) => change.eventId === eventId));
+
   async function hide(): Promise<void> {
     if (!changes().length || asking) return;
     if (source.selection().some(({ tracking }) => committedStages.includes(tracking?.stage ?? ''))) {
@@ -69,18 +81,32 @@ export function useBulkHide(source: {
       if (!accepted) return;
     }
     const wanted = changes();
-    const writes = await source.apply(wanted);
-    const moved = wanted.flatMap(({ eventId, tracking }) => {
-      const saved = writes?.saved.get(eventId);
-      return saved ? [{ eventId, stage: tracking?.stage ?? source.defaultStage, tracking: saved }] : [];
-    });
-    if (moved.length) show([...(stays.value ? hidden.value : []), ...moved], false);
+    const release = move(wanted);
+    try {
+      const writes = await source.apply(wanted);
+      const moved = wanted.flatMap(({ eventId, tracking }) => {
+        const saved = writes?.saved.get(eventId);
+        return saved ? [{ eventId, stage: tracking?.stage ?? source.defaultStage, tracking: saved }] : [];
+      });
+      if (moved.length) show([...(stays.value ? hidden.value : []), ...moved], false);
+    } finally {
+      release();
+    }
   }
 
   async function undo(): Promise<void> {
     const wanted = hidden.value;
     dismiss();
     if (!wanted.length) return;
+    const release = move(wanted);
+    try {
+      await restore(wanted);
+    } finally {
+      release();
+    }
+  }
+
+  async function restore(wanted: readonly StageChange[]): Promise<void> {
     const { failed } = await source.save(wanted);
     const overtaken = [...failed.values()].filter(isOvertaken).length;
     if (overtaken)
@@ -109,5 +135,5 @@ export function useBulkHide(source: {
     stays.value = false;
   }
 
-  return { changes, hidden, batch, message, undoFailed, stays, hide, undo, dismiss };
+  return { changes, hidden, batch, message, undoFailed, stays, holds, hide, undo, dismiss };
 }

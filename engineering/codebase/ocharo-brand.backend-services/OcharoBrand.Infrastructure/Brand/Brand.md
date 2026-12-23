@@ -11,6 +11,9 @@ The brand domain's handlers, draft and public-kit services, one validator per co
 - `PublicMediaLinkCache` -- a public image's WoD Files link, 5 minutes
 - `ConsumerTouchTracker` -- each app's last recorded read, so one app costs at most one write a minute per release
 
+An upload is a PNG, JPEG or WebP of one frame, up to 20 megapixels and 8192 pixels a side. One over either of those is
+refused with `brandCode` `image_dimensions_too_large` (400), so the page can say the limit.
+
 An image becomes public once a release or a started appearance shows it (`media_blobs.disclosed_at`) and stays public,
 since apps keep its address.
 

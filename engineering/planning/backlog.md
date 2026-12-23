@@ -42,10 +42,6 @@ ChatGPT builds these in the pull order of wow-two-ws `system/sessions/events-int
 
 | Item | Type | Notes |
 |---|---|---|
-| Events page after the session ends | fix | Signed out, the menu's sections vanish and the sign-in banner stays out of view once scrolled; a filter changed then saves only with the next change. |
-| Events hidden card mark | fix | A card hidden on the Feed stays marked until the list is read again. |
-| Brand and Events menu entry | fix | Without `OcharoApps:Brand` or `:Events` that app leaves itself out of its own menu; Desk and Catalogue keep their entry at the address they are served from. |
-| Brand's refusal of an oversized image | fix | Over 20 megapixels or 8192 px a side the API answers with no `brandCode`, so the page cannot say why. |
 | Photos above 20 megapixels | fix | Preparation and background removal refuse them, so a 24 MP phone photo cannot have its background removed. |
 | Desk commerce on large drafts and editions | engineering | Edition media is looked up one file at a time, the edition form is copied whole in memory and a product save compares products by linear search; commerce is planned to leave Desk (O12). |
 | Desk closed sets and bounds | engineering | Commerce, preparation and design hold closed sets as strings and write limits as literals. |

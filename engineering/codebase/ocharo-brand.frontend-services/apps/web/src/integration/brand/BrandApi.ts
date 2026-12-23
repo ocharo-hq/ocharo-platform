@@ -11,6 +11,7 @@ import type {
   ReleaseSummary,
   RevisionSummary,
 } from '../../domain/brand/BrandModels';
+import { oversizedImageWords } from '../../domain/brand/ImageLimits';
 import { brandHttp } from '../common/IdentitySession';
 
 function shape<T>(check: (value: unknown) => boolean) {
@@ -21,7 +22,19 @@ const isObject = (value: unknown) => typeof value === 'object' && value !== null
 const isArray = (value: unknown) => Array.isArray(value);
 
 /** The refusals (`brandCode`) of an upload that have their own copy. */
-const UploadRefusal = { TooLarge: 'image_too_large', TypeUnsupported: 'image_type_unsupported' } as const;
+const UploadRefusal = {
+  TooLarge: 'image_too_large',
+  TypeUnsupported: 'image_type_unsupported',
+  DimensionsTooLarge: 'image_dimensions_too_large',
+} as const;
+
+/** The refusal of a picture over the limits, for one the page finds before sending it. */
+export const oversizedImageRefusal = (): ApiFailure =>
+  ApiFailureFactory.create(
+    'validation',
+    { status: 400, headers: new Headers() },
+    { brandCode: UploadRefusal.DimensionsTooLarge },
+  );
 
 /** Selects safe operator copy without displaying server diagnostics. */
 export function describeFailure(failure: ApiFailure): string {
@@ -32,6 +45,7 @@ export function describeFailure(failure: ApiFailure): string {
     return 'That image is empty or too large. Choose a smaller file; your changes are still kept.';
   if (refusal === UploadRefusal.TypeUnsupported)
     return 'Only PNG, JPEG and WebP images can be uploaded. Choose another file; your changes are still kept.';
+  if (refusal === UploadRefusal.DimensionsTooLarge) return oversizedImageWords;
   if (failure.status === 401) return 'Sign in again. Your changes are still kept.';
   if (failure.status === 403) return 'Your permissions changed. Your changes are still kept.';
   if (failure.status === 409) return 'A newer version exists. Your changes are still kept; check the current state.';

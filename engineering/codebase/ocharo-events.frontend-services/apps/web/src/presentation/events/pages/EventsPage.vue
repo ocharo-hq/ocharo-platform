@@ -17,6 +17,7 @@ import {
   isEventWhenValue,
   useEventsFilters,
   type EventsClient,
+  type EventCardSlotBase,
 } from '@wod-sdk-beta/fe-events/kit';
 
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
@@ -32,6 +33,7 @@ import {
   useEventToday,
   useEventsNavigation,
   withoutCounts,
+  withoutHiddenEvents,
 } from '@/application/events/hooks/UseEvents';
 import { feedFileCutNotice, useFeedDownload } from '@/application/events/hooks/UseFeedDownload';
 import { usePastToClose } from '@/application/events/hooks/UsePastToClose';
@@ -47,6 +49,7 @@ import {
   readEventsOrigin,
 } from '@/domain/events/models/Events';
 import { storedImageSrc } from '@/domain/events/builders/EventImages';
+import { isHiddenStage, namesStages } from '@/domain/events/builders/HiddenEvents';
 import { eventFavorite } from '@/domain/events/models/EventFavorite';
 import { withChoice } from '@/domain/events/parsers/EventFilterChoices';
 import { eventTelegramDrafts } from '@/domain/events/builders/EventForward';
@@ -98,8 +101,10 @@ const feedSeen = shallowRef(showsFeed.value);
 watch(showsFeed, (shows) => {
   if (shows) feedSeen.value = true;
 });
+/** What the Feed lists, counts and downloads: hidden events only when the stage filter names them. */
+const feedSource = withoutHiddenEvents(client);
 const reads = createFeedReads(
-  client,
+  feedSource,
   () => filters.trackingQuery.value,
   (items) => {
     for (const { event, tracking } of items) updateSelected(event.id, tracking ?? null);
@@ -291,6 +296,10 @@ const bulkHide = useBulkHide({
 const hideChanges = computed(() => bulkHide.changes());
 const { hidden: undoHidden, batch: undoBatch, message: undoMessage, undoFailed, stays: undoStays } = bulkHide;
 
+/** Whether a card left the Feed: its event is hidden for good, and the stage filter does not ask for hidden ones. */
+const hasLeft = ({ event, tracking }: Pick<EventCardSlotBase, 'event' | 'tracking'>): boolean =>
+  isHiddenStage(tracking?.stage) && !namesStages(filters.trackingQuery.value) && !bulkHide.holds(event.id);
+
 /** Moves a keyboard user into the undo bar a write opened: it sits at the page's end and closes by itself. */
 async function withUndoBar(write: () => Promise<void>): Promise<void> {
   const byKeyboard = document.activeElement?.matches('button:focus-visible') ?? false;
@@ -303,7 +312,7 @@ const {
   pending: downloading,
   truncated: downloadTruncated,
   download,
-} = useFeedDownload(client, () => ({
+} = useFeedDownload(feedSource, () => ({
   ...filters.trackingQuery.value,
   sort: filters.sort.value,
 }));
@@ -483,6 +492,9 @@ async function goBack(): Promise<void> {
           />
         </template>
         <template #card-pills="pills">
+          <!-- What the gallery's styles read to take a hidden card, and a month left empty, off the Feed. -->
+          <span v-if="hasLeft(pills)" hidden data-card-left />
+          <span v-else hidden data-card-stays />
           <EventCardPills :pills="pills">
             <template #selection>
               <Button
@@ -577,6 +589,11 @@ async function goBack(): Promise<void> {
     calc((100% - 2.25rem) / 4 - var(--sidebar-space-released))
   );
   --event-card-pill-height: calc(var(--spacing) * 7);
+}
+
+.ocharo-event-gallery :deep(li:has([data-card-left])),
+.ocharo-event-gallery :deep([data-test='event-group']:not(:has([data-card-stays]))) {
+  display: none;
 }
 
 .ocharo-event-gallery :deep([data-test='event-pills'] > *) {

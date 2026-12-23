@@ -12,6 +12,9 @@ public static class BrandErrorCodes
     /// <summary>An upload that is not a PNG, JPEG or WebP image.</summary>
     public const string ImageTypeUnsupported = "image_type_unsupported";
 
+    /// <summary>An upload over the pixel count or the side an image may have.</summary>
+    public const string ImageDimensionsTooLarge = "image_dimensions_too_large";
+
     /// <summary>A WoD Files call refused for a reason Brand has no closer kind for.</summary>
     public const string FilesRefused = "files_refused";
 

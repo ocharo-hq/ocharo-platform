@@ -10,7 +10,8 @@ person who may read it, and answers anything else as not found (`common/pages/No
 - `frame/EventsNav`: the sidebar, the Feed and the Calendar, then Settings with the reminders and, for an admin, the
   Telegram delivery. As an icon rail the labels show as tooltips; the frame owns the collapse control.
 - `frame/PhoneNav`: the same places in the phone's bottom bar, none behind a menu.
-- `common/IdentityConnection`: the session banner; it offers sign-in in another tab, so edits here stay.
+- `common/IdentityConnection`: the session banner; it offers sign-in in another tab, so edits here stay. It sticks
+  under the bar while the page scrolls, and a focused field is scrolled clear of it.
 - `common/FeedbackHost`: the toast host, built anew for another person, and the one confirmation dialog.
 
 ## Feed and event
@@ -18,12 +19,14 @@ person who may read it, and answers anything else as not found (`common/pages/No
 `events/pages/EventsPage` renders WoD Events' own screens from `fe-events`' kit (OE07). Events' facts come from their
 source and are never edited here; Ocharo Events never applies, registers or pays.
 
-- The Feed is the kit's `EventsFeed` under the filter card. All stages share the gallery, with month dividers for each
-  date order, and the page's "Feed" is the one title: the kit's own heading is for screen readers.
+- The Feed is the kit's `EventsFeed` under the filter card, with month dividers for each date order, and the page's
+  "Feed" is the one title: the kit's own heading is for screen readers. Skipped and rejected events show only where the
+  stage filter names them.
 - A card carries Ocharo's own pills, meta line and sources (`events/cards/`), with Telegram forwarding and the Favorites
   star in its top end (`EventCardActions`).
 - The selector on a card opens `EventBulkActions` below the filter card. Hide asks first about an Applied or Confirmed
-  event; the bar at the bottom undoes it, and stays with "Try again" for events it could not move back.
+  event; the bar at the bottom undoes it, and stays with "Try again" for events it could not move back. A hidden card
+  stays while the bar holds it, then leaves without a new read, and a month left empty goes with it.
 - The kit's `UndoBar` knows no bottom bar, so on a phone the page lifts it above the frame's own (`.ocharo-undo`), and a
   Hide by keyboard moves the focus into it.
 - What the kit draws under 44 px grows to it under touch, in the page's own styles.

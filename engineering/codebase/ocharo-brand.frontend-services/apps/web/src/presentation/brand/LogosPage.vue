@@ -10,6 +10,7 @@ import { useIdentitySession } from '../../application/common/UseIdentitySession'
 import { usePageOwner } from '../../application/common/UsePageOwner';
 import { slotLabels, slots } from '../../domain/brand/BrandModels';
 import { formatWhen } from '../../domain/brand/BrandDates';
+import { imageLimitWords } from '../../domain/brand/ImageLimits';
 import LogoSwatch from './LogoSwatch.vue';
 
 /** Every logo slot: its current (draft) file, all uploaded versions, and uploads with a note. */
@@ -39,7 +40,7 @@ function size(bytes: number) {
       <h1 class="sr-only">Logos</h1>
       <p class="max-w-3xl text-sm text-muted-foreground">
         Upload a new file for each slot and press “Make current”. The change stays in the draft; when “Publish” is
-        pressed on the Overview page, every app gets the new logo. PNG, JPEG and WebP only.
+        pressed on the Overview page, every app gets the new logo. PNG, JPEG and WebP only, {{ imageLimitWords }}.
       </p>
       <p v-if="lacksApproval" class="mt-2 text-sm text-muted-foreground">Approving a logo needs approval access.</p>
     </div>

@@ -1,5 +1,5 @@
 import { noSavedFilters, savedFiltersText, type SavedFilters } from '@/domain/events/models/SavedFilters';
-import { onPersonChange } from '@/integration/common/IdentitySession';
+import { isSessionEnded, onPersonChange, onSignInAgain, revalidateSession } from '@/integration/common/IdentitySession';
 import { createSavedFiltersClient, type StoredSavedFilters } from '@/integration/events/SavedFiltersClient';
 
 /** Runs when a choice taken back yields to a set saved elsewhere: `server` takes the place of `replaced`. */
@@ -25,6 +25,8 @@ export interface SavedFiltersStore {
   unload(): void;
   /** Listens for a set saved elsewhere taking a choice's place; returns what stops listening. */
   onServerSet(listener: ServerSetListener): () => void;
+  /** Sends the choice an ended session kept back, its person having signed in again. */
+  release(): void;
   /** Drops everything unsent: the person it belongs to has left the tab. */
   drop(): void;
 }
@@ -34,6 +36,9 @@ const maxSends = 3;
 
 /** Whether this session has already warned that the saved filters failed; one line is enough. */
 let warned = false;
+
+/** How many times a person has signed in again, which tells a refusal that is already out of date. */
+let returns = 0;
 
 /** Logs the first failure of the saved filters in a session, and none after it; the person is told nothing. */
 export function warnSavedFiltersFailure(status: number): void {
@@ -60,6 +65,8 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
   let queued: SavedFilters | null = null;
   /** The set being sent, until the server holds it or it is given up. */
   let unsettled: SavedFilters | null = null;
+  /** A choice an ended session could not save, kept until its person signs in again. */
+  let held: SavedFilters | null = null;
   let draining: Promise<void> | null = null;
   let underway: AbortController | null = null;
   const listeners = new Set<ServerSetListener>();
@@ -75,6 +82,20 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     // The save may have landed unheard, so the last answer no longer tells a choice taken back.
     answered = undefined;
     if (known === savedFiltersText(saved) && !queued) known = undefined;
+  }
+
+  /** Keeps a choice the server does not hold, a later one in its place, for its person's next sign-in. */
+  function hold(saved: SavedFilters): void {
+    unsettled = null;
+    held = queued ?? saved;
+    queued = null;
+    known = undefined;
+  }
+
+  /** A 401 keeps the choice and has the session read again, so the page offers the sign-in. */
+  function signedOut(saved: SavedFilters): void {
+    hold(saved);
+    void revalidateSession();
   }
 
   /** One request; `null` when it was aborted, as another took its place or its person left the tab. */
@@ -95,7 +116,7 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     const choice: SavedFilters = queued ?? unsettled;
     queued = null;
     unsettled = null;
-    if (!read.ok) return fail(choice, read.failure.status);
+    if (!read.ok) return read.failure.status === 401 ? signedOut(choice) : fail(choice, read.failure.status);
     hear(read.value);
     const text = savedFiltersText(choice);
     if (text === answered) return;
@@ -113,8 +134,15 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     unsettled = saved;
     for (let sends = 1; unsettled; sends += 1) {
       const sent: SavedFilters = unsettled;
+      if (isSessionEnded()) return hold(sent);
+      const returnsBefore = returns;
       const result = await put(sent, revision);
       if (!result) return;
+      if (!result.ok && result.failure.status === 401) {
+        // The person signed in again while this was on its way, so it goes once more on the new session.
+        if (returns !== returnsBefore) continue;
+        return signedOut(sent);
+      }
       if (!result.ok && result.failure.status === 409 && sends < maxSends) {
         await reconcile();
         continue;
@@ -143,6 +171,7 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
     known = savedFiltersText(saved);
     stored = true;
     generation += 1;
+    held = null;
     queued = saved;
     draining ??= drain();
   }
@@ -213,10 +242,14 @@ function createSavedFiltersStore(organizationId: string): SavedFiltersStore {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    release() {
+      if (held) send(held);
+    },
     drop() {
       cancel();
       queued = null;
       unsettled = null;
+      held = null;
       listeners.clear();
       underway?.abort();
     },
@@ -247,6 +280,10 @@ function dropStores(): void {
 
 // What one person left unsent would go out on the next one's session.
 onPersonChange(dropStores);
+onSignInAgain(() => {
+  returns += 1;
+  stores.forEach((store) => store.release());
+});
 
 /** Drops every store and lets the next failure warn again, as a new tab does. For tests. */
 export function forgetSavedFilters(): void {

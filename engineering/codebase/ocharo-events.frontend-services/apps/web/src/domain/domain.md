@@ -27,6 +27,7 @@ Framework-free models and copy.
 - `builders/EventImages`: the backend route of an image's stored copy. The kit falls back to the source link and then to
   the date tile (card) or no image (detail); an image with no copy keeps its source link.
 - `builders/EventForward`: Telegram drafts of the chosen events, split below Telegram's text limit.
+- `builders/HiddenEvents`: which stages hide an event, and the Feed's query with them left out.
 - `constants/`: the pills' one-line hints and their fixed order, as `product/features/events-filters.md` lists them.
 - `parsers/`: the address keys and values the Feed and the Calendar share, and the filter card's selection.
 

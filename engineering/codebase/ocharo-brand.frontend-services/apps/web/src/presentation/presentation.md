@@ -8,6 +8,7 @@ Pages and their parts in SDK components: the brand places (their text is written
 
 - every write needs `brand:edit`; publishing, events and approving a logo also need `brand:approve`, and say so when off
 - a refused event command and a refused upload show the server's own sentence; other refusals use Brand's copy
+- a picture over 20 megapixels or 8192 pixels a side is told before it is sent, when the browser can read its size
 - release and draft history show the newest 50; "Show more" reads older ones, and a newer row starts over
 
 ## Unsaved work

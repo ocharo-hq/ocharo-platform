@@ -43,12 +43,22 @@ let tabUser: BffUser | null = null;
 /** How many times another person or organization has taken the tab over. */
 let takeovers = 0;
 const takeoverListeners = new Set<() => void>();
+/** Whether that session has ended and nobody has signed in since. */
+let ended = false;
+const returnListeners = new Set<() => void>();
 
 identityBridge.subscribeSession(({ status, user }) => {
+  if (status === AuthStatus.Anonymous) ended = tabUser !== null;
   if (status !== AuthStatus.Authenticated || !user) return;
   const previous = tabOwner();
+  const returned = ended;
+  ended = false;
   tabUser = user;
-  if (previous === null || previous === tabOwner()) return;
+  if (previous === null) return;
+  if (previous === tabOwner()) {
+    if (returned) for (const listener of [...returnListeners]) listener();
+    return;
+  }
   takeovers += 1;
   for (const listener of [...takeoverListeners]) listener();
 });
@@ -67,6 +77,17 @@ export function tabOwner(): string | null {
 export function onPersonChange(listener: () => void): () => void {
   takeoverListeners.add(listener);
   return () => void takeoverListeners.delete(listener);
+}
+
+/** Whether the tab's session has ended and nobody has signed in since. */
+export function isSessionEnded(): boolean {
+  return ended;
+}
+
+/** Runs `listener` when the same person signs in again after their session ended; returns what stops it. */
+export function onSignInAgain(listener: () => void): () => void {
+  returnListeners.add(listener);
+  return () => void returnListeners.delete(listener);
 }
 
 /** Captures whose tab this is; the check answers false once another person or organization has signed in. */

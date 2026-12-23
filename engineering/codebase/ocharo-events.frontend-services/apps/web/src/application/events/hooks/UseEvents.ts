@@ -11,6 +11,7 @@ import {
   type EventsLocation,
 } from '@/domain/common/EventsAddresses';
 import { workflowForPage } from '@/domain/common/OcharoWorkflow';
+import { withoutHiddenStages } from '@/domain/events/builders/HiddenEvents';
 import { eventsApiPrefix, eventsOriginState } from '@/domain/events/models/Events';
 
 import { createOcharoEventsClient } from '@/integration/common/EventsClient';
@@ -34,6 +35,16 @@ export function withoutCounts(client: EventsClient): EventsClient {
   return {
     ...client,
     getTrackingFacets: async () => ResultExtensions.fail(toEventsFailure(ApiFailureFactory.create('cancelled'))),
+  };
+}
+
+/** The Feed's client: hidden events are neither listed nor counted until the stage filter names their stage. */
+export function withoutHiddenEvents(client: EventsClient): EventsClient {
+  return {
+    ...client,
+    listTracking: (catalog, query, signal) => client.listTracking(catalog, withoutHiddenStages(query), signal),
+    getTrackingFacets: (catalog, query, signal) =>
+      client.getTrackingFacets(catalog, withoutHiddenStages(query), signal),
   };
 }
 

@@ -18,7 +18,7 @@ import { useUiLocale } from './UseUiLocale';
 /** The build reads every key under this prefix: `OCHARO_DESK_URL` is `VITE_OCHARO_DESK_URL` there. */
 export const BuildTimePrefix = 'VITE_';
 
-/** Every app address Brand reads, keyed as `/api/runtime-config` serves it; an app without one leaves the menu. */
+/** Every app address Brand reads, keyed as `/api/runtime-config` serves it; another app without one is left out. */
 export const OcharoAppsConfigSchema = {
   OCHARO_DESK_URL: url({ required: false }),
   OCHARO_CATALOGUE_URL: url({ required: false }),
@@ -96,9 +96,10 @@ export function resolveOcharoAppsConfig(sources: readonly ConfigSource[]): Ochar
   return defineConfig(OcharoAppsConfigSchema, { sources, prefix: BuildTimePrefix });
 }
 
-/** @internal Maps resolved keys onto menu destinations. */
+/** @internal Maps resolved keys onto menu destinations; Brand without an address stands where it already runs. */
 function toAddresses(config: Readonly<Record<string, unknown>>): OcharoAppAddresses {
-  const addresses: Partial<Record<OcharoAppKey, string>> = {};
+  const { origin, protocol } = window.location;
+  const addresses: Partial<Record<OcharoAppKey, string>> = protocol === 'https:' ? { brand: `${origin}/` } : {};
   for (const [key, app] of Object.entries(AppKeys)) {
     const value = config[key];
     if (typeof value === 'string') addresses[app] = value;

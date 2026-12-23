@@ -489,7 +489,7 @@ describe('events feed through the fe-events kit', () => {
 
     expect(lists()).toHaveLength(1);
     const query = lastList();
-    expect(query.has('excludeStages')).toBe(false);
+    expect(query.getAll('excludeStages')).toEqual(['skipped', 'rejected']);
     expect(query.get('from')).toBe('2026-10-08');
     expect(query.get('limit')).toBe('50');
     expect(query.has('offset')).toBe(false);
@@ -510,10 +510,10 @@ describe('events feed through the fe-events kit', () => {
     expect(wrapper!.text()).not.toContain('Неделя моды в Ташкенте');
   });
 
-  it('keeps closed stages in the gallery and filters by scope pills on the server', async () => {
+  it('leaves closed stages out of the gallery and filters by scope pills on the server', async () => {
     await render('editor');
 
-    expect(lastList().has('excludeStages')).toBe(false);
+    expect(lastList().getAll('excludeStages')).toEqual(['skipped', 'rejected']);
 
     await regionPill('Central Asia').trigger('click');
     await flushPromises();
@@ -1704,26 +1704,26 @@ describe('attention pills between the filter card and the cards', () => {
     expect(wrapper!.find('article[aria-labelledby="event-detail-title"]').exists()).toBe(true);
   });
 
-  it('shows past events across stages in the gallery', async () => {
+  it('shows past events across the open stages in the gallery', async () => {
     pastOpen = [
       endedItem(),
       {
         event: event(
           SILK_FAIR,
-          { en: 'Closed past event' },
+          { en: 'Attended past event' },
           { city: 'Almaty', country: 'KZ' },
           { value: '2026-09-21', precision: 'day' },
         ),
-        tracking: { ...fashionWeekTracking(), eventId: SILK_FAIR, stage: 'skipped' },
+        tracking: { ...fashionWeekTracking(), eventId: SILK_FAIR, stage: 'attended' },
       },
     ];
     await render('editor', undefined, 'when=past');
 
     expect(lastList().get('to')).toBe('2026-10-07');
     expect(lastList().has('stages')).toBe(false);
-    expect(lastList().has('excludeStages')).toBe(false);
+    expect(lastList().getAll('excludeStages')).toEqual(['skipped', 'rejected']);
     expect(card('Tashkent Fashion Week').exists()).toBe(true);
-    expect(card('Closed past event').exists()).toBe(true);
+    expect(card('Attended past event').exists()).toBe(true);
   });
 
   it('shows no pill when there is no approaching deadline', async () => {
