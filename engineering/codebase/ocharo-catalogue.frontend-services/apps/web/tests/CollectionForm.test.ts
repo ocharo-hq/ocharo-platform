@@ -8,7 +8,7 @@ import { CatalogueLimits } from '../src/domain/catalogue/CatalogueLimits';
 import { createCatalogueApi, catalogueApi } from '../src/integration/catalogue';
 import CollectionsPage from '../src/presentation/catalogue/CollectionsPage.vue';
 import { storedCollection } from './helpers/Collections';
-import { button, closesWithQuestion, openPage, refusal } from './helpers/SheetPages';
+import { button, closesWithQuestion, openPage, refusal, stale } from './helpers/SheetPages';
 import { httpOver } from './helpers/TestHttp';
 
 enableAutoUnmount(afterEach);
@@ -45,7 +45,7 @@ describe('a collection save refused as stale (CF-09)', () => {
   });
 
   async function saveStale() {
-    const save = vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValueOnce(refusal(409));
+    const save = vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValueOnce(stale());
     vi.spyOn(catalogueApi, 'getCollection').mockResolvedValue(ResultExtensions.ok(theirs));
     const wrapper = await openCollection();
     await wrapper.get('#c-uz').setValue('Kuzgi');
@@ -90,7 +90,7 @@ describe('a collection save refused as stale (CF-09)', () => {
   });
 
   it('asks nothing when the stored collection already holds the edit', async () => {
-    vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValue(refusal(409));
+    vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValue(stale());
     vi.spyOn(catalogueApi, 'getCollection').mockResolvedValue(
       ResultExtensions.ok(storedCollection(5, { names: { uz: 'Kuzgi', ru: null, en: 'Autumn' } })),
     );
@@ -128,7 +128,7 @@ describe('deleting a collection', () => {
   });
 
   it('shows what changed elsewhere before it deletes that too', async () => {
-    const remove = vi.spyOn(catalogueApi, 'deleteCollection').mockResolvedValueOnce(refusal(409));
+    const remove = vi.spyOn(catalogueApi, 'deleteCollection').mockResolvedValueOnce(stale());
     vi.spyOn(catalogueApi, 'getCollection').mockResolvedValue(
       ResultExtensions.ok(storedCollection(5, { isPublished: true })),
     );

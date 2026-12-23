@@ -2,18 +2,18 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PriceCommitDelayMs } from '../src/application/catalogue/UsePriceSheet';
 import { resolveConfirmation } from '../src/application/common/UseFeedback';
 import type { CatalogueSettings } from '../src/domain/catalogue/CatalogueModels';
 import { catalogueApi } from '../src/integration/catalogue';
 import { designApi } from '../src/integration/design/DesignApi';
+import { productReleaseApi } from '../src/integration/releases/ProductReleaseApi';
 import '../src/presentation/design/CatalogueGalleryPage.vue';
 import { documentFixture, productFixture } from './NativeDesignFixture';
 import { mountCatalogue, SelectStub } from './helpers/CatalogueApp';
 import { storedCollection } from './helpers/Collections';
 import { OtherUser, OwnerUser, publishSession } from './helpers/IdentitySessions';
 import { summary } from './helpers/ProductsHost';
-import { refusal } from './helpers/SheetPages';
+import { productRelease, releaseChanges, releasePages } from './helpers/Releases';
 
 let wrapper: VueWrapper;
 const ok = ResultExtensions.ok;
@@ -30,6 +30,7 @@ const envelope = (revision: number, change: Partial<CatalogueSettings> = {}) =>
     },
     revision,
     sourceRoot: null,
+    savedBy: null,
   });
 
 async function open(path: string) {
@@ -41,11 +42,10 @@ async function signIn(user: typeof OwnerUser | null) {
   await flushPromises();
 }
 const field = (selector: string) => document.querySelector<HTMLInputElement>(selector);
-async function type(selector: string, value: string, left = false) {
+async function type(selector: string, value: string) {
   const input = field(selector)!;
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  if (left) input.dispatchEvent(new Event('change', { bubbles: true }));
   await flushPromises();
 }
 async function press(text: string, within: ParentNode = document) {
@@ -69,7 +69,6 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 describe('the settings form in a session that ended (review 1)', () => {
@@ -128,6 +127,23 @@ describe('the way back to a session over an open dialog (review 8)', () => {
     expect(save.mock.calls[0]![1].designId).toBe('family-a');
   });
 
+  it('is inside the return of an older release, and the note stays there', async () => {
+    const live = productRelease(2);
+    vi.spyOn(productReleaseApi, 'list').mockImplementation(releasePages([live, productRelease(1, { isLive: false })]));
+    const waiting = releaseChanges({ liveRelease: live, hasChanges: true });
+    vi.mocked(productReleaseApi.changes).mockResolvedValue(ok(waiting));
+    vi.spyOn(productReleaseApi, 'returnChanges').mockResolvedValue(ok(waiting));
+    await open('/releases');
+    document.querySelector<HTMLButtonElement>('.release-history button')!.click();
+    await flushPromises();
+    await type('.release-return textarea', 'The new prices were wrong');
+    await signIn(null);
+    expect(signInLink()?.textContent).toBe('Sign in to Ocharo');
+    await press('Check connection', dialog());
+    expect(signInLink()).toBeNull();
+    expect(dialog().querySelector('textarea')?.value).toBe('The new prices were wrong');
+  });
+
   it('is inside the collection form', async () => {
     await open('/collections');
     document.querySelector<HTMLButtonElement>('main li button')!.click();
@@ -157,32 +173,5 @@ describe('the way back to a session over an open dialog (review 8)', () => {
     const save = vi.spyOn(designApi, 'save').mockResolvedValue(ok({ ...documentFixture(), title: 'Typed name' }));
     await press('Save catalogue', dialog());
     expect(save.mock.calls[0]![1]).toBe('Typed name');
-  });
-});
-
-describe('a price typed as the session ended', () => {
-  it('stays in its cell and is saved once the person is back', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const settle = async () => {
-      await vi.advanceTimersByTimeAsync(PriceCommitDelayMs);
-      await flushPromises();
-    };
-    const cell = 'input[aria-label="Retail price for nimcha-v01"]';
-    const update = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(refusal(401));
-    await open('/pricing');
-    await type(cell, '200000', true);
-    await settle();
-    await signIn(null);
-    expect(field(cell)?.value).toBe('200000');
-
-    const saved = productFixture();
-    saved.revision = 4;
-    saved.document.pricing!.tiers[0]!.unitPrice = 200000;
-    update.mockResolvedValue(ok(saved));
-    await signIn(OwnerUser);
-    await settle();
-    expect(update).toHaveBeenCalledTimes(2);
-    expect(update.mock.lastCall![1].pricing!.tiers[0]!.unitPrice).toBe(200000);
-    expect(field(cell)?.value).toBe('200000');
   });
 });

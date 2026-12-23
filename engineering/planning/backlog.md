@@ -101,7 +101,6 @@ The reader serves only explicitly published releases; see [catalogue outputs](..
 | Item | Type | Notes |
 |---|---|---|
 | Saved catalogue page titles | fix | Saved page titles keep their old text; reproduce before fixing. |
-| Catalogue test timeouts | engineering | Some Catalogue frontend tests run near Vitest's 5 s default under load; Desk, Events and Trends set 20 s. |
 | Catalogue and Desk ownership | engineering | Reconcile Catalogue and authenticated Desk product and edition ownership through an explicit migration; no cross-store writes or synchronization exist. |
 | Saved products | feature | Synchronize signed-in saved products; guest saving stays in the browser. |
 | Application lockup | feature | Reuse the reviewed application lockup in Studio and other suitable Ocharo apps. |

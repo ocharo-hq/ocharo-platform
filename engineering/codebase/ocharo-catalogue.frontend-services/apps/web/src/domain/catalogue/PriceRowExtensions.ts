@@ -1,5 +1,6 @@
 import type { ProductDetail, ProductSummary } from './CatalogueModels';
 import { PricingExtensions, QuantityBand } from './PricingExtensions';
+import { ProductNameExtensions } from './ProductNameExtensions';
 
 /** Extends a price list's row for the sheet of both bands. */
 export const PriceRowExtensions = {
@@ -15,9 +16,7 @@ export const PriceRowExtensions = {
       ...row,
       garmentType: document.garmentType,
       status: document.status,
-      nameUz: document.locales.uz.name,
-      nameRu: document.locales.ru.name,
-      nameEn: document.locales.en.name,
+      names: ProductNameExtensions.listed(document.locales),
       retailPrice: PricingExtensions.priceOf(document.pricing, QuantityBand.Retail),
       wholesalePrice: PricingExtensions.priceOf(document.pricing, QuantityBand.Wholesale),
       pricingStatus: document.pricing?.status ?? null,

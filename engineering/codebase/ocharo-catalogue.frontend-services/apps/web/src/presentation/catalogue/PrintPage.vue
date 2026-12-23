@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { Printer } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Button, RefreshButton } from '@wod-sdk-beta/fe/presentation/actions';
@@ -15,6 +16,7 @@ import CatalogueSelect from '../common/CatalogueSelect.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
+import UnpublishedSign from '../releases/components/UnpublishedSign.vue';
 
 /** Renders a lookbook or an order sheet to print, built from the public feed. */
 defineOptions({ name: 'PrintPage' });
@@ -95,6 +97,14 @@ const products = computed<PublicProduct[]>(() => {
   const ids = feed.catalogue.value?.collections.find((c) => c.id === collection.value)?.productIds ?? [];
   return ids.map((id) => all.find((p) => p.id === id)).filter((p): p is PublicProduct => p !== undefined);
 });
+/** Why there is nothing to print in any collection; empty while the public feed lists products. */
+const nothingPublic = computed(() => {
+  if (feed.isUnpublished.value) return t('Nothing is published yet. The sheet prints what a release made public.');
+  if (!feed.catalogue.value || feed.catalogue.value.products.length) return '';
+  return feed.catalogue.value.release.isWithdrawn
+    ? t('No product is public now. The sheet prints what a release made public.')
+    : t('The live release has no product in {language}.', { language: languageNames.value[locale.value] });
+});
 function price(value: number | null) {
   if (value === null) return '—';
   const formatted = formatUzs(value);
@@ -144,13 +154,14 @@ onBeforeUnmount(() => {
       <div>
         <h1 class="sr-only">{{ t('Catalogue sheet') }}</h1>
         <p class="text-sm text-muted-foreground">
-          {{ t('Only active products are included. Choose “Save as PDF” in the print dialog.') }}
+          {{ t('The sheet prints the live release. Choose “Save as PDF” in the print dialog.') }}
         </p>
         <p v-if="!brand.isConnected" role="status" class="mt-1 text-sm text-muted-foreground">
           {{ t('Brand is not connected here, so the sheet prints without its logo and links.') }}
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <UnpublishedSign />
         <CatalogueSelect
           :model-value="locale"
           :label="t('Content language')"
@@ -178,7 +189,7 @@ onBeforeUnmount(() => {
         </ToggleGroup>
         <CheckboxField v-if="mode === 'lookbook'" v-model="showPrices" :label="t('Prices')" />
         <RefreshButton size="md" :is-refreshing="resultBusy" @click="refresh" /><Button
-          :is-disabled="resultBusy || !feed.loaded.value"
+          :is-disabled="resultBusy || !feed.loaded.value || !!nothingPublic"
           :is-loading="printing"
           @click="printSheet"
         >
@@ -195,6 +206,11 @@ onBeforeUnmount(() => {
         variant="product"
         :label="t('Loading products')"
       />
+      <ResultEmpty v-else-if="nothingPublic" :label="nothingPublic">
+        <Button as-child class="min-h-11">
+          <RouterLink to="/releases">{{ t('Open releases') }}</RouterLink>
+        </Button>
+      </ResultEmpty>
       <ResultEmpty
         v-else-if="!products.length && (feed.loaded.value || !resultBusy)"
         :label="feed.loaded.value ? t('No products found.') : t('Content unavailable')"
@@ -247,18 +263,16 @@ onBeforeUnmount(() => {
                         class="h-10 w-8 object-contain"
                       />
                       <span
-                        ><span class="font-semibold">{{ p.name }}</span>
-                        <span class="text-muted-foreground">{{ p.id }}</span></span
+                        ><span class="font-semibold">{{ p.name }}</span
+                        >{{ ' ' }}<span class="text-muted-foreground">{{ p.id }}</span></span
                       >
                     </div>
                   </td>
                   <td class="py-1.5 pr-2 text-right">{{ price(p.pricing?.retail ?? null) }}</td>
                   <td class="py-1.5 pr-2 text-right">
-                    <template v-if="p.pricing && p.pricing.tiers.length > 1">
+                    <template v-if="p.pricing && p.pricing.wholesale !== null">
                       {{ price(p.pricing.wholesale) }}
-                      <span class="block text-[10px] text-muted-foreground"
-                        >{{ p.pricing.tiers[p.pricing.tiers.length - 1]!.minimumQuantity }}+</span
-                      >
+                      <span class="block text-[10px] text-muted-foreground">10+</span>
                     </template>
                     <template v-else>—</template>
                   </td>

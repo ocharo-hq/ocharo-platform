@@ -9,6 +9,7 @@ import {
   api,
   catalogueDocument,
   openDesigner,
+  refused,
   RecoveryKey,
   rotate,
   rotation,
@@ -138,22 +139,38 @@ describe('a copy from an earlier visit', () => {
     expect(stored()).toBeNull();
   });
 
-  it('warns before one older than the saved catalogue replaces the draft (CF-08)', async () => {
+  it('older than the saved catalogue opens with the choice between the two, also after another end (CF-08)', async () => {
     leaveCopy(undefined, 5);
-    const editor = await open(6);
-    expect(editor.recoveryOutdated.value).toBe(true);
-    const declined = editor.restoreRecovery();
-    expect(confirmation.value?.message).toMatch(/started from revision 5, and the catalogue is now at revision 6/);
-    resolveConfirmation(false);
-    await declined;
-    expect([editor.title.value, editor.dirty.value]).toEqual(['Woven days', false]);
-    expect(editor.recovery.value?.title).toBe('Left behind');
+    for (const visit of ['first', 'second']) {
+      const editor = await open(7);
+      expect([visit, editor.recoveryOutdated.value]).toEqual([visit, true]);
+      editor.restoreRecovery();
+      expect(confirmation.value).toBeNull();
+      expect([editor.title.value, editor.conflict.value]).toEqual(['Left behind', { revision: 5 }]);
+      host.wrapper.unmount();
+      expect(stored()).toMatchObject([{ title: 'Left behind', baseRevision: 5 }]);
+    }
+    const editor = await open(7);
+    editor.restoreRecovery();
+    await editor.keepMine();
+    expect(api.save).toHaveBeenCalledExactlyOnceWith(catalogueDocument().id, 'Left behind', expect.anything(), 7);
+    expect(editor.conflict.value).toBeNull();
+  });
 
-    const accepted = editor.restoreRecovery();
-    resolveConfirmation(true);
-    await accepted;
-    expect(editor.title.value).toBe('Left behind');
-    expect(api.save).not.toHaveBeenCalled();
+  it('is never sent over the newer revision before the choice, and Undo takes the choice away', async () => {
+    leaveCopy(undefined, 5);
+    const editor = await open(7);
+    editor.restoreRecovery();
+    api.save.mockResolvedValue(refused(409, 'The design changed.', 'stale_revision'));
+    await editor.save();
+    expect(api.save).toHaveBeenCalledExactlyOnceWith(catalogueDocument().id, 'Left behind', expect.anything(), 5);
+    expect(editor.conflict.value).toEqual({ revision: 5 });
+    editor.undo();
+    expect([editor.title.value, editor.conflict.value]).toEqual(['Woven days', null]);
+    editor.redo();
+    expect(editor.conflict.value).toEqual({ revision: 5 });
+    await editor.reloadTheirs();
+    expect([editor.title.value, editor.conflict.value, editor.dirty.value]).toEqual(['Woven days', null, false]);
   });
 
   it('that the model refuses is kept, and opens once its values are corrected (CF-05)', async () => {

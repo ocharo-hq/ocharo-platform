@@ -58,6 +58,7 @@ beforeEach(() => {
       settings: { ...sourceFixture().settings, sizePreset: ['S', 'M', 'L', 'XL'] },
       revision: 1,
       sourceRoot: null,
+      savedBy: null,
     }),
   );
   vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ResultExtensions.ok([]));
@@ -150,9 +151,7 @@ describe('Product review interactions', () => {
       variantCode: 'v01',
       status: 'draft',
       sortOrder: 0,
-      nameUz: 'Nimcha',
-      nameRu: null,
-      nameEn: 'Waistcoat',
+      names: { uz: 'Nimcha', en: 'Waistcoat' },
       retailPrice: null,
       wholesalePrice: null,
       pricingStatus: null,

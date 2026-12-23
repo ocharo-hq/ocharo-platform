@@ -20,15 +20,25 @@ onScopeDispose(() => resolveConfirmation(false));
       }
     "
   >
-    <AlertModalContent v-if="confirmation" :is-blurred="true" class="w-[min(32rem,calc(100vw-2rem))]">
+    <AlertModalContent
+      v-if="confirmation"
+      :is-blurred="true"
+      class="border border-border w-[min(32rem,calc(100vw-2rem))]"
+    >
       <Icon :icon="TriangleAlert" :size="32" class="mb-4 text-warning" />
       <ModalTitle class="text-xl font-semibold">{{ t(confirmation.title) }}</ModalTitle>
       <ModalDescription class="mt-3 leading-7 text-muted-foreground">{{ t(confirmation.message) }}</ModalDescription>
+      <ul
+        v-if="confirmation.items?.length"
+        class="mt-3 max-h-60 list-disc space-y-1 overflow-y-auto pl-5 text-sm wrap-anywhere"
+      >
+        <li v-for="item in confirmation.items" :key="item">{{ item }}</li>
+      </ul>
       <div class="mt-6 flex justify-end gap-3">
-        <Button variant="outline" tone="neutral" autofocus @click="resolveConfirmation(false)">
+        <Button variant="outline" tone="neutral" class="min-h-11" autofocus @click="resolveConfirmation(false)">
           {{ t('Cancel') }}
         </Button>
-        <Button @click="resolveConfirmation(true)">
+        <Button class="min-h-11" @click="resolveConfirmation(true)">
           {{ t(confirmation.confirmLabel) }}
         </Button>
       </div>

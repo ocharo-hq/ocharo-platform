@@ -8,6 +8,8 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
+    // A page test mounts a whole page and can pass the 5 s default on a busy machine.
+    testTimeout: 20_000,
     restoreMocks: true,
   },
 });

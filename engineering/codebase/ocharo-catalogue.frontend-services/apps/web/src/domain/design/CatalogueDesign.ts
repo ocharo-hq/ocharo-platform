@@ -148,33 +148,31 @@ export function productMedia(product: ProductDetail, group: CatalogueMediaGroup 
       (group === 'all' || mediaGroupOf(image) === group),
   );
 }
-/** Defines what keeps a product out of a language's publications. */
-export const PublicationGap = {
+/** Defines why the API leaves a product out of an edition: the first rule it breaks. */
+export const ExclusionReason = {
   /** Refers to a product that is a draft or archived. */
-  Status: 'status',
-  /** Refers to a text in the language that is missing or not confirmed. */
-  Translation: 'translation',
+  NotActive: 'not_active',
+  /** Refers to a text in the edition's language that is missing or not confirmed. */
+  LanguageNotApproved: 'language_not_approved',
   /** Refers to a product without an active image. */
-  Image: 'image',
+  NoActiveImage: 'no_active_image',
   /** Refers to a question about the product nobody answered yet. */
-  Question: 'question',
+  OpenQuestion: 'open_question',
 } as const;
 
-export type PublicationGap = (typeof PublicationGap)[keyof typeof PublicationGap];
+export type ExclusionReason = (typeof ExclusionReason)[keyof typeof ExclusionReason];
 
-/** Lists what keeps a product out of a language's publications; the API applies the same rule. */
-export function publicationGaps(product: ProductDetail, locale: CatalogueLanguage): PublicationGap[] {
-  const copy = productLocale(product.document.locales, locale);
-  const gaps: PublicationGap[] = [];
-  if (product.document.status !== 'active') gaps.push(PublicationGap.Status);
-  if (copy?.status !== 'approved' || !copy.name?.trim()) gaps.push(PublicationGap.Translation);
-  if (!productMedia(product).length) gaps.push(PublicationGap.Image);
-  if (product.document.issues.some((issue) => issue.status === 'open')) gaps.push(PublicationGap.Question);
-  return gaps;
-}
-/** Whether a product may be published in a language: active, approved, pictured and without open questions. */
+/** Whether the draft may show a product in a language: active, approved, pictured and without open questions. */
 export function productEligible(product: ProductDetail, locale: CatalogueLanguage): boolean {
-  return !publicationGaps(product, locale).length;
+  const { status, issues, locales } = product.document;
+  const copy = productLocale(locales, locale);
+  return (
+    status === 'active' &&
+    copy?.status === 'approved' &&
+    !!copy.name?.trim() &&
+    productMedia(product).length > 0 &&
+    !issues.some((issue) => issue.status === 'open')
+  );
 }
 /** Resolves a product's name in a language, else in the first language that has one, else its id. */
 export function productName(product: ProductDetail, locale: CatalogueLanguage): string {

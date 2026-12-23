@@ -24,6 +24,11 @@ export const PricingExtensions = {
     return pricing?.tiers.find((tier) => tier.minimumQuantity === minimumQuantity)?.unitPrice ?? null;
   },
 
+  /** Whether two stored prices are one; a band without a price is saved as 0. */
+  isSamePrice(one: number | null, other: number | null): boolean {
+    return (one ?? 0) === (other ?? 0);
+  },
+
   /** Whether the sheet's ranges are the two bands already. */
   isStandard(pricing: ProductPricing): boolean {
     const covers = (band: QuantityBand) =>

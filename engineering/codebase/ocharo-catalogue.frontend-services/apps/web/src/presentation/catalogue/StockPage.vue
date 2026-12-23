@@ -21,6 +21,7 @@ import { StockRowExtensions, type StockDifference } from '../../domain/catalogue
 import RecoveryNotice from '../common/RecoveryNotice.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import TableSkeletonRows from '../common/TableSkeletonRows.vue';
+import UnpublishedSign from '../releases/components/UnpublishedSign.vue';
 import RevisionConflict, { type ConflictField } from './RevisionConflict.vue';
 
 /** Renders the pieces on hand per size, which decide what the public feed calls available. */
@@ -109,6 +110,7 @@ onMounted(() => sheet.load());
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <UnpublishedSign />
         <RefreshButton
           size="md"
           :is-refreshing="resultBusy"

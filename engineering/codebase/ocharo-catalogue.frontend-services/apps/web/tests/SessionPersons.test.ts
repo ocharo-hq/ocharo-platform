@@ -28,9 +28,9 @@ function copyRow(id = 'nimcha-v01', name = 'Nimcha', revision = 3): ProductCopyR
 }
 function stockRow(id = 'nimcha-v01', stock: StockRow['stock'] = { S: 4, M: 6 }, revision = 3): StockRow {
   const { garmentType, status, sizes } = productFixture(id).document;
-  const names = { nameUz: 'Nimcha', nameRu: null, nameEn: null };
+  const names = { uz: 'Nimcha' };
   const shared = { previewUrl: null, madeToOrder: false, availability: 'in-stock' as const };
-  return { id, garmentType, status, revision, ...names, sizes, stock, ...shared };
+  return { id, garmentType, status, revision, names, sizes, stock, ...shared };
 }
 
 async function open(path: string) {

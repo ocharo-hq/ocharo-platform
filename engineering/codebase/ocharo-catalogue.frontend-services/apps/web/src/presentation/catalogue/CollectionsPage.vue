@@ -8,10 +8,17 @@ import { SkeletonStateGroup, SkeletonStateSlot } from '@wod-sdk-beta/fe/presenta
 import { CheckboxField, NumberInput, TextAreaInput, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { Modal, ModalContent, ModalTitle } from '@wod-sdk-beta/fe/presentation/overlays';
 import { useRefresh } from '@wod-sdk-beta/fe/query';
-import { CollectionWrite, useCollectionForm, useCollections, useProductList } from '../../application/catalogue';
+import {
+  CollectionWrite,
+  useCollectionForm,
+  useCollections,
+  useDeletedCollections,
+  useProductList,
+} from '../../application/catalogue';
 import { useCollectionRecovery } from '../../application/catalogue/UseCollectionRecovery';
 import { requestConfirmation } from '../../application/common/UseFeedback';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { useRecordText } from '../../application/common/UseRecordText';
 import { useUnsavedGuard } from '../../application/common/UseUnsavedGuard';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { CatalogueLimits, SortOrderBounds, toSortOrder } from '../../domain/catalogue/CatalogueLimits';
@@ -22,11 +29,14 @@ import ContentSkeleton from '../common/ContentSkeleton.vue';
 import RecoveryNotice from '../common/RecoveryNotice.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
 import SessionConnection from '../common/SessionConnection.vue';
+import UnpublishedSign from '../releases/components/UnpublishedSign.vue';
+import DeletedCollectionsSection from './components/DeletedCollectionsSection.vue';
 import RevisionConflict, { type ConflictField } from './RevisionConflict.vue';
 
 /** Renders ordered product selections: seasons, lookbooks, merchant sheets. */
 defineOptions({ name: 'CollectionsPage' });
 const { t } = useUiLocale();
+const text = useRecordText();
 const { canEdit: sessionCanEdit, isAuthenticated } = useIdentitySession();
 const collections = useCollections();
 const form = useCollectionForm(collections);
@@ -34,9 +44,10 @@ const { draft, busy, dirty, conflict } = form;
 const { offered: keptEdits, restore: restoreKept, discard: discardKept } = useCollectionRecovery(form, collections);
 const keptName = computed(() => keptEdits.value?.draft.names.uz.trim() ?? '');
 const list = useProductList();
+const deleted = useDeletedCollections();
 const pick = ref('');
 const loading = ref(true);
-const { refresh, refreshing } = useRefresh(() => Promise.all([collections.load(), list.load()]));
+const { refresh, refreshing } = useRefresh(() => Promise.all([collections.load(), list.load(), deleted.refresh()]));
 const resultBusy = computed(() => loading.value || collections.loading.value || refreshing.value);
 useUnsavedGuard(() => dirty.value);
 const byId = computed(() => new Map(list.products.value.map((p) => [p.id, p])));
@@ -63,15 +74,15 @@ const conflictFields = computed<ConflictField[]>(() => {
     isPublished: t('Show in the public catalogue feed'),
     productIds: t('Product order'),
   };
-  const text = (value: CollectionDifference['mine']) => {
+  const describe = (value: CollectionDifference['mine']) => {
     if (typeof value === 'boolean') return value ? t('Yes') : t('No');
     return Array.isArray(value) ? value.map((id) => productName(id)).join(', ') : String(value);
   };
   return form.differences.value.map(({ key, mine, theirs }) => ({
     key,
     label: labels[key],
-    mine: text(mine),
-    theirs: text(theirs),
+    mine: describe(mine),
+    theirs: describe(theirs),
   }));
 });
 
@@ -100,7 +111,9 @@ async function remove() {
   const isAccepted = await requestConfirmation(t('Delete this collection? Its products will remain.'), {
     confirmLabel: t('Delete collection'),
   });
-  if (isAccepted) await form.remove();
+  if (!isAccepted) return;
+  await form.remove();
+  await deleted.refresh();
 }
 onMounted(async () => {
   await Promise.all([collections.load(), list.load()]);
@@ -119,6 +132,7 @@ onMounted(async () => {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <UnpublishedSign />
         <RefreshButton size="md" :is-refreshing="resultBusy" :is-disabled="busy" @click="refresh" /><Button
           :is-disabled="!sessionCanEdit || !!keptEdits || (resultBusy && !collections.loaded.value)"
           @click="form.create"
@@ -160,11 +174,14 @@ onMounted(async () => {
               :aria-pressed="draft?.id === c.document.id"
               @click="form.edit(c)"
             >
-              <p class="font-editorial text-lg">{{ c.document.names.uz }}</p>
+              <p class="font-editorial text-lg">{{ ProductNameExtensions.resolveListed(c) ?? c.document.id }}</p>
               <SkeletonStateSlot class="catalogue-value" :is-block="true"
                 ><p class="mt-1 text-xs text-muted-foreground">
                   {{ t('Products: {count}', { count: c.document.productIds.length }) }} ·
-                  {{ t(c.document.isPublished ? 'Published' : 'Internal') }}
+                  {{ t(c.document.isPublished ? 'Part of releases' : 'Internal') }}
+                </p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                  {{ t('Saved {time} by {person}', { time: text.when(c.updatedAt), person: text.who(c.savedBy) }) }}
                 </p></SkeletonStateSlot
               >
             </Button>
@@ -172,6 +189,13 @@ onMounted(async () => {
         </ul>
       </SkeletonStateGroup>
     </div>
+    <DeletedCollectionsSection
+      class="mt-8"
+      :deletions="deleted.deletions.value"
+      :is-loading="deleted.loading.value"
+      :is-loaded="deleted.loaded.value"
+      @open="deleted.load"
+    />
 
     <Modal
       :open="!!draft"

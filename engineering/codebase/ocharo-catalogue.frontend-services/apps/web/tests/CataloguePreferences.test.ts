@@ -55,7 +55,7 @@ beforeEach(() => {
   store.error.value = null;
   store.notice.value = null;
   vi.spyOn(catalogueApi, 'getSettings').mockResolvedValue(
-    ResultExtensions.ok({ settings: structuredClone(authoredDefaults), revision: 7, sourceRoot: null }),
+    ResultExtensions.ok({ settings: structuredClone(authoredDefaults), revision: 7, sourceRoot: null, savedBy: null }),
   );
   vi.spyOn(catalogueApi, 'saveSettings');
   vi.spyOn(catalogueApi, 'importWorkspace');

@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, shallowRef } from 'vue';
+import { RequestLimitExtensions } from '../../integration/common/RequestLimit';
 import { publishedCatalogueApi, type PublishedCatalogueApi } from '../../integration/public/PublishedCatalogueApi';
 import {
   catalogueLanguageSupported,
@@ -6,9 +7,11 @@ import {
   validReleaseId,
   type PublishedCatalogue,
 } from '../../domain/public/PublishedCatalogue';
+import { useUiLocale } from '../shared/UseUiLocale';
 
 /** Clears other editions atomically; a failed same-edition refresh retains the last successful content. */
 export function usePublishedCatalogue(api: PublishedCatalogueApi = publishedCatalogueApi) {
+  const { t } = useUiLocale();
   const edition = shallowRef<PublishedCatalogue | null>(null);
   const loading = ref(false),
     notFound = ref(false),
@@ -43,7 +46,9 @@ export function usePublishedCatalogue(api: PublishedCatalogueApi = publishedCata
     if (!result.ok) {
       if (result.failure.code === 'cancelled') return;
       if (result.failure.status === 404) notFound.value = true;
-      else error.value = 'We could not load this catalogue. Please retry.';
+      else
+        error.value =
+          RequestLimitExtensions.describe(result.failure, t) ?? t('We could not load this catalogue. Please retry.');
       return;
     }
     edition.value = result.value;

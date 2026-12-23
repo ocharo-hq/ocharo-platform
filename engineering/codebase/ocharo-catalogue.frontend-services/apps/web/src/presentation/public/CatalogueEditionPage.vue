@@ -55,8 +55,7 @@ const languageOptions = computed(() =>
     .filter((language) => edition.value?.availableLocales.includes(language.code))
     .map((language) => ({ value: language.code, label: language.label })),
 );
-const translatedError = computed(() => (reader.error.value ? t(reader.error.value) : null));
-useErrorToast(translatedError);
+useErrorToast(reader.error);
 async function reload() {
   notice.value = '';
   const shown = edition.value?.id;

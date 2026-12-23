@@ -1,11 +1,12 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type { ProductDetail, ProductSummary } from '../../domain/catalogue/CatalogueModels';
-import { priceProblem, toInput } from '../../domain/catalogue/CatalogueRules';
+import { formatUzs, priceProblem, toInput } from '../../domain/catalogue/CatalogueRules';
 import { PriceRowExtensions } from '../../domain/catalogue/PriceRowExtensions';
 import { PricingExtensions, QuantityBand } from '../../domain/catalogue/PricingExtensions';
 import { catalogueApi, describeRefusal } from '../../integration/catalogue';
 import { useIdentitySession, usePageOwner } from '../common/UseIdentitySession';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 import { useCatalogueStore } from './CatalogueStore';
 
@@ -16,6 +17,8 @@ export const PriceCommitDelayMs = 600;
 interface PriceCell {
   readonly row: ProductSummary;
   readonly band: QuantityBand;
+  /** The stored price the typing began over; null when there was none. */
+  readonly over: number | null;
 }
 
 /** Represents a price typed into a cell and not stored yet. */
@@ -23,6 +26,16 @@ export interface TypedPrice {
   readonly productId: string;
   readonly band: QuantityBand;
   readonly value: number;
+  /** The stored price it was typed over; null when there was none. */
+  readonly over: number | null;
+}
+
+/** Represents a typed price that waits for a choice, because the stored one changed elsewhere since. */
+export interface PriceConflict {
+  readonly band: QuantityBand;
+  readonly mine: number;
+  /** The stored price; null when there is none any more. */
+  readonly theirs: number | null;
 }
 
 const { priceOf } = PriceRowExtensions;
@@ -37,13 +50,19 @@ export function usePriceSheet() {
   const { t } = useUiLocale();
   const { canEdit } = useIdentitySession();
   const isOwner = usePageOwner();
+  const refreshChanges = useChangesRefresh();
   const drafts = ref<Record<string, number | null>>({});
   const saving = ref(new Set<string>());
+  /** The cells whose session ended before their price was stored; each waits for the person's own answer. */
+  const held = ref(new Set<string>());
+  /** The stored price of each cell whose typed one waits for a choice between the two. */
+  const conflicts = ref<Record<string, number | null>>({});
   /** The products read or saved since the list was. */
   const known = shallowRef<ReadonlyMap<string, ProductDetail>>(new Map());
   const cells = new Map<string, PriceCell>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const queues = new Map<string, Promise<unknown>>();
+  let isDisposed = false;
 
   const keyOf = (productId: string, band: QuantityBand) => `${productId}:${band}`;
 
@@ -56,8 +75,13 @@ export function usePriceSheet() {
   function discard(key: string) {
     hold(key);
     cells.delete(key);
+    held.value.delete(key);
     delete drafts.value[key];
+    delete conflicts.value[key];
   }
+
+  /** Whether a typed price waits for the person's answer, so nothing saves it by itself. */
+  const isAsked = (key: string) => held.value.has(key) || key in conflicts.value;
 
   function adopt(detail: ProductDetail) {
     known.value = new Map(known.value).set(detail.document.id, detail);
@@ -69,24 +93,41 @@ export function usePriceSheet() {
     return detail && detail.revision >= row.revision ? detail : null;
   }
 
-  function refuse(productId: string, failure: ApiFailure) {
-    const reason = describeRefusal(failure, t);
+  function fail(productId: string, reason: string) {
     store.fail(t('Price for {product} was not saved. {reason}', { product: productId, reason }));
-    return failure;
   }
 
-  /** Saves one band; the other keeps its price, takes what waits in its cell, or is 0. Answers a refusal. */
-  async function write({ row, band }: PriceCell, value: number): Promise<ApiFailure | null> {
+  /** Reports a refused price; false for an unheard one, which stays in its cell for the person's answer. */
+  function refuse({ row, band }: PriceCell, failure: ApiFailure): boolean {
+    const isKept = isUnheard(failure);
+    if (isKept) held.value.add(keyOf(row.id, band));
+    // The frame says that the session ended; a page that was left has no cell to keep the price in.
+    if (!isKept || isDisposed) fail(row.id, describeRefusal(failure, t));
+    return !isKept;
+  }
+
+  /** Keeps a typed price beside the stored one that changed elsewhere, until the operator chooses. */
+  function compare({ row, band }: PriceCell, theirs: number | null): boolean {
+    conflicts.value[keyOf(row.id, band)] = theirs;
+    // A page that was left has no cell to ask in.
+    if (isDisposed) fail(row.id, t('It changed elsewhere to {price}.', { price: formatUzs(theirs) }));
+    return false;
+  }
+
+  /** Saves one band; the other keeps its price, takes what waits in its cell, or is 0. False while the price waits. */
+  async function write(cell: PriceCell, value: number): Promise<boolean> {
+    const { row, band, over } = cell;
     const productId = row.id;
     const current = await catalogueApi.getProduct(productId);
-    if (!current.ok) return refuse(productId, current.failure);
+    if (!current.ok) return refuse(cell, current.failure);
     const { pricing } = current.value.document;
     adopt(current.value);
+    const theirs = PricingExtensions.priceOf(pricing, band);
     // The save before this one may already have carried the price along.
-    if (pricing && PricingExtensions.isStandard(pricing) && PricingExtensions.priceOf(pricing, band) === value)
-      return null;
+    if (pricing && PricingExtensions.isStandard(pricing) && theirs === value) return true;
+    if (theirs !== value && !PricingExtensions.isSamePrice(theirs, over)) return compare(cell, theirs);
     const other = otherOf(band);
-    const waiting = drafts.value[keyOf(productId, other)];
+    const waiting = isAsked(keyOf(productId, other)) ? null : drafts.value[keyOf(productId, other)];
     const isMissing = PricingExtensions.priceOf(pricing, other) === null;
     const result = await catalogueApi.updateProduct(productId, {
       ...toInput(current.value.document, current.value.revision),
@@ -96,10 +137,11 @@ export function usePriceSheet() {
       }),
       changeSummary: `Price (${band === QuantityBand.Retail ? 'unit' : 'wholesale'}) changed`,
     });
-    if (!result.ok) return refuse(productId, result.failure);
+    if (!result.ok) return refuse(cell, result.failure);
     adopt(result.value);
+    void refreshChanges();
     store.succeed(t('Price saved for {product}. Confirm the draft price before publication.', { product: productId }));
-    return null;
+    return true;
   }
 
   /** Saves a cell's typed price after the product's earlier saves, then shows what is stored. */
@@ -107,25 +149,24 @@ export function usePriceSheet() {
     hold(key);
     const cell = cells.get(key);
     const value = drafts.value[key];
-    if (!cell || value === undefined || saving.value.has(key)) return;
+    if (!cell || value === undefined || saving.value.has(key) || isAsked(key)) return;
     if (value === null || value === priceOf(cell.row, cell.band)) return discard(key);
     // A price out of range stays in its cell with the reason beside it.
     if (priceProblem(value)) return;
     saving.value.add(key);
-    let refusal: ApiFailure | null = null;
+    let isDone = true;
     try {
       // Two cells of one product share a revision, so their saves take turns.
       const previous: Promise<unknown> = queues.get(cell.row.id) ?? Promise.resolve();
-      const turn = previous.then(() => (isOwner() ? write(cell, value) : null));
+      const turn = previous.then(() => (isOwner() ? write(cell, value) : true));
       queues.set(
         cell.row.id,
         turn.catch(() => undefined),
       );
-      refusal = await turn;
+      isDone = await turn;
     } finally {
       saving.value.delete(key);
-      // An unheard price waits in its cell until the person is back.
-      if (!refusal || !isUnheard(refusal)) discard(key);
+      if (isDone) discard(key);
     }
   }
 
@@ -144,9 +185,13 @@ export function usePriceSheet() {
 
   /** Takes what is being typed into a cell; no price of the product is saved until the operator is done with it. */
   function edit(row: ProductSummary, band: QuantityBand, value: number | null) {
-    const key = keyOf(row.id, band);
     for (const any of Object.values(QuantityBand)) hold(keyOf(row.id, any));
-    cells.set(key, { row, band });
+    put({ row, band, over: (cells.get(keyOf(row.id, band)) ?? { over: priceOf(row, band) }).over }, value);
+  }
+
+  function put(cell: PriceCell, value: number | null) {
+    const key = keyOf(cell.row.id, cell.band);
+    cells.set(key, cell);
     drafts.value[key] = value;
   }
 
@@ -154,6 +199,31 @@ export function usePriceSheet() {
   function flush() {
     if (isOwner()) for (const key of Object.keys(drafts.value)) void run(key);
   }
+
+  /** Stops the wait of every typed price the session ended on; an emptied cell shows the stored price again. */
+  function holdAll() {
+    for (const [key, value] of Object.entries(drafts.value)) {
+      // A price that waits for a choice is asked about already.
+      if (saving.value.has(key) || key in conflicts.value) continue;
+      if (value === null) discard(key);
+      else held.value.add(key);
+      hold(key);
+    }
+  }
+
+  /** The cells of one product that wait for a choice. */
+  const conflicted = (productId: string) =>
+    Object.values(QuantityBand)
+      .map((band) => keyOf(productId, band))
+      .filter((key) => key in conflicts.value);
+
+  /** Some typed prices as plain data. */
+  const typedIn = (isWanted: (key: string) => boolean): TypedPrice[] =>
+    Object.entries(drafts.value).flatMap(([key, value]) => {
+      const cell = cells.get(key);
+      if (!cell || value === null || !isWanted(key)) return [];
+      return [{ productId: cell.row.id, band: cell.band, value, over: cell.over }];
+    });
 
   /** Whether a cell without a price is saved as 0, because the product's other price is being changed. */
   function isDerived(row: ProductSummary, band: QuantityBand): boolean {
@@ -163,16 +233,54 @@ export function usePriceSheet() {
   }
 
   watch(canEdit, (can) => {
-    if (can) flush();
+    if (!can) holdAll();
   });
-  onScopeDispose(flush);
+  onScopeDispose(() => {
+    isDisposed = true;
+    flush();
+  });
 
   return {
     /** Whether any price is typed but not yet stored. */
     unsettled: computed(() => saving.value.size > 0 || Object.keys(drafts.value).length > 0),
-    /** Whether a typed price is out of range, so leaving would not save it. */
-    isRefused: computed(() => Object.values(drafts.value).some((value) => value !== null && !!priceProblem(value))),
+    /** Whether a typed price is out of range or waits for an answer, so leaving would not save it. */
+    isHeldBack: computed(() =>
+      Object.entries(drafts.value).some(([key, value]) => isAsked(key) || (value !== null && !!priceProblem(value))),
+    ),
     edit,
+    /** The prices the session ended on, which only the person's own answer saves. */
+    held: computed(() => typedIn((key) => held.value.has(key))),
+    /** Saves the held prices, each over the stored price it was typed over. */
+    saveHeld() {
+      const keys = [...held.value];
+      held.value.clear();
+      for (const key of keys) void run(key);
+    },
+    discardHeld: () => [...held.value].forEach(discard),
+    /** Puts back a price kept from an earlier visit and saves it, over the stored price it was typed over then. */
+    restore(row: ProductSummary, { band, value, over }: TypedPrice) {
+      put({ row, band, over }, value);
+      schedule(row.id);
+    },
+    /** The product's typed prices that wait for a choice, each beside the stored one. */
+    conflicts: (row: ProductSummary): PriceConflict[] =>
+      Object.values(QuantityBand).flatMap((band) => {
+        const key = keyOf(row.id, band);
+        const mine = drafts.value[key];
+        return key in conflicts.value && mine != null ? [{ band, mine, theirs: conflicts.value[key] ?? null }] : [];
+      }),
+    /** Saves the product's typed prices over the stored ones they were compared with. */
+    async keepMine(productId: string): Promise<void> {
+      const keys = conflicted(productId);
+      for (const key of keys) {
+        const cell = cells.get(key);
+        if (cell) cells.set(key, { ...cell, over: conflicts.value[key] ?? null });
+        delete conflicts.value[key];
+      }
+      await Promise.all(keys.map(run));
+    },
+    /** Drops the product's typed prices that wait for a choice, so its cells show the stored ones. */
+    takeTheirs: (productId: string) => conflicted(productId).forEach(discard),
     /** Queues a changed price; false when there is nothing to save and the cell shows the stored price again. */
     commit(row: ProductSummary, band: QuantityBand, value: number | null) {
       const isChanged = value !== null && value !== priceOf(row, band);
@@ -186,7 +294,9 @@ export function usePriceSheet() {
       const key = keyOf(row.id, band);
       if (key in drafts.value && !timers.has(key) && !saving.value.has(key)) schedule(row.id);
     },
-    isSaving: (row: ProductSummary, band: QuantityBand) => saving.value.has(keyOf(row.id, band)),
+    /** Whether a cell takes no typing: its price is being saved or waits for an answer. */
+    isLocked: (row: ProductSummary, band: QuantityBand) =>
+      saving.value.has(keyOf(row.id, band)) || isAsked(keyOf(row.id, band)),
     isDerived,
     /** Why a typed price cannot be saved, or null. */
     problem(row: ProductSummary, band: QuantityBand): string | null {
@@ -206,11 +316,7 @@ export function usePriceSheet() {
         return detail ? PriceRowExtensions.withDetail(row, detail) : row;
       }),
     /** The prices typed and not stored yet. */
-    typed: (): TypedPrice[] =>
-      Object.entries(drafts.value).flatMap(([key, value]) => {
-        const cell = cells.get(key);
-        return cell && value !== null ? [{ productId: cell.row.id, band: cell.band, value }] : [];
-      }),
+    typed: () => typedIn(() => true),
   };
 }
 

@@ -1,4 +1,6 @@
-/** Defines where a product stands: only an active one reaches the public feed. */
+import type { CataloguePerson } from '../shared/CataloguePerson';
+
+/** Defines where a product stands: only an active one can be part of a product release. */
 export type ProductStatus = 'draft' | 'active' | 'archived';
 /** Defines the core content languages. */
 export type LocaleCode = 'uz' | 'ru' | 'en';
@@ -104,15 +106,16 @@ export interface ProductDocument {
 /** Defines what buyers learn about a product's stock. */
 export type Availability = 'in-stock' | 'sold-out' | 'made-to-order' | 'unknown';
 
+/** Represents the names a list carries, by content language; a language without one is left out. */
+export type ListedNames = Readonly<Record<string, string>>;
+
 /** Represents one row of the stock sheet. */
 export interface StockRow {
   id: string;
   garmentType: string;
   status: ProductStatus;
   revision: number;
-  nameUz: string | null;
-  nameRu: string | null;
-  nameEn: string | null;
+  names: ListedNames;
   previewUrl: string | null;
   sizes: string[];
   stock: Record<string, number> | null;
@@ -144,9 +147,7 @@ export interface ProductSummary {
   variantCode: string;
   status: ProductStatus;
   sortOrder: number;
-  nameUz: string | null;
-  nameRu: string | null;
-  nameEn: string | null;
+  names: ListedNames;
   retailPrice: number | null;
   wholesalePrice: number | null;
   pricingStatus: PricingStatus | null;
@@ -170,6 +171,8 @@ export interface RevisionSummary {
   revision: number;
   savedAt: string;
   summary: string;
+  /** Who saved it; null when nobody was recorded. */
+  savedBy: CataloguePerson | null;
 }
 
 /** Represents a collection's name in each core language. */
@@ -192,8 +195,22 @@ export interface CollectionDocument {
 /** Represents a collection with its revision. */
 export interface CollectionDetail {
   document: CollectionDocument;
+  names: ListedNames;
   revision: number;
   updatedAt: string;
+  /** Who saved it last; null when nobody was recorded. */
+  savedBy: CataloguePerson | null;
+}
+
+/** Represents one deletion of a collection; an id can be used, and deleted, again. */
+export interface DeletedCollection {
+  id: string;
+  collectionId: string;
+  names: ListedNames;
+  revision: number;
+  deletedAtUtc: string;
+  /** Who deleted it; null when nobody was recorded. */
+  deletedBy: CataloguePerson | null;
 }
 
 /** Represents a kind of garment and its name in each core language. */
@@ -219,6 +236,8 @@ export interface SettingsEnvelope {
   settings: CatalogueSettings;
   revision: number;
   sourceRoot: string | null;
+  /** Who saved them last; null when nobody was recorded. */
+  savedBy: CataloguePerson | null;
 }
 
 /** Represents a bulk command's outcome: how many products changed, and why the rest did not. */
@@ -253,7 +272,9 @@ export interface PublicImage {
 export interface PublicPricing {
   currency: string;
   status: PricingStatus;
-  retail: number | null;
+  /** The price of one to nine pieces; the feed leaves it out while it is not set. */
+  retail?: number | null;
+  /** The price of ten pieces and more; null while it is not set. */
   wholesale: number | null;
   tiers: PriceTier[];
   wording: string | null;
@@ -292,6 +313,8 @@ export interface PublicCatalogue {
   currency: string;
   locale: LocaleCode;
   generatedAt: string;
+  /** The product release the feed shows; a withdrawn one lists no product. */
+  release: { id: string; publishedAtUtc: string; isWithdrawn: boolean };
   priceNote: string | null;
   garmentTypes: GarmentType[];
   collections: PublicCollection[];

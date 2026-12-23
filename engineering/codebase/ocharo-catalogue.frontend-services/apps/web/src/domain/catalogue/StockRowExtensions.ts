@@ -1,5 +1,6 @@
 import type { ProductDetail, StockRow } from './CatalogueModels';
 import { MergeExtensions } from './MergeExtensions';
+import { ProductNameExtensions } from './ProductNameExtensions';
 
 /** One stock fact two versions of a row disagree on; a size carries quantities, the others a switch. */
 export interface StockDifference {
@@ -38,9 +39,7 @@ export const StockRowExtensions = {
       garmentType,
       status,
       revision: detail.revision,
-      nameUz: locales.uz.name,
-      nameRu: locales.ru.name,
-      nameEn: locales.en.name,
+      names: ProductNameExtensions.listed(locales),
       previewUrl,
       sizes,
       stock,

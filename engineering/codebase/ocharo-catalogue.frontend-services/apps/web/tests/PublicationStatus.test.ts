@@ -7,6 +7,7 @@ import { feedbackBus } from '../src/application/common/UseFeedback';
 import type { ReleaseSummary } from '../src/integration/design/DesignApi';
 import { api, catalogueDocument, openDesigner, serveCatalogue, type DesignerHost } from './helpers/DesignerHost';
 import { openScreen, type DesignerScreen } from './helpers/DesignerScreen';
+import { editionSummary } from './helpers/Releases';
 import { deferred } from './helpers/SheetPages';
 
 vi.mock('../src/integration/design/DesignApi', async (original) => {
@@ -15,14 +16,15 @@ vi.mock('../src/integration/design/DesignApi', async (original) => {
 });
 
 type Releases = Awaited<ReturnType<typeof api.releases>>;
-const edition = (designRevision: number, publishedAtUtc: string | null): ReleaseSummary => ({
-  id: `release-${designRevision}`,
-  designRevision,
-  slug: `edition-${designRevision}`,
-  locale: 'ru',
-  createdAtUtc: '2026-12-01T00:00:00Z',
-  publishedAtUtc,
-});
+const edition = (designRevision: number, publishedAtUtc: string): ReleaseSummary =>
+  editionSummary({
+    id: `release-${designRevision}`,
+    designRevision,
+    slug: `edition-${designRevision}`,
+    locale: 'ru',
+    publishedAtUtc,
+    isCurrent: true,
+  });
 const errors: string[] = [];
 let unsubscribe = () => {};
 let screen: DesignerScreen | undefined;
@@ -79,7 +81,7 @@ describe('a catalogue’s publication as it opens (CG-06)', () => {
   it('still reads the saved revisions the first time the card opens', async () => {
     api.releases.mockResolvedValue(ResultExtensions.ok([]));
     api.revisions.mockResolvedValue(
-      ResultExtensions.ok([{ revision: 2, title: 'Woven days', savedAtUtc: '2026-12-01T00:00:00Z' }]),
+      ResultExtensions.ok([{ revision: 2, title: 'Woven days', savedAtUtc: '2026-12-01T00:00:00Z', savedBy: null }]),
     );
     screen = await openScreen(catalogueDocument(), 'web');
     const details = screen.page.get<HTMLDetailsElement>('.publication details');
@@ -92,7 +94,7 @@ describe('a catalogue’s publication as it opens (CG-06)', () => {
   it('reads the saved revisions of a card opened while a save still runs, once it is done', async () => {
     api.releases.mockResolvedValue(ResultExtensions.ok([]));
     api.revisions.mockResolvedValue(
-      ResultExtensions.ok([{ revision: 3, title: 'Renamed', savedAtUtc: '2026-12-01T00:00:00Z' }]),
+      ResultExtensions.ok([{ revision: 3, title: 'Renamed', savedAtUtc: '2026-12-01T00:00:00Z', savedBy: null }]),
     );
     screen = await openScreen(catalogueDocument(), 'web');
     await screen.enter('Name', 'Renamed');

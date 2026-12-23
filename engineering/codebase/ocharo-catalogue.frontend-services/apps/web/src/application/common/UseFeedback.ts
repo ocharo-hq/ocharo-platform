@@ -7,6 +7,8 @@ interface Confirmation {
   message: string;
   title: string;
   confirmLabel: string;
+  /** What the question is about, each on its own line. */
+  items?: ReadonlyArray<string>;
 }
 const pending = shallowRef<Confirmation | null>(null);
 let settle: ((accepted: boolean) => void) | null = null;
@@ -45,13 +47,14 @@ export function notifyCatalogueSaved(
 /** Asks through the app modal; concurrent destructive intents are rejected. */
 export function requestConfirmation(
   message: string,
-  options: { title?: string; confirmLabel?: string } = {},
+  options: { title?: string; confirmLabel?: string; items?: ReadonlyArray<string> } = {},
 ): Promise<boolean> {
   if (settle) return Promise.resolve(false);
   pending.value = {
     message,
     title: options.title ?? useUiLocale().t('Confirm'),
     confirmLabel: options.confirmLabel ?? useUiLocale().t('Continue'),
+    ...(options.items ? { items: options.items } : {}),
   };
   return new Promise((resolve) => {
     settle = resolve;

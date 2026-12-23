@@ -3,7 +3,17 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils';
 import { catalogueApi } from '../src/integration/catalogue';
 import { confirmation, resolveConfirmation } from '../src/application/common/UseFeedback';
 import { personalKey } from './helpers/IdentitySessions';
-import { button, closeProducts, field, ok, openProducts, refused, savedProduct, summary } from './helpers/ProductsHost';
+import {
+  button,
+  closeProducts,
+  field,
+  ok,
+  openProducts,
+  refused,
+  savedProduct,
+  stale,
+  summary,
+} from './helpers/ProductsHost';
 
 const ProductPath = '/products/nimcha-v01';
 const CopyKey = personalKey('product:nimcha-v01');
@@ -41,7 +51,7 @@ async function meetConflict() {
     });
   const read = vi.mocked(catalogueApi.getProduct);
   read.mockResolvedValueOnce(ok(savedProduct(3))).mockResolvedValue(ok(theirs()));
-  const update = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValueOnce(refused(409));
+  const update = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValueOnce(stale());
   const host = await openProducts(ProductPath);
   const { wrapper } = host;
   await wrapper.get('#design').setValue('family-a');
@@ -107,7 +117,7 @@ describe('a save that met another (CF-09)', () => {
 
   it('offers no choice when the refusal brought no newer revision', async () => {
     vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(
-      refused(409, { detail: 'Another save is finishing. Reload and retry.' }),
+      refused(409, { detail: 'Another save is finishing. Reload and retry.', reason: 'busy' }),
     );
     const { wrapper } = await openProducts(ProductPath);
     await wrapper.get('#design').setValue('family-a');

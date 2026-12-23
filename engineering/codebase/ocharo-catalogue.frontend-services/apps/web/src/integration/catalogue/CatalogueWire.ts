@@ -3,6 +3,7 @@ import type {
   CollectionDetail,
   CollectionDocument,
   CollectionNames,
+  DeletedCollection,
   MediaView,
   PriceTier,
   ProductCopyRow,
@@ -14,9 +15,11 @@ import type {
   ProductPricing,
   ProductSource,
   ProductSummary,
+  RevisionSummary,
   SettingsEnvelope,
   StockRow,
 } from '../../domain/catalogue/CatalogueModels';
+import { person } from '../common/EnvelopeDecoder';
 
 /** Represents a model as the API sends it: its JSON leaves a null field out, so each one may be absent. */
 type Wire<T> = { [K in keyof T]: null extends T[K] ? T[K] | undefined : T[K] };
@@ -106,9 +109,7 @@ export function productDetail(raw: Wire<ProductDetail>): ProductDetail {
 export function productSummary(raw: Wire<ProductSummary>): ProductSummary {
   return {
     ...raw,
-    nameUz: orNull(raw.nameUz),
-    nameRu: orNull(raw.nameRu),
-    nameEn: orNull(raw.nameEn),
+    names: raw.names ?? {},
     retailPrice: orNull(raw.retailPrice),
     wholesalePrice: orNull(raw.wholesalePrice),
     pricingStatus: orNull(raw.pricingStatus),
@@ -118,13 +119,16 @@ export function productSummary(raw: Wire<ProductSummary>): ProductSummary {
   };
 }
 
+/** Restores the absent person of a product's saved revision. */
+export function revisionSummary(raw: Wire<RevisionSummary>): RevisionSummary {
+  return { ...raw, savedBy: person(raw.savedBy) };
+}
+
 /** Restores the absent null fields of a stock sheet row. */
 export function stockRow(raw: Wire<StockRow>): StockRow {
   return {
     ...raw,
-    nameUz: orNull(raw.nameUz),
-    nameRu: orNull(raw.nameRu),
-    nameEn: orNull(raw.nameEn),
+    names: raw.names ?? {},
     previewUrl: orNull(raw.previewUrl),
     stock: orNull(raw.stock),
   };
@@ -145,7 +149,17 @@ function collectionDocument(raw: Wire<CollectionDocument>): CollectionDocument {
 
 /** Restores the absent null fields of a collection. */
 export function collectionDetail(raw: Wire<CollectionDetail>): CollectionDetail {
-  return { ...raw, document: collectionDocument(raw.document) };
+  return {
+    ...raw,
+    document: collectionDocument(raw.document),
+    names: raw.names ?? {},
+    savedBy: person(raw.savedBy),
+  };
+}
+
+/** Restores the absent null fields of a deletion. */
+export function deletedCollection(raw: Wire<DeletedCollection>): DeletedCollection {
+  return { ...raw, names: raw.names ?? {}, deletedBy: person(raw.deletedBy) };
 }
 
 /** Restores the absent null fields of the catalogue settings. */
@@ -155,5 +169,10 @@ export function catalogueSettings(raw: Wire<CatalogueSettings>): CatalogueSettin
 
 /** Restores the absent null fields of the settings with their revision and import folder. */
 export function settingsEnvelope(raw: Wire<SettingsEnvelope>): SettingsEnvelope {
-  return { ...raw, settings: catalogueSettings(raw.settings), sourceRoot: orNull(raw.sourceRoot) };
+  return {
+    ...raw,
+    settings: catalogueSettings(raw.settings),
+    sourceRoot: orNull(raw.sourceRoot),
+    savedBy: person(raw.savedBy),
+  };
 }

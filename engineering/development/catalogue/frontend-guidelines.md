@@ -34,6 +34,17 @@ Defer to `wow-two-ws/conventions/development/frontend/`.
   `CatalogueQueryKeys.settings`) and the Brand kit sit in the SDK query cache; `bootstrap/CatalogueQueryClient.ts` binds
   the client to the bridge's scope, so sign-out, expiry or another person or organization clears them. Reads do not
   retry on their own. Page grids keep their own reads, refreshed through the toolbar.
+- What is not public yet is one cached read (`CatalogueQueryKeys.releaseChanges`) for every page. A command that saves
+  products, prices, stock, collections or settings asks for it again through `useChangesRefresh()`; a new page that
+  edits public facts shows `UnpublishedSign`.
+- A page that writes has one owner of its state: it shows what a write answered, also when the read after it fails, and
+  reads again on opening, through `useReadAgain()` and after a lost answer. The rule is in
+  `apps/web/src/application/application.md`, with the one for kept work: it is saved against the revision it was typed
+  over, and never without a press.
+- What a 409 means is told by the API's `reason` code (`integration/common/ProblemReasons.ts`), never by its status
+  alone, its sentence or a second read. A new code joins `ProblemReason` with the place that acts on it.
+- A list row names a product through `ProductNameExtensions.resolveListed`, since its only name may be in any language.
+  Who and when in a history go through `useRecordText()`.
 - Local state goes through the SDK storage seam (JSON): the interface language (`ocharo.operator.locale`) and a guest's
   saved pieces (`ocharo.catalogue.saved-pieces`) in `localStorage`; recovery copies of unsaved edits in this tab's
   `sessionStorage` under `ocharo-catalogue:{person and organization}:`, then `product:{id|new}`, `copy`, `stock`,
@@ -98,7 +109,7 @@ pnpm build
 Typecheck includes the Vue SFC compiler. Tests cover the frame, the account menu and the SDK BFF session (sign-in
 redirect, failed sign-in, unanswered session, sign-out, CSRF, expiry, refusals, the reader without a session), the
 query-backed settings and their session lifetime, the storage seam, the first paint (icons, splash twin), the API
-clients, the designers and the reader. `tests/tests.md` describes the setup. The browser suite (`pnpm e2e`,
+clients, the releases, designers and reader. `tests/tests.md` describes the setup. The browser suite (`pnpm e2e`,
 `apps/web/e2e/e2e.md`) drives `OcharoCatalogue.Tests.BrowserHost`: the real API with a test sign-in in Identity's place,
 over a throwaway PostgreSQL database.
 

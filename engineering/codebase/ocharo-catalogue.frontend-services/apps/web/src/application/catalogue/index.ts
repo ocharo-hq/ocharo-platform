@@ -4,6 +4,7 @@ export { CatalogueQueryKeys } from './CatalogueQueryKeys';
 export { useProductList } from './UseProductList';
 export { useProductEditor } from './UseProductEditor';
 export { useCollections } from './UseCollections';
+export { useDeletedCollections } from './UseDeletedCollections';
 export { useCollectionForm, CollectionWrite } from './UseCollectionForm';
 export { useCatalogueAdmin, usePublicCatalogue } from './UseCatalogueAdmin';
 export { usePriceSheet } from './UsePriceSheet';

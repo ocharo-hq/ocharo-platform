@@ -1,9 +1,11 @@
 import type { ApiClient, ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import { catalogueSettings, productDetail } from '../catalogue/CatalogueWire';
-import { isRecord, shape } from '../common/EnvelopeDecoder';
+import { isRecord, person, shape } from '../common/EnvelopeDecoder';
 import { catalogueHttp } from '../common/IdentitySession';
 import type { DesignSource } from '../../domain/design/CatalogueDesign';
+import { decodePublishedCatalogue, type PublishedCatalogue } from '../../domain/public/PublishedCatalogue';
+import type { CataloguePerson } from '../../domain/shared/CataloguePerson';
 import {
   validateSnapshot,
   type DesignDocument,
@@ -23,10 +25,29 @@ export interface Preparation {
   designRevision: number;
   fingerprint: string;
   pdfPageIds: string[];
-  /** The catalogue's products the release leaves out, because they are not confirmed for its language. */
-  excludedProductIds: string[];
 }
-/** Represents a release waiting to be published. */
+/** Represents a product an edition leaves out, with the first rule it breaks. */
+export interface ReleaseExclusion {
+  id: string;
+  /** One of `ExclusionReason`, or a rule this app does not know yet. */
+  reason: string;
+}
+/** Represents a product as an edition froze it. */
+export interface ReleaseProduct {
+  id: string;
+  name: string | null;
+  revision: number;
+}
+/** Represents a page of an edition's PDF with its rendered files. */
+export interface ReleasePage {
+  id: string;
+  title: string;
+  widthMm: number;
+  heightMm: number;
+  pngAsset: string;
+  pdfAsset: string;
+}
+/** Represents a prepared edition with everything a publish makes public. */
 export interface PreparedRelease {
   id: string;
   designId: string;
@@ -35,9 +56,13 @@ export interface PreparedRelease {
   locale: string;
   title: string;
   createdAtUtc: string;
-  pdfAsset?: string | null;
-  pdfUrl?: string | null;
-  pages: unknown[];
+  products: ReleaseProduct[];
+  pages: ReleasePage[];
+  pdfAsset: string | null;
+  /** The website readers would open, or null when the edition is a PDF only. */
+  web: PublishedCatalogue | null;
+  /** The products it leaves out, or null for an edition prepared before the API recorded them. */
+  excludedProducts: ReleaseExclusion[] | null;
 }
 /** Represents one edition in a catalogue's history: prepared, published or withdrawn. */
 export interface ReleaseSummary {
@@ -46,22 +71,79 @@ export interface ReleaseSummary {
   slug: string;
   locale: string;
   createdAtUtc: string;
+  /** Who prepared it; null when nobody was recorded, as in the two below. */
+  preparedBy: CataloguePerson | null;
+  /** When it was published last, and by whom. */
   publishedAtUtc: string | null;
-  withdrawnAtUtc?: string | null;
+  publishedBy: CataloguePerson | null;
+  /** When it was published the first time, and by whom; null unless it was published again since. */
+  firstPublishedAtUtc: string | null;
+  firstPublishedBy: CataloguePerson | null;
+  withdrawnAtUtc: string | null;
+  withdrawnBy: CataloguePerson | null;
+  /** Whether its language's public address opens it. */
+  isCurrent: boolean;
+  /** Whether the catalogue, one of its products or the settings were saved since, so that a publish is refused. */
+  isOutdated: boolean;
+  /** The products it leaves out, or null for an edition prepared before the API recorded them. */
+  excludedProducts: ReleaseExclusion[] | null;
 }
 /** Represents one saved revision in a catalogue's history. */
 export interface DesignRevision {
   revision: number;
   title: string;
   savedAtUtc: string;
+  /** Who saved it; null when nobody was recorded. */
+  savedBy: CataloguePerson | null;
 }
-/** The API's JSON leaves a null field out; a release keeps reading `null` for a time it never reached. */
+const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const exclusions = (value: unknown): ReleaseExclusion[] | null =>
+  Array.isArray(value) ? (value as ReleaseExclusion[]) : null;
+/** Restores the null fields the API's JSON leaves out of an edition in the history. */
 function releaseSummary(raw: Record<string, unknown>): ReleaseSummary {
   return {
     ...(raw as unknown as ReleaseSummary),
-    publishedAtUtc: (raw.publishedAtUtc as string | undefined) ?? null,
-    withdrawnAtUtc: (raw.withdrawnAtUtc as string | undefined) ?? null,
+    preparedBy: person(raw.preparedBy),
+    publishedAtUtc: text(raw.publishedAtUtc),
+    publishedBy: person(raw.publishedBy),
+    firstPublishedAtUtc: text(raw.firstPublishedAtUtc),
+    firstPublishedBy: person(raw.firstPublishedBy),
+    withdrawnAtUtc: text(raw.withdrawnAtUtc),
+    withdrawnBy: person(raw.withdrawnBy),
+    isCurrent: raw.isCurrent === true,
+    isOutdated: raw.isOutdated === true,
+    excludedProducts: exclusions(raw.excludedProducts),
   };
+}
+/** Restores the null person the API's JSON leaves out of a saved revision. */
+function designRevision(raw: Record<string, unknown>): DesignRevision {
+  return { ...(raw as unknown as DesignRevision), savedBy: person(raw.savedBy) };
+}
+/** Maps a prepared edition; its website reads as a published one does, so that the review shows what readers get. */
+function preparedRelease(raw: Record<string, unknown>): PreparedRelease {
+  const release = raw as unknown as PreparedRelease;
+  const products = (Array.isArray(raw.products) ? raw.products : []).filter(isRecord);
+  const { id, slug, locale, createdAtUtc } = release;
+  return {
+    ...release,
+    products: products.map((product) => ({
+      id: String(product.id),
+      name: text(product.name),
+      revision: Number(product.revision),
+    })),
+    pdfAsset: text(raw.pdfAsset),
+    web: raw.web ? decodePublishedCatalogue({ ...raw, pdf: null, updatedAt: createdAtUtc }, slug, locale, id) : null,
+    excludedProducts: exclusions(raw.excludedProducts),
+  };
+}
+/** Builds the address a member reads an edition's file at, before and after it is public. */
+export function releaseAssetUrl(
+  { designId, id }: PreparedRelease,
+  asset: string,
+  variant: '' | '/preview' = '',
+): string {
+  const [design, release, file] = [designId, id, asset].map(encodeURIComponent);
+  return `/api/catalogue/designs/${design}/releases/${release}/assets/${file}${variant}`;
 }
 /** Maps the designer's source: every product with its null fields restored, and the settings. */
 function designSource(raw: Record<string, unknown>): DesignSource {
@@ -86,6 +168,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
     path = (id: string) => `${root}/${encodeURIComponent(id)}`,
     bounded = (signal?: AbortSignal) => withDeadline(DesignRequestTimeoutMs, signal);
   const isRelease = (v: unknown) => isRecord(v) && typeof v.id === 'string';
+  const isPrepared = (v: unknown) => isRelease(v) && Array.isArray((v as Record<string, unknown>).pages);
   return {
     /** `GET /api/catalogue/designs`: the saved catalogues, newest first; `archived` adds the archived ones. */
     list: (signal?: AbortSignal, archived = false): Promise<Result<DesignSummary[], ApiFailure>> =>
@@ -141,6 +224,12 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
         signal: bounded(signal),
         decode: shape(Array.isArray, (list: Record<string, unknown>[]) => list.map(releaseSummary)),
       }),
+    /** `GET /api/catalogue/designs/{id}/releases/{release}`: an edition with its products and pages, to review. */
+    release: (id: string, release: string, signal?: AbortSignal): Promise<Result<PreparedRelease, ApiFailure>> =>
+      client.get<PreparedRelease>(`${path(id)}/releases/${encodeURIComponent(release)}`, {
+        signal: bounded(signal),
+        decode: shape(isPrepared, preparedRelease),
+      }),
     /** `POST /api/catalogue/designs/{id}/withdraw`: withdraws every published edition, in every language. */
     withdraw: (id: string, revision: number): Promise<Result<void, ApiFailure>> =>
       client.post(`${path(id)}/withdraw`, {
@@ -152,7 +241,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
     revisions: (id: string): Promise<Result<DesignRevision[], ApiFailure>> =>
       client.get<DesignRevision[]>(`${path(id)}/revisions`, {
         signal: bounded(),
-        decode: shape(Array.isArray),
+        decode: shape(Array.isArray, (list: Record<string, unknown>[]) => list.map(designRevision)),
       }),
     /** `GET /api/catalogue/designs/{id}/revisions/{revision}`: one saved revision's document. */
     revision: (id: string, revision: number): Promise<Result<DesignDocument, ApiFailure>> =>
@@ -160,7 +249,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
         signal: bounded(),
         decode: shape(validDocument),
       }),
-    /** `GET /api/catalogue/designs/{id}/preparation`: what a release must carry, and the products it leaves out. */
+    /** `GET /api/catalogue/designs/{id}/preparation`: what a release must be rendered from. */
     preparation: (id: string, signal?: AbortSignal): Promise<Result<Preparation, ApiFailure>> =>
       client.get<Preparation>(`${path(id)}/preparation`, {
         signal: bounded(signal),
@@ -169,8 +258,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
             isRecord(v) &&
             typeof v.fingerprint === 'string' &&
             Number.isSafeInteger(v.designRevision) &&
-            Array.isArray(v.pdfPageIds) &&
-            Array.isArray(v.excludedProductIds),
+            Array.isArray(v.pdfPageIds),
         ),
       }),
     /** `POST /api/catalogue/designs/{id}/prepare`: prepares a release, with its rendered files when it has a PDF. */
@@ -184,7 +272,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
         return client.post<PreparedRelease>(`${path(id)}/prepare`, {
           body: metadata,
           signal: bounded(signal),
-          decode: shape(isRelease),
+          decode: shape(isPrepared, preparedRelease),
         });
       const form = new FormData();
       form.append('metadata', JSON.stringify(metadata));
@@ -196,7 +284,7 @@ export function createDesignApi(client: ApiClient = catalogueHttp) {
       return client.post<PreparedRelease>(`${path(id)}/prepare`, {
         body: form,
         signal: withDeadline(ReleaseUploadTimeoutMs, signal),
-        decode: shape(isRelease),
+        decode: shape(isPrepared, preparedRelease),
       });
     },
     /** `POST /api/catalogue/designs/{id}/releases/{release}/publish`: publishes a release in its own language. */

@@ -189,10 +189,14 @@ export async function revisions(request: APIRequestContext, id: string) {
 }
 
 export async function releases(request: APIRequestContext, id: string) {
-  return json<{ id: string; designRevision: number; publishedAtUtc: string | null; withdrawnAtUtc: string | null }[]>(
-    await request.get(`/api/catalogue/designs/${id}/releases`),
-    'List releases',
-  );
+  type Edition = {
+    id: string;
+    designRevision: number;
+    publishedAtUtc?: string;
+    withdrawnAtUtc?: string;
+    isCurrent: boolean;
+  };
+  return json<Edition[]>(await request.get(`/api/catalogue/designs/${id}/releases`), 'List releases');
 }
 
 /** The products a test seeded, in the shape the designers receive from the design source. */

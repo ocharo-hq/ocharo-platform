@@ -110,6 +110,11 @@ export const catalogueRoutes: RouteConfig = [
         handle: place('Stock', 'stock'),
       },
       {
+        path: 'releases',
+        lazy: () => import('../presentation/releases/ReleasesPage.vue'),
+        handle: place('Releases', 'releases'),
+      },
+      {
         path: 'settings',
         lazy: () => import('../presentation/catalogue/SettingsPage.vue'),
         handle: place('Settings', 'settings'),

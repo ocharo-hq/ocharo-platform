@@ -83,7 +83,7 @@ describe('a refused designer write says why', () => {
     expect([editor.conflict.value, errors]).toEqual([null, [taken]]);
 
     errors.length = 0;
-    api.save.mockResolvedValueOnce(refused(409, 'The catalogue changed. Reload before saving.'));
+    api.save.mockResolvedValueOnce(refused(409, 'The catalogue changed. Reload before saving.', 'stale_revision'));
     api.get.mockResolvedValue(ResultExtensions.ok(catalogueDocument(['Theirs'], 3)));
     await editor.save();
     expect([editor.conflict.value, errors]).toEqual([

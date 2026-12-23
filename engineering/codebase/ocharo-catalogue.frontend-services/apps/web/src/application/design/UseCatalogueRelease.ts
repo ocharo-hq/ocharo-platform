@@ -1,10 +1,13 @@
 import { computed, shallowRef, type ShallowRef } from 'vue';
+import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 
-import type { CatalogueLanguage } from '../../domain/catalogue/CatalogueLanguages';
 import { ProductNameExtensions } from '../../domain/catalogue/ProductNameExtensions';
-import { publicationGaps, type DesignSource, type PublicationGap } from '../../domain/design/CatalogueDesign';
+import type { DesignSource } from '../../domain/design/CatalogueDesign';
 import type { DesignDocument } from '../../domain/design/EditorModels';
+import type { CataloguePerson } from '../../domain/shared/CataloguePerson';
 import { describeRefusal } from '../../integration/catalogue/CatalogueApi';
+import { LostAnswerExtensions } from '../../integration/common/LostAnswer';
+import { ProblemReason, ProblemReasonExtensions } from '../../integration/common/ProblemReasons';
 import {
   designApi,
   type DesignRevision,
@@ -14,21 +17,75 @@ import {
 import { renderCatalogueBundle } from '../../integration/design/DesignExport';
 import { createDesignImageLoader } from '../../integration/design/DesignImageLoader';
 import { notifyError, requestConfirmation } from '../common/UseFeedback';
-import { usePageOwner } from '../common/UseIdentitySession';
+import { useIdentitySession, usePageOwner } from '../common/UseIdentitySession';
+import { useReadAgain } from '../common/UseReadAgain';
+import { useRecordText } from '../common/UseRecordText';
 import { useUiLocale } from '../shared/UseUiLocale';
 import { ReleaseSummaryExtensions } from './ReleaseSummaryExtensions';
 import type { CatalogueDraftControls } from './UseCatalogueDraft';
 import type { CatalogueExportControls } from './UseCatalogueExport';
 import type { DesignJobControls } from './UseDesignJob';
+import { useEditionReview } from './UseEditionReview';
 import { useEditionText } from './UseEditionText';
 
-/** Represents a product a prepared release leaves out. */
+/** Represents a product an edition leaves out. */
 export interface ExcludedProduct {
   readonly id: string;
-  /** The product's name, in another language when the release's has none; absent for a product this app never read. */
+  /** The product's name, in another language when the edition's has none; absent for a product this app never read. */
   readonly name?: string;
-  /** What this app sees missing; empty when only the API found a reason. */
-  readonly gaps: ReadonlyArray<PublicationGap>;
+  /** The API's reason: one of `ExclusionReason`, or a rule this app does not know yet. */
+  readonly reason: string;
+}
+
+/** Represents an edition somebody prepared and nobody published yet. */
+export interface WaitingEdition {
+  readonly release: ReleaseSummary;
+  readonly preparedBy: CataloguePerson | null;
+  /** Why it cannot be published any more; empty while it can. */
+  readonly outdated: string;
+  readonly excluded: ReadonlyArray<ExcludedProduct>;
+}
+
+/** The refusals that say an edition stands differently from how the designer lists it. @internal */
+const OutdatedReasons: ReadonlyArray<ProblemReason> = [
+  ProblemReason.StaleRevision,
+  ProblemReason.ReleaseOutdated,
+  ProblemReason.ReleaseWithdrawn,
+];
+
+/** Lists a prepare's answer among the editions, for as long as the API's own list cannot be read. @internal */
+function toSummary({
+  id,
+  designRevision,
+  slug,
+  locale,
+  createdAtUtc,
+  excludedProducts,
+}: PreparedRelease): ReleaseSummary {
+  return {
+    id,
+    designRevision,
+    slug,
+    locale,
+    createdAtUtc,
+    preparedBy: null,
+    publishedAtUtc: null,
+    publishedBy: null,
+    firstPublishedAtUtc: null,
+    firstPublishedBy: null,
+    withdrawnAtUtc: null,
+    withdrawnBy: null,
+    isCurrent: false,
+    isOutdated: false,
+    excludedProducts,
+  };
+}
+
+/** Defines how the editions are read. */
+interface EditionsReadOptions {
+  readonly signal?: AbortSignal;
+  /** Whether a failed read leaves the editions known so far; else it forgets them, since they may be public no more. */
+  readonly isQuiet?: boolean;
 }
 
 /** Defines the designer state a release reads. */
@@ -44,11 +101,11 @@ export interface CatalogueReleaseContext {
 export function useCatalogueRelease({ document, draft, source, job, exporter }: CatalogueReleaseContext) {
   const { t } = useUiLocale();
   const text = useEditionText();
+  const records = useRecordText();
+  const { person } = useIdentitySession();
   const isOwner = usePageOwner();
-  const candidate = shallowRef<{
-    readonly release: PreparedRelease;
-    readonly excluded: ReadonlyArray<ExcludedProduct>;
-  } | null>(null);
+  /** The edition prepared here last, which counts until the list is read with it. */
+  const candidate = shallowRef<ReleaseSummary | null>(null);
   const revisions = shallowRef<ReadonlyArray<DesignRevision>>([]);
   /** The editions, or null while no read has answered what they are now. */
   const editions = shallowRef<ReadonlyArray<ReleaseSummary> | null>(null);
@@ -56,36 +113,54 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
   const failure = shallowRef('');
   let latestRead = 0;
 
-  /** The candidate, only while the saved catalogue is still the one it was prepared from. */
-  const ready = computed(() =>
-    candidate.value && !draft.dirty.value && candidate.value.release.designRevision === document.value?.revision
-      ? candidate.value
-      : null,
-  );
+  /** Says why the API would refuse to publish an edition; empty when it would not. */
+  function describeOutdated({ designRevision, isOutdated }: ReleaseSummary): string {
+    const saved = document.value?.revision ?? 0;
+    if (designRevision < saved)
+      return t('The catalogue was saved since: this is revision {revision}, and it is at {saved} now.', {
+        revision: designRevision,
+        saved,
+      });
+    return isOutdated ? t('One of its products, the settings or the catalogue itself was saved since.') : '';
+  }
+
+  /** The editions waiting to be published, newest first, with the one prepared here while no list holds it. */
+  const waiting = computed<WaitingEdition[]>(() => {
+    const listed = editions.value ?? [];
+    const own = candidate.value;
+    const isListed = !own || listed.some(({ id }) => id === own.id);
+    return ReleaseSummaryExtensions.waiting(isListed ? listed : [own, ...listed]).map((release) => ({
+      release,
+      preparedBy: release.preparedBy,
+      outdated: describeOutdated(release),
+      excluded: toExcluded(release),
+    }));
+  });
+  const review = useEditionReview({ document, waiting: () => waiting.value });
+  /** The newest edition a publish would accept; none while the draft differs from what was saved. */
+  const ready = computed(() => (draft.dirty.value ? undefined : waiting.value.find(({ outdated }) => !outdated)));
   /** The editions by language, with the one readers see in each. */
   const languages = computed(() =>
     editions.value && document.value
-      ? ReleaseSummaryExtensions.byLanguage(editions.value, {
-          locale: document.value.snapshot.locale,
-          archived: document.value.archived,
-        })
+      ? ReleaseSummaryExtensions.byLanguage(editions.value, document.value.snapshot.locale)
       : [],
   );
   const publicLanguages = computed(() => languages.value.filter(({ current }) => current));
 
-  /** Reads the editions; a failed read forgets the earlier ones, which may be public no more. */
-  async function readEditions(id: string, signal?: AbortSignal): Promise<void> {
+  /** Reads the editions as they stand now. */
+  async function readEditions(id: string, { signal, isQuiet = false }: EditionsReadOptions = {}): Promise<void> {
     const ticket = ++latestRead;
     const read = await designApi.releases(id, signal);
     // A later read's answer replaces an earlier one's.
     if (ticket !== latestRead || signal?.aborted) return;
+    if (!read.ok && isQuiet && editions.value) return;
     editions.value = read.ok ? read.value : null;
     failure.value = read.ok ? '' : describeRefusal(read.failure, t);
   }
 
   /** Reads the editions of a catalogue being opened; the designer never waits for it. */
   function open(id: string, signal: AbortSignal): void {
-    void readEditions(id, signal);
+    void readEditions(id, { signal });
   }
 
   /** Reads the editions again, after a read that failed. */
@@ -93,13 +168,22 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
     if (document.value) await readEditions(document.value.id);
   }
 
-  /** Names the products a preparation leaves out, with what this app sees missing. */
-  function toExcluded(ids: ReadonlyArray<string>, locale: CatalogueLanguage): ExcludedProduct[] {
-    return ids.map((id) => {
+  /** Says why a write was refused, after reading the editions again when they may not stand as they are listed. */
+  async function refuse(id: string, refusal: ApiFailure): Promise<void> {
+    if (
+      LostAnswerExtensions.is(refusal) ||
+      OutdatedReasons.some((reason) => ProblemReasonExtensions.is(refusal, reason))
+    )
+      await readEditions(id);
+    if (isOwner()) notifyError(LostAnswerExtensions.describe(refusal, describeRefusal(refusal, t), t));
+  }
+
+  /** Names the products an edition leaves out, each with the API's reason. */
+  function toExcluded({ excludedProducts, locale }: ReleaseSummary): ExcludedProduct[] {
+    return (excludedProducts ?? []).map(({ id, reason }) => {
       const product = source.value?.products.find((item) => item.document.id === id);
-      if (!product) return { id, gaps: [] };
-      const name = ProductNameExtensions.resolve(product.document.locales, locale) ?? undefined;
-      return { id, name, gaps: publicationGaps(product, locale) };
+      const name = product && ProductNameExtensions.resolve(product.document.locales, locale);
+      return { id, reason, ...(name ? { name } : {}) };
     });
   }
 
@@ -113,7 +197,7 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
         if (!current || !snapshot) return;
         const preparation = await designApi.preparation(current.id, signal);
         if (!preparation.ok) return job.fail(preparation.failure);
-        const { designRevision, fingerprint, pdfPageIds, excludedProductIds } = preparation.value;
+        const { designRevision, fingerprint, pdfPageIds } = preparation.value;
         if (designRevision !== current.revision) throw new Error('This catalogue changed. Reload before preparing.');
         const images = createDesignImageLoader(signal);
         const selected = { ...snapshot, pages: snapshot.pages.filter((page) => pdfPageIds.includes(page.id)) };
@@ -129,12 +213,17 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
           bundle,
           signal,
         );
-        if (!release.ok) return job.fail(release.failure);
-        candidate.value = { release: release.value, excluded: toExcluded(excludedProductIds, snapshot.locale) };
+        // An upload stopped at its end may have made the edition.
+        if (!release.ok && signal.aborted) return void readEditions(current.id, { isQuiet: true });
+        if (!release.ok) return refuse(current.id, release.failure);
+        candidate.value = toSummary(release.value);
         // The history gains the new edition; the person reviews the release without waiting for it.
-        void readEditions(current.id);
+        void readEditions(current.id, { isQuiet: true });
         job.announce(
-          [t('Prepared for review. Publish when ready.'), ...describeExclusions(excludedProductIds.length)].join(' '),
+          [
+            t('Prepared for review. Publish when ready.'),
+            ...describeExclusions(release.value.excludedProducts?.length ?? 0),
+          ].join(' '),
         );
       },
       { isCancellable: true },
@@ -147,7 +236,7 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
   }
 
   /** Asks about a release by what publishing it changes: the edition it replaces and the languages it leaves alone. */
-  function publishQuestion(release: PreparedRelease, excluded: number): string {
+  function publishQuestion(release: ReleaseSummary, excluded: number): string {
     const language = text.language(release.locale);
     const replaced = publicLanguages.value.find(({ locale }) => locale === release.locale)?.current;
     const others = publicLanguages.value.filter(({ locale }) => locale !== release.locale);
@@ -157,7 +246,7 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
         ? t('It replaces the public {language} edition: revision {revision}, published {time}.', {
             language,
             revision: replaced.designRevision,
-            time: text.time(replaced.publishedAtUtc ?? replaced.createdAtUtc),
+            time: records.when(replaced.publishedAtUtc ?? replaced.createdAtUtc),
           })
         : t('No {language} edition is public now.', { language }),
       ...(others.length
@@ -171,26 +260,31 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
     ].join(' ');
   }
 
-  /** Publishes the prepared release in place of its language's public edition. */
-  async function publish(): Promise<void> {
+  /** Publishes the files of one prepared edition in place of its language's public one; else the newest that can be. */
+  async function publish(id = ready.value?.release.id): Promise<void> {
     await job.run(async () => {
       const current = document.value;
-      if (!current || !ready.value) return;
-      const { release, excluded } = ready.value;
-      // Someone else may have published since this designer opened.
+      if (!current || !id) return;
+      // Someone else may have published or saved since this designer opened.
       await readEditions(current.id);
       if (!isOwner()) return;
       if (!editions.value)
         return notifyError(t('Nothing was published: the public editions could not be read. Try again.'));
+      const chosen = waiting.value.find(({ release }) => release.id === id);
+      if (!chosen) return notifyError(t('This edition does not wait to be published any more.'));
+      if (chosen.outdated) return notifyError(`${chosen.outdated} ${t('Prepare it again to publish it.')}`);
+      const { release, excluded } = chosen;
       const isAccepted = await requestConfirmation(publishQuestion(release, excluded.length), {
         confirmLabel: t('Publish catalogue'),
       });
       if (!isAccepted) return;
-      const published = await designApi.publish(current.id, release.id, current.revision);
-      if (!published.ok) return job.fail(published.failure);
+      const published = await designApi.publish(current.id, release.id, release.designRevision);
+      if (!published.ok) return refuse(current.id, published.failure);
+      editions.value = ReleaseSummaryExtensions.published(editions.value ?? [], published.value);
       candidate.value = null;
+      review.close();
       job.announce(t('Catalogue published.'));
-      await readEditions(current.id);
+      await readEditions(current.id, { isQuiet: true });
     });
   }
 
@@ -214,10 +308,15 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
       );
       if (!isAccepted) return;
       const withdrawn = await designApi.withdraw(current.id, current.revision);
-      if (!withdrawn.ok) return job.fail(withdrawn.failure);
+      if (!withdrawn.ok) return refuse(current.id, withdrawn.failure);
+      if (editions.value)
+        editions.value = ReleaseSummaryExtensions.withdrawn(
+          editions.value,
+          person.value && { subject: person.value.sub, name: person.value.name },
+        );
       candidate.value = null;
       job.announce(t('Published catalogue withdrawn.'));
-      await readEditions(current.id);
+      await readEditions(current.id, { isQuiet: true });
     });
   }
 
@@ -232,9 +331,15 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
     });
   }
 
+  useReadAgain(() => {
+    // An action reads the editions again itself.
+    if (document.value && !job.busy.value) void readEditions(document.value.id, { isQuiet: true });
+  });
+
   /** Forgets the catalogue's release and history. */
   function reset(): void {
     candidate.value = null;
+    review.close();
     revisions.value = [];
     editions.value = null;
     failure.value = '';
@@ -242,10 +347,13 @@ export function useCatalogueRelease({ document, draft, source, job, exporter }: 
   }
 
   return {
-    /** The release ready to publish. */
+    /** The edition ready to publish. */
     prepared: computed(() => ready.value?.release ?? null),
-    /** The products the release ready to publish leaves out. */
+    /** The products the edition ready to publish leaves out. */
     excluded: computed(() => ready.value?.excluded ?? []),
+    waiting,
+    /** The prepared edition open for review. */
+    review,
     revisions,
     releases: computed(() => editions.value ?? []),
     /** Whether the editions were read, so none means the catalogue was never prepared. */

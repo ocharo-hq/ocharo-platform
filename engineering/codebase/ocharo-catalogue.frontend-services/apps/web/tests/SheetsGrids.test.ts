@@ -9,7 +9,7 @@ import CollectionsPage from '../src/presentation/catalogue/CollectionsPage.vue';
 import CopyPage from '../src/presentation/catalogue/CopyPage.vue';
 import StockPage from '../src/presentation/catalogue/StockPage.vue';
 import { productFixture } from './NativeDesignFixture';
-import { button, closesWithQuestion, openPage, refusal } from './helpers/SheetPages';
+import { button, closesWithQuestion, openPage, refusal, stale } from './helpers/SheetPages';
 
 enableAutoUnmount(afterEach);
 afterEach(() => resolveConfirmation(false));
@@ -38,9 +38,7 @@ function stockRow(id = 'nimcha-v01'): StockRow {
     garmentType: 'nimcha',
     status: 'active',
     revision: 2,
-    nameUz: 'Nimcha',
-    nameRu: null,
-    nameEn: null,
+    names: { uz: 'Nimcha' },
     previewUrl: null,
     sizes: ['S', 'M'],
     stock: { S: 4, M: 6 },
@@ -139,7 +137,7 @@ describe('saving a copy row (CO-04, CF-10)', () => {
 describe('a copy save refused as stale (CF-09)', () => {
   /** Edits two names while another person renames the English one, then saves into the refusal. */
   async function refusedSave() {
-    const save = vi.spyOn(catalogueApi, 'saveCopy').mockResolvedValueOnce(refusal(409));
+    const save = vi.spyOn(catalogueApi, 'saveCopy').mockResolvedValueOnce(stale());
     const read = vi.spyOn(catalogueApi, 'getProduct').mockResolvedValue(
       ResultExtensions.ok(
         storedDetail((document) => {
@@ -195,7 +193,7 @@ describe('a copy save refused as stale (CF-09)', () => {
     const row = copyRow();
     row.locales.uz.status = 'draft';
     vi.mocked(catalogueApi.copyRows).mockResolvedValue(ResultExtensions.ok([row]));
-    vi.spyOn(catalogueApi, 'saveCopy').mockResolvedValue(refusal(409));
+    vi.spyOn(catalogueApi, 'saveCopy').mockResolvedValue(stale());
     vi.spyOn(catalogueApi, 'getProduct').mockResolvedValue(
       ResultExtensions.ok(
         storedDetail((document) => {
@@ -215,7 +213,7 @@ describe('a copy save refused as stale (CF-09)', () => {
 
 describe('a stock save refused as stale (CF-09)', () => {
   it('keeps the edited size and takes the size sold elsewhere', async () => {
-    const save = vi.spyOn(catalogueApi, 'saveStock').mockResolvedValueOnce(refusal(409));
+    const save = vi.spyOn(catalogueApi, 'saveStock').mockResolvedValueOnce(stale());
     vi.spyOn(catalogueApi, 'getProduct').mockResolvedValue(
       ResultExtensions.ok(
         storedDetail((document) => {
@@ -290,6 +288,8 @@ describe('saving a collection', () => {
     const saved = {
       revision: 1,
       updatedAt: '2026-01-01T00:00:00Z',
+      names: { uz: 'Kuz' },
+      savedBy: null,
       document: {
         id: 'kuz',
         names: { uz: 'Kuz', ru: null, en: null },

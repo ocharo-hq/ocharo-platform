@@ -7,7 +7,7 @@ import type { ProductDocument, ProductInput } from '../src/domain/catalogue/Cata
 import { toInput } from '../src/domain/catalogue/CatalogueRules';
 import { catalogueApi } from '../src/integration/catalogue';
 import { productFixture } from './NativeDesignFixture';
-import { button, closeProducts, ok, openProducts, refused, savedProduct } from './helpers/ProductsHost';
+import { button, closeProducts, ok, openProducts, savedProduct, stale } from './helpers/ProductsHost';
 
 /** The product three versions start from: three images, two questions and a tracked stock. */
 function started(): ProductDocument {
@@ -202,7 +202,7 @@ describe('the conflict panel', () => {
     vi.spyOn(catalogueApi, 'getProduct')
       .mockResolvedValueOnce(ok(savedProduct(3)))
       .mockResolvedValue(ok(theirs));
-    const update = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValueOnce(refused(409));
+    const update = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValueOnce(stale());
     const { wrapper } = await openProducts('/products/nimcha-v01');
     await wrapper.get('[aria-labelledby="images-heading"] textarea').setValue('My words');
     await button(wrapper, 'Save')!.trigger('click');

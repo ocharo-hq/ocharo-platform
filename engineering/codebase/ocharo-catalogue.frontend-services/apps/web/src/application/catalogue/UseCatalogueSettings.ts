@@ -27,6 +27,8 @@ export function useCatalogueSettings() {
     settingsRevision: computed(() => envelope.value?.revision ?? 0),
     sourceRoot: computed(() => envelope.value?.sourceRoot ?? null),
     garmentTypes,
+    /** Who saved the settings last; null when nobody was recorded. */
+    savedBy: computed(() => envelope.value?.savedBy ?? null),
     /** True through the first read, while no settings are known yet. */
     loading: query.isFirstLoad,
     /** A garment type's name in `locale`, else its key. */

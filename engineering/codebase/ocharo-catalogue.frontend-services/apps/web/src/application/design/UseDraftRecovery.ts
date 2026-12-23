@@ -36,6 +36,14 @@ export interface RecoveryOffer {
   readonly stored: unknown;
 }
 
+/** Defines the revisions a draft's copy is measured by; both are absent while no catalogue is open. */
+export interface DraftRevisions {
+  /** The revision the catalogue is saved at. */
+  readonly saved: () => number | undefined;
+  /** The revision the draft's edits began from. */
+  readonly base: () => number | undefined;
+}
+
 /** How long edits gather before the copy is written again (ms). */
 export const RecoveryWriteDelayMs = 400;
 
@@ -70,7 +78,7 @@ function readOffer(stored: unknown): RecoveryOffer {
 /** Manages a person's recovery copies in this tab: the draft's own, and earlier ones they still decide on. */
 export function useDraftRecovery(
   draft: CatalogueDraftControls,
-  revision: () => number | undefined,
+  revisions: DraftRevisions,
   broker: StorageBroker = usePersonalStorage(),
 ) {
   const offers = shallowRef<ReadonlyArray<RecoveryOffer>>([]);
@@ -80,7 +88,7 @@ export function useDraftRecovery(
   /** The newest copy still waiting for a decision. */
   const offer = computed<RecoveryOffer | null>(() => offers.value[0] ?? null);
   /** Whether the catalogue was saved after the offered edits began. */
-  const outdated = computed(() => (offer.value?.baseRevision ?? Number.POSITIVE_INFINITY) < (revision() ?? 0));
+  const outdated = computed(() => (offer.value?.baseRevision ?? Number.POSITIVE_INFINITY) < (revisions.saved() ?? 0));
 
   /** Writes the copies now; a clean draft keeps none of its own. */
   function store(): void {
@@ -89,7 +97,7 @@ export function useDraftRecovery(
     if (!key) return;
     const own =
       draft.dirty.value && draft.current.value
-        ? [{ ...draft.current.value, baseRevision: revision(), savedAtUtc: new Date().toISOString() }]
+        ? [{ ...draft.current.value, baseRevision: revisions.base(), savedAtUtc: new Date().toISOString() }]
         : [];
     const copies = [...own, ...offers.value.map((item) => item.stored)];
     // A full store never blocks editing: the broker reports the write as failed and the edit goes on.

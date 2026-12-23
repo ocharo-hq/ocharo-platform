@@ -8,6 +8,7 @@ import { EditionState, ReleaseSummaryExtensions } from '../src/application/desig
 import type { PreparedRelease, ReleaseSummary } from '../src/integration/design/DesignApi';
 import { api, catalogueDocument, refused } from './helpers/DesignerHost';
 import { openScreen, type DesignerScreen } from './helpers/DesignerScreen';
+import { editionSummary, preparedEdition } from './helpers/Releases';
 
 vi.mock('../src/integration/design/DesignApi', async (original) => {
   const actual = await original<typeof import('../src/integration/design/DesignApi')>();
@@ -27,35 +28,25 @@ function edition(
   more: Partial<ReleaseSummary> = {},
 ): ReleaseSummary {
   const at = (value: number) => `2026-12-${String(value).padStart(2, '0')}T09:00:00+00:00`;
-  return {
+  return editionSummary({
     id: `${locale}-${designRevision}`,
     designRevision,
     slug: `woven-days-${locale}`,
     locale,
     createdAtUtc: at(day ?? 20),
     publishedAtUtc: day === null ? null : at(day),
-    withdrawnAtUtc: null,
     ...more,
-  };
+  });
 }
 /** Three languages are public; the English edition took over from an earlier one. */
 const threeLanguages = () => [
-  edition('ru', 5, 12),
-  edition('en', 4, 10),
-  edition('uz', 3, 8),
+  edition('ru', 5, 12, { isCurrent: true }),
+  edition('en', 4, 10, { isCurrent: true }),
+  edition('uz', 3, 8, { isCurrent: true }),
   edition('en', 1, 2),
   edition('ru', 1, 1, { withdrawnAtUtc: '2026-12-03T09:00:00+00:00' }),
 ];
-const prepared = (locale: string): PreparedRelease => ({
-  id: 'release-next',
-  designId: catalogueDocument().id,
-  designRevision: 2,
-  slug: 'woven-days',
-  locale,
-  title: 'Woven days',
-  createdAtUtc: '2026-12-20T09:00:00Z',
-  pages: [],
-});
+const prepared = (locale: string): PreparedRelease => preparedEdition({ designId: catalogueDocument().id, locale });
 
 async function open(releases: ReleaseSummary[] | null, locale = 'en') {
   if (releases) api.releases.mockResolvedValue(ResultExtensions.ok(releases));
@@ -81,7 +72,7 @@ const rows = (name: string) =>
     .map((row) => row.text().split(' · ').slice(0, 2).join(' · '));
 async function prepareRelease(locale = 'en') {
   api.preparation.mockResolvedValue(
-    ResultExtensions.ok({ designRevision: 2, fingerprint: 'f'.repeat(64), pdfPageIds: [], excludedProductIds: [] }),
+    ResultExtensions.ok({ designRevision: 2, fingerprint: 'f'.repeat(64), pdfPageIds: [] }),
   );
   api.prepare.mockResolvedValue(ResultExtensions.ok(prepared(locale)));
   await screen!.button('Prepare release').trigger('click');
@@ -114,8 +105,8 @@ afterEach(() => {
 });
 
 describe('editions per language', () => {
-  it('names the newest published edition of each language as public and the one before it as replaced', () => {
-    const languages = ReleaseSummaryExtensions.byLanguage(threeLanguages(), { locale: 'uz' });
+  it('names the edition each language’s address opens as public and the one before it as replaced', () => {
+    const languages = ReleaseSummaryExtensions.byLanguage(threeLanguages(), 'uz');
     expect(languages.map(({ locale, current }) => [locale, current?.designRevision])).toEqual([
       ['uz', 3],
       ['ru', 5],
@@ -128,22 +119,17 @@ describe('editions per language', () => {
     expect(languages[1]!.editions.map(({ state }) => state)).toEqual([EditionState.Published, EditionState.Withdrawn]);
   });
 
-  it('compares times, not their text: a time without fractions is not later than one with them', () => {
+  it('takes the API’s word for what is public, whatever the dates say', () => {
     const [english] = ReleaseSummaryExtensions.byLanguage(
-      [
-        edition('en', 1, 1, { publishedAtUtc: '2026-12-01T09:00:00Z' }),
-        edition('en', 2, 1, { publishedAtUtc: '2026-12-01T09:00:00.5Z' }),
-      ],
-      { locale: 'en' },
+      [edition('en', 2, 9), edition('en', 1, 1, { isCurrent: true })],
+      'en',
     );
-    expect(english!.current?.designRevision).toBe(2);
+    expect(english!.current?.designRevision).toBe(1);
+    expect(english!.editions.map(({ state }) => state)).toEqual([EditionState.Replaced, EditionState.Published]);
   });
 
-  it('calls nothing public in an archived catalogue, and still lists its own language without editions', () => {
-    const [english, uzbek] = ReleaseSummaryExtensions.byLanguage([edition('uz', 2, 4)], {
-      locale: 'en',
-      archived: true,
-    });
+  it('calls nothing public when the API names none, and still lists its own language without editions', () => {
+    const [english, uzbek] = ReleaseSummaryExtensions.byLanguage([edition('uz', 2, 4)], 'en');
     expect([english!.current, english!.editions]).toEqual([null, []]);
     expect([uzbek!.current, uzbek!.editions[0]!.state]).toEqual([null, EditionState.Withdrawn]);
   });
@@ -167,15 +153,17 @@ describe('the publication card', () => {
   });
 
   it('lists an edition once it is prepared', async () => {
-    await open([edition('en', 1, 2)]);
-    api.releases.mockResolvedValue(ResultExtensions.ok([edition('en', 2, null), edition('en', 1, 2)]));
+    await open([edition('en', 1, 2, { isCurrent: true })]);
+    api.releases.mockResolvedValue(
+      ResultExtensions.ok([edition('en', 2, null), edition('en', 1, 2, { isCurrent: true })]),
+    );
     await prepareRelease();
     expect(rows('English')).toEqual(['Revision 2 · Prepared', 'Revision 1 · Published']);
     expect(status()).toBe('· Published: English (revision 1)');
   });
 
   it('says the open language is not public beside one that is', async () => {
-    await open([edition('uz', 3, 8)]);
+    await open([edition('uz', 3, 8, { isCurrent: true })]);
     expect(status()).toBe('· Published: Uzbek (revision 3)');
     expect(language('English').text()).toContain('Not public');
     expect(language('English').find('a').exists()).toBe(false);
@@ -211,12 +199,12 @@ describe('the publish question', () => {
     await open(threeLanguages());
     const question = await publishQuestion();
     expect(question).toMatch(
-      /^Publish revision 2 in English\? It replaces the public English edition: revision 4, published Dec 10, 2026.*\. What is public in Uzbek and Russian stays as it is\.$/,
+      /^Publish revision 2 in English\? It replaces the public English edition: revision 4, published 10 Dec 2026, 14:00\. What is public in Uzbek and Russian stays as it is\.$/,
     );
   });
 
   it('says when a language has no public edition yet', async () => {
-    await open([edition('en', 4, 10)], 'uz');
+    await open([edition('en', 4, 10, { isCurrent: true })], 'uz');
     expect(await publishQuestion('uz')).toBe(
       'Publish revision 2 in Uzbek? No Uzbek edition is public now. What is public in English stays as it is.',
     );
@@ -224,7 +212,7 @@ describe('the publish question', () => {
 
   it('asks about what is public now, not when the designer opened', async () => {
     await open([]);
-    api.releases.mockResolvedValue(ResultExtensions.ok([edition('en', 9, 11)]));
+    api.releases.mockResolvedValue(ResultExtensions.ok([edition('en', 9, 11, { isCurrent: true })]));
     expect(await publishQuestion()).toContain('It replaces the public English edition: revision 9');
   });
 
@@ -242,8 +230,10 @@ describe('the publish question', () => {
     resolveConfirmation(false);
     await flushPromises();
     expect(api.publish).not.toHaveBeenCalled();
-    api.publish.mockResolvedValue(ResultExtensions.ok(edition('en', 2, 21)));
-    api.releases.mockResolvedValue(ResultExtensions.ok([edition('en', 2, 21), ...threeLanguages()]));
+    const next = edition('en', 2, 21, { isCurrent: true });
+    api.publish.mockResolvedValue(ResultExtensions.ok(next));
+    const before = threeLanguages().map((item) => (item.locale === 'en' ? { ...item, isCurrent: false } : item));
+    api.releases.mockResolvedValue(ResultExtensions.ok([next, ...before]));
     await screen!.button('Publish catalogue').trigger('click');
     await flushPromises();
     resolveConfirmation(true);

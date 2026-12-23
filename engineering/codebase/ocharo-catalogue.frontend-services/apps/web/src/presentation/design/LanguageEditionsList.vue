@@ -6,6 +6,7 @@ import {
   type EditionEntry,
   type LanguageEditions,
 } from '../../application/design/ReleaseSummaryExtensions';
+import { useRecordText } from '../../application/common/UseRecordText';
 import { useEditionText } from '../../application/design/UseEditionText';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 
@@ -26,12 +27,22 @@ const StateLabels: Readonly<Record<EditionState, string>> = {
 const props = defineProps<LanguageEditionsListProps>();
 const { t } = useUiLocale();
 const text = useEditionText();
+const records = useRecordText();
 
-/** Resolves when an edition reached its state; a replaced one keeps the time it was published. */
-function timeOf({ release, state }: EditionEntry): string {
-  if (state === EditionState.Prepared) return release.createdAtUtc;
-  if (state === EditionState.Withdrawn && release.withdrawnAtUtc) return release.withdrawnAtUtc;
-  return release.publishedAtUtc ?? release.createdAtUtc;
+/** Says when an edition reached its state and who took it there; a replaced one keeps its publish. */
+function describe({ release, state }: EditionEntry): string {
+  const { createdAtUtc, preparedBy, publishedAtUtc, publishedBy, withdrawnAtUtc, withdrawnBy } = release;
+  const [time, person] =
+    state === EditionState.Withdrawn && withdrawnAtUtc
+      ? [withdrawnAtUtc, withdrawnBy]
+      : publishedAtUtc
+        ? [publishedAtUtc, publishedBy]
+        : [createdAtUtc, preparedBy];
+  const latest = t('{time} by {person}', { time: records.when(time), person: records.who(person) });
+  const { firstPublishedAtUtc, firstPublishedBy } = release;
+  if (!firstPublishedAtUtc) return latest;
+  const first = { time: records.when(firstPublishedAtUtc), person: records.who(firstPublishedBy) };
+  return `${latest} · ${t('First published {time} by {person}', first)}`;
 }
 </script>
 
@@ -54,7 +65,7 @@ function timeOf({ release, state }: EditionEntry): string {
       <ul v-if="editions.length" class="mt-2 grid gap-1 text-[13px]">
         <li v-for="entry in editions" :key="entry.release.id">
           {{ t('Revision') }} {{ entry.release.designRevision }} · {{ t(StateLabels[entry.state]) }} ·
-          <span class="text-muted-foreground">{{ text.time(timeOf(entry)) }}</span>
+          <span class="text-muted-foreground">{{ describe(entry) }}</span>
         </li>
       </ul>
     </li>

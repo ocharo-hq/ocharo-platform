@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, readonly, ref, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { AppErrorType, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 
 import type { CatalogueLanguage } from '../../domain/catalogue/CatalogueLanguages';
 import { createCatalogue, emptyMetadata } from '../../domain/design/CatalogueDesign';
@@ -10,6 +10,7 @@ import type {
   DesignSnapshot,
   DesignSummary,
 } from '../../domain/design/EditorModels';
+import { ProblemReason, ProblemReasonExtensions } from '../../integration/common/ProblemReasons';
 import { designApi } from '../../integration/design/DesignApi';
 import { notifyCatalogueSaved, notifyError } from '../common/UseFeedback';
 import { useUiLocale } from '../shared/UseUiLocale';
@@ -39,6 +40,13 @@ export interface CatalogueSettingsDraft {
   readonly locale: CatalogueLanguage;
   readonly metadata: CatalogueMetadata;
 }
+
+/** The refusals that say the list shows a catalogue as it no longer is. @internal */
+const OutdatedReasons: ReadonlyArray<ProblemReason> = [
+  ProblemReason.StaleRevision,
+  ProblemReason.Archived,
+  ProblemReason.NotArchived,
+];
 
 /** Copies plain design data, reactive or not. @internal */
 function copyOf<T>(value: T): T {
@@ -137,6 +145,8 @@ export function useCatalogueGallery() {
         return true;
       }
       if (!(await settle?.(outcome.failure))) report(outcome.failure);
+      // The list showed a catalogue as it no longer is; read again, it answers the next try.
+      if (OutdatedReasons.some((reason) => ProblemReasonExtensions.is(outcome.failure, reason))) void load();
     } catch (cause) {
       // A snapshot the editor model refuses never leaves the browser; it is reported like a refused save.
       report(cause);
@@ -164,9 +174,9 @@ export function useCatalogueGallery() {
 
   /** Holds the newer catalogue a refused save met; answers false when the refusal is about something else. */
   async function meetNewer(failure: ApiFailure, design: DesignDocument | null): Promise<boolean> {
-    if (!design || failure.type !== AppErrorType.Conflict) return false;
+    if (!design || !ProblemReasonExtensions.isStale(failure)) return false;
     const latest = await designApi.get(design.id, controller.signal);
-    if (!latest.ok || latest.value.revision <= design.revision) return false;
+    if (!latest.ok) return false;
     conflict.value = latest.value;
     return true;
   }

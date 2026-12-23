@@ -89,9 +89,7 @@ export function summary(id: string, retailPrice: number | null = 130000): Produc
     variantCode: id.slice(-3),
     status: 'draft',
     sortOrder: 0,
-    nameUz: 'Nimcha',
-    nameRu: null,
-    nameEn: 'Waistcoat',
+    names: { uz: 'Nimcha', en: 'Waistcoat' },
     retailPrice,
     wholesalePrice: retailPrice === null ? null : 100000,
     pricingStatus: null,
@@ -109,6 +107,9 @@ export function summary(id: string, retailPrice: number | null = 130000): Produc
 }
 
 export const ok = ResultExtensions.ok;
+
+/** A write sent over an older revision than the stored one. */
+export const stale = () => refused(409, { status: 409, reason: 'stale_revision' });
 
 /** The API's refusal with `status` and the problem it sends. */
 export function refused(status: number, problem: Record<string, unknown> | null = null) {

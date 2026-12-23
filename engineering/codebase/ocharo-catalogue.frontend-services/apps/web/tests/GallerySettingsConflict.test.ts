@@ -39,11 +39,11 @@ async function submit() {
 }
 
 /** Opens the settings, renames the catalogue and saves it into a newer revision. */
-async function refuseRename(latest: DesignDocument, detail: string) {
+async function refuseRename(latest: DesignDocument, detail: string, reason: string) {
   const { snapshot, ...summary } = documentFixture();
   vi.spyOn(designApi, 'list').mockResolvedValue(ResultExtensions.ok([{ ...summary, locale: snapshot.locale }]));
   vi.spyOn(designApi, 'get').mockResolvedValue(ResultExtensions.ok(documentFixture()));
-  vi.spyOn(designApi, 'save').mockResolvedValueOnce(refused(409, detail));
+  vi.spyOn(designApi, 'save').mockResolvedValueOnce(refused(409, detail, reason));
   ({ wrapper } = await mountCatalogue('/catalogues', { stubs: { CatalogueSelect: SelectStub } }));
   await vi.waitFor(() => expect(wrapper.find('.catalogue-grid article').exists()).toBe(true));
   await wrapper
@@ -74,7 +74,7 @@ afterEach(() => {
 
 describe('catalogue settings saved elsewhere first', () => {
   it('shows both versions, and keeps mine without losing what the other person changed', async () => {
-    await refuseRename(theirs(), 'The catalogue changed. Reload before saving.');
+    await refuseRename(theirs(), 'The catalogue changed. Reload before saving.', 'stale_revision');
     const alert = dialog().querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('This catalogue was saved elsewhere. Your settings are still here.');
     expect([...alert.querySelectorAll('dt')].map((item) => item.textContent?.trim())).toEqual(['Name']);
@@ -89,7 +89,11 @@ describe('catalogue settings saved elsewhere first', () => {
   });
 
   it('takes theirs into the form', async () => {
-    await refuseRename({ ...theirs(), title: 'Their name' }, 'The catalogue changed. Reload before saving.');
+    await refuseRename(
+      { ...theirs(), title: 'Their name' },
+      'The catalogue changed. Reload before saving.',
+      'stale_revision',
+    );
     await press('Take theirs');
     expect(nameField().value).toBe('Their name');
     expect(dialog().querySelector('textarea')!.value).toBe('Their description');
@@ -98,7 +102,7 @@ describe('catalogue settings saved elsewhere first', () => {
   });
 
   it('offers no choice when the refusal is about something else', async () => {
-    await refuseRename(documentFixture(), 'This catalogue slug is already used in this language.');
+    await refuseRename(theirs(), 'This catalogue slug is already used in this language.', 'slug_taken');
     expect(messages).toEqual(['This catalogue slug is already used in this language.']);
     expect(dialog().querySelector('[role="alert"]')).toBeNull();
     expect(nameField().value).toBe('My name');

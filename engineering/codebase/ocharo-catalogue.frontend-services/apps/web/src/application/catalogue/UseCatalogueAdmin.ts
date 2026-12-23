@@ -5,9 +5,17 @@ import type {
   LocaleCode,
   PublicCatalogue,
 } from '../../domain/catalogue/CatalogueModels';
-import { catalogueApi, catalogueExports, describeFailure, describeRefusal } from '../../integration/catalogue';
+import {
+  catalogueApi,
+  catalogueExports,
+  describeFailure,
+  describeRefusal,
+  ProblemReason,
+  ProblemReasonExtensions,
+} from '../../integration/catalogue';
 import { useCatalogueStore } from './CatalogueStore';
 import { useCatalogueSettings } from './UseCatalogueSettings';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 
 /** Settings, workspace import and exports. */
@@ -15,6 +23,7 @@ export function useCatalogueAdmin() {
   const store = useCatalogueStore();
   const catalogueSettings = useCatalogueSettings();
   const { t } = useUiLocale();
+  const refreshChanges = useChangesRefresh();
   const busy = ref(false);
   const saving = ref(false);
   const report = shallowRef<ImportReport | null>(null);
@@ -32,7 +41,7 @@ export function useCatalogueAdmin() {
       try {
         const result = await catalogueApi.saveSettings(settings, expectedRevision);
         if (!result.ok) {
-          const isStale = result.failure.status === 409;
+          const isStale = ProblemReasonExtensions.isStale(result.failure);
           // The newer settings are read at once, so the form can offer the choice between them.
           if (isStale) await catalogueSettings.reload();
           store.fail(
@@ -44,6 +53,7 @@ export function useCatalogueAdmin() {
         }
         catalogueSettings.accept(result.value);
         store.succeed(t('Settings saved.'));
+        void refreshChanges();
         await catalogueSettings.reload();
         return result.value;
       } finally {
@@ -58,6 +68,7 @@ export function useCatalogueAdmin() {
       busy.value = false;
       if (!result.ok) return store.fail(describeRefusal(result.failure, t));
       report.value = result.value;
+      void refreshChanges();
       store.succeed(
         t('Import: {created} created, {updated} updated, {unchanged} unchanged.', {
           created: result.value.created,
@@ -75,6 +86,7 @@ export function usePublicCatalogue() {
   const { t } = useUiLocale();
   const catalogue = shallowRef<PublicCatalogue | null>(null);
   const loading = ref(false);
+  const isUnpublished = ref(false);
   let shown: LocaleCode | null = null;
   let request = 0;
   let controller: AbortController | null = null;
@@ -86,6 +98,8 @@ export function usePublicCatalogue() {
     catalogue,
     loading,
     loaded: computed(() => catalogue.value !== null),
+    /** Whether the feed answered that no product release was made yet. */
+    isUnpublished,
     async load(locale: LocaleCode) {
       const ticket = ++request;
       controller?.abort();
@@ -96,10 +110,12 @@ export function usePublicCatalogue() {
       const result = await catalogueApi.publicCatalogue(locale, controller.signal);
       if (ticket !== request) return;
       loading.value = false;
+      isUnpublished.value = !result.ok && ProblemReasonExtensions.is(result.failure, ProblemReason.NoProductRelease);
       if (result.ok) {
         catalogue.value = result.value;
         shown = locale;
-      } else if (result.failure.code !== 'cancelled') store.fail(describeFailure(result.failure, t));
+      } else if (isUnpublished.value) catalogue.value = null;
+      else if (result.failure.code !== 'cancelled') store.fail(describeFailure(result.failure, t));
     },
   };
 }

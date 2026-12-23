@@ -2,8 +2,9 @@ import { computed, readonly, ref, type Ref } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import { MergeExtensions } from '../../domain/catalogue/MergeExtensions';
-import { describeFailure, describeRefusal } from '../../integration/catalogue';
+import { describeFailure, describeRefusal, ProblemReasonExtensions } from '../../integration/catalogue';
 import { usePageOwner } from '../common/UseIdentitySession';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 import { useCatalogueStore } from './CatalogueStore';
 
@@ -69,6 +70,7 @@ export function useRevisionedRows<TRow extends RevisionedRow, TDifference extend
   const store = useCatalogueStore();
   const { t } = useUiLocale();
   const isOwner = usePageOwner();
+  const refreshChanges = useChangesRefresh();
   const rows = ref([]) as Ref<Item[]>;
   const loading = ref(false);
   const loaded = ref(false);
@@ -123,9 +125,11 @@ export function useRevisionedRows<TRow extends RevisionedRow, TDifference extend
       const result = await source.write(item.row);
       if (result.ok) {
         adopt(item, result.value);
+        // A run over every row reads what is not public yet once, at its end.
+        if (!busy.value) void refreshChanges();
         return true;
       }
-      if (result.failure.status === 409) return await compare(item);
+      if (ProblemReasonExtensions.isStale(result.failure)) return await compare(item);
       return refuse(item, describeRefusal(result.failure, t));
     } finally {
       item.saving = false;
@@ -198,6 +202,7 @@ export function useRevisionedRows<TRow extends RevisionedRow, TDifference extend
           if (await save(item)) saved++;
           else failed.push(item.row.id);
         }
+        if (saved) void refreshChanges();
         return isOwner() ? { saved, failed } : null;
       } finally {
         busy.value = false;

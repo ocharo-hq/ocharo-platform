@@ -42,7 +42,7 @@ beforeEach(() => {
   useUiLocale().setUiLocale('en');
   useCatalogueStore().notice.value = null;
   vi.spyOn(catalogueApi, 'getSettings').mockResolvedValue(
-    ResultExtensions.ok({ settings: structuredClone(settings), revision: 1, sourceRoot: null }),
+    ResultExtensions.ok({ settings: structuredClone(settings), revision: 1, sourceRoot: null, savedBy: null }),
   );
   vi.spyOn(catalogueApi, 'stockRows').mockResolvedValue(ResultExtensions.ok([]));
   vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ResultExtensions.ok([]));
@@ -136,12 +136,20 @@ describe('Ocharo frame in Catalogue', () => {
     await renderAt('/stock', 1440);
 
     const links = sidebar().findAll('a');
-    expect(links.map((link) => link.text())).toEqual(['Catalogues', 'Collections', 'Products', 'Stock', 'Settings']);
+    expect(links.map((link) => link.text())).toEqual([
+      'Catalogues',
+      'Collections',
+      'Products',
+      'Stock',
+      'Releases',
+      'Settings',
+    ]);
     expect(links.map((link) => link.attributes('href'))).toEqual([
       '/catalogues',
       '/collections',
       '/',
       '/stock',
+      '/releases',
       '/settings',
     ]);
     expect(sidebar().get('[aria-current="page"]').text()).toBe('Stock');
@@ -188,7 +196,7 @@ describe('Ocharo frame in Catalogue', () => {
     await flushPromises();
 
     const drawer = new DOMWrapper(document.querySelector<HTMLElement>('[role="dialog"]')!);
-    expect(drawer.get('[aria-label="Catalogue sections"]').findAll('a')).toHaveLength(5);
+    expect(drawer.get('[aria-label="Catalogue sections"]').findAll('a')).toHaveLength(6);
     expect(localStorage.getItem(SidebarCollapsedKey)).toBeNull();
   });
 

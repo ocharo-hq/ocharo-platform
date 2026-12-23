@@ -43,11 +43,10 @@ export function catalogueDocument(titles: ReadonlyArray<string> = ['Cover'], rev
   return value;
 }
 
-/** The API's refusal with `status`, and the sentence it gives the person. */
-export function refused(status: number, detail: string) {
-  return ResultExtensions.fail(
-    ApiFailureFactory.create('http', new Response(null, { status }), { status, title: 'Refused', detail }),
-  );
+/** The API's refusal with `status`, the sentence it gives the person and, on a conflict, its reason code. */
+export function refused(status: number, detail: string, reason?: string) {
+  const problem = { status, title: 'Refused', detail, ...(reason ? { reason } : {}) };
+  return ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status }), problem));
 }
 
 /** Serves `document` and `products`, and echoes every save as the next revision, the way the API does. */

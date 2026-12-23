@@ -4,9 +4,12 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 
-/** An answered request that failed with `status`. */
-export const refusal = (status: number) =>
-  ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status })));
+/** An answered request that failed with `status` and the problem it sends. */
+export const refusal = (status: number, problem: Record<string, unknown> | null = null) =>
+  ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status }), problem));
+
+/** A write sent over an older revision than the stored one. */
+export const stale = () => refusal(409, { status: 409, reason: 'stale_revision' });
 
 /** A promise the test settles when it chooses. */
 export function deferred<T>() {
@@ -32,8 +35,8 @@ const Stubs = {
   OverlayTitle: { template: '<h2><slot /></h2>' },
 };
 
-/** Mounts `component` as the page at `/sheet`, so that a navigation away unmounts it the way the app does. */
-export async function openPage(component: Component) {
+/** Mounts `component` as the page at `/sheet`, left the way the app leaves it; one in the document takes the focus. */
+export async function openPage(component: Component, isInDocument = false) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -43,7 +46,10 @@ export async function openPage(component: Component) {
     ],
   });
   await router.push('/sheet');
-  const wrapper: VueWrapper = mount(RouterView, { global: { plugins: [router], stubs: Stubs } });
+  const wrapper: VueWrapper = mount(RouterView, {
+    ...(isInDocument ? { attachTo: document.body } : {}),
+    global: { plugins: [router], stubs: Stubs },
+  });
   await flushPromises();
   return { wrapper, router };
 }

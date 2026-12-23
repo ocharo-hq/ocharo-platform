@@ -9,6 +9,7 @@ import type { CatalogueSettings, GarmentType } from '../src/domain/catalogue/Cat
 import { catalogueApi } from '../src/integration/catalogue';
 import SettingsPage from '../src/presentation/catalogue/SettingsPage.vue';
 import { productFixture } from './NativeDesignFixture';
+import { runInApp } from './helpers/HookHost';
 import { button, openPage } from './helpers/SheetPages';
 
 enableAutoUnmount(afterEach);
@@ -32,6 +33,7 @@ async function openSettings(change: Partial<CatalogueSettings> = {}) {
       },
       revision: 7,
       sourceRoot: null,
+      savedBy: null,
     }),
   );
   return (await openPage(SettingsPage)).wrapper;
@@ -89,10 +91,11 @@ describe('a product’s stock when a size goes', () => {
     vi.spyOn(catalogueApi, 'getProduct').mockResolvedValue(ResultExtensions.ok(product));
     vi.spyOn(catalogueApi, 'revisions').mockResolvedValue(ResultExtensions.ok([]));
     const save = vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(ResultExtensions.ok(product));
-    const editor = useProductEditor();
+    const { result: editor, stop } = runInApp(() => useProductEditor());
     await editor.load(product.document.id);
     editor.update({ sizes: ['S'] });
     await editor.save();
     expect(save.mock.lastCall![1].stock).toEqual({ S: 4 });
+    stop();
   });
 });

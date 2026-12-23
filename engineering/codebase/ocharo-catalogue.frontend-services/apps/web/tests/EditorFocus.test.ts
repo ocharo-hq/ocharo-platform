@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveConfirmation } from '../src/application/common/UseFeedback';
 import { catalogueApi } from '../src/integration/catalogue';
 import { mountCatalogue, SelectStub } from './helpers/CatalogueApp';
-import { ok, refused, savedProduct, summary } from './helpers/ProductsHost';
+import { ok, refused, savedProduct, stale, summary } from './helpers/ProductsHost';
 
 let wrapper: VueWrapper;
 
@@ -58,7 +58,7 @@ describe('the focus after a save in the product editor (review 10)', () => {
   it('goes to the choice a colleague’s save left, then to the save state once theirs is taken', async () => {
     await openEditor();
     await typeDesign('family-a');
-    vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(refused(409));
+    vi.spyOn(catalogueApi, 'updateProduct').mockResolvedValue(stale());
     vi.mocked(catalogueApi.getProduct).mockResolvedValue(
       ok(savedProduct(4, (document) => (document.designId = 'family-b'))),
     );

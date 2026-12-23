@@ -81,6 +81,56 @@ test.describe('designer safety', () => {
   });
 });
 
+test('text typed into an element stays its own, whatever is pressed next', async ({ page, request, t }) => {
+  const token = runToken();
+  const { document } = await seedCatalogue(request, {
+    title: `Typed ${token}`,
+    slug: `typed-${token}`,
+    locale: 'en',
+    outputs: { web: false, pdf: true },
+    pdf: [],
+  });
+  await openDesigner(page, document.id, 'pdf', t('PDF designer'));
+  const inspector = page.locator('.inspector');
+  const text = inspector.getByRole('textbox', { name: t('Text'), exact: true });
+  const [first, second] = [page.locator('[title="First"]'), page.locator('[title="Second"]')];
+  for (const [name, y] of [
+    ['First', '100'],
+    ['Second', '150'],
+  ] as const) {
+    await page.getByRole('button', { name: `+ ${t('Text')}`, exact: true }).click();
+    await inspector.getByRole('textbox', { name: t('Label') }).fill(name);
+    await inspector.getByRole('spinbutton', { name: 'y (mm)' }).fill(y);
+    await text.fill(name);
+  }
+  const type = async (value: string) => {
+    await first.click();
+    await text.fill(value);
+  };
+
+  await type('Then another element');
+  await second.click();
+  await expect(text).toHaveValue('Second');
+  await expect(first).toHaveText('Then another element');
+
+  await type('Then the empty page');
+  const canvas = page.locator('.design-canvas');
+  const { width, height } = (await canvas.boundingBox())!;
+  await canvas.click({ position: { x: width - 8, y: height - 8 } });
+  await expect(inspector).toContainText(t('Select text or an image on the page to edit it.'));
+  await expect(first).toHaveText('Then the empty page');
+
+  await type('Then Save');
+  await saveCatalogue(page, t, 2);
+  const [saved] = (await getDesign(request, document.id)).snapshot.pages.map(({ elements }) => elements);
+  expect(saved!.slice(-2).map((element) => element.text)).toEqual(['Then Save', 'Second']);
+
+  await type('Then Undo');
+  await page.getByRole('button', { name: t('Undo'), exact: true }).click();
+  await expect(first).toHaveText('Then Save');
+  await expect(second).toHaveText('Second');
+});
+
 test.describe('designer conflicts', () => {
   // The refused save is a 409 response, which Chromium also logs to the console.
   test.use({ allowedConsole: [/status of 409/] });

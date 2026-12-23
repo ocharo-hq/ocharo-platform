@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 import type {
   MediaRole,
@@ -15,7 +16,7 @@ import {
   productLocale,
   type CatalogueLanguage,
 } from '../../domain/catalogue/CatalogueLanguages';
-import { catalogueApi, describeFailure, describeRefusal } from '../../integration/catalogue';
+import { catalogueApi, describeFailure, describeRefusal, ProblemReasonExtensions } from '../../integration/catalogue';
 import { useCatalogueStore } from './CatalogueStore';
 import { ProductInputExtensions } from './ProductInputExtensions';
 
@@ -38,6 +39,7 @@ export type CopyField = Exclude<keyof ProductLocale, 'status'>;
 export function useProductEditor() {
   const store = useCatalogueStore();
   const { t } = useUiLocale();
+  const refreshChanges = useChangesRefresh();
   const detail = shallowRef<ProductDetail | null>(null);
   const draft = ref<ProductInput | null>(null);
   const baseline = ref('');
@@ -86,7 +88,9 @@ export function useProductEditor() {
     conflict.value = null;
   }
 
+  /** Reads the product and what is not public yet again, after the API accepted a save. */
   async function refreshAcknowledged(next: ProductDetail) {
+    void refreshChanges();
     const fresh = await catalogueApi.getProduct(next.document.id);
     // Retain the server receipt if projection refresh fails: never retry a durable create automatically.
     adopt(fresh.ok ? fresh.value : next);
@@ -104,15 +108,16 @@ export function useProductEditor() {
     return JSON.parse(baseline.value) as ProductInput;
   }
 
-  /** The saved product when its revision moved past `revision`; null when it did not, or could not be read. */
-  async function readNewer(id: string, revision: number) {
+  /** Reads the newer product a stale write met; null for any other refusal, or when it could not be read. */
+  async function readNewer(failure: ApiFailure, id: string) {
+    if (!ProblemReasonExtensions.isStale(failure)) return null;
     const current = await catalogueApi.getProduct(id);
-    return current.ok && current.value.revision !== revision ? current.value : null;
+    return current.ok ? current.value : null;
   }
 
   /** Shows the saved product after an image or a restore lost to another write; these start with nothing unsaved. */
   async function reloadAfter(failure: ApiFailure, shown: ProductDetail): Promise<boolean> {
-    const newer = failure.status === 409 ? await readNewer(shown.document.id, shown.revision) : null;
+    const newer = await readNewer(failure, shown.document.id);
     if (newer) adopt(newer);
     return newer !== null;
   }
@@ -192,8 +197,7 @@ export function useProductEditor() {
         ? await catalogueApi.updateProduct(shown.document.id, payload)
         : await catalogueApi.createProduct(payload);
       if (!result.ok) {
-        const theirs =
-          result.failure.status === 409 && shown ? await readNewer(shown.document.id, shown.revision) : null;
+        const theirs = shown && (await readNewer(result.failure, shown.document.id));
         if (theirs) {
           // The edits stay as they are; the person decides what happens to them.
           conflict.value = { base: base(), theirs };

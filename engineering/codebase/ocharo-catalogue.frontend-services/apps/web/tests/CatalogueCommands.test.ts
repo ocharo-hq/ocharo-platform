@@ -1,4 +1,4 @@
-import { defineComponent, effectScope } from 'vue';
+import { defineComponent } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
@@ -13,6 +13,7 @@ import { useCatalogueSettings } from '../src/application/catalogue/UseCatalogueS
 import type { ProductSummary } from '../src/domain/catalogue/CatalogueModels';
 import { productFixture, sourceFixture } from './NativeDesignFixture';
 import { storedCollection } from './helpers/Collections';
+import { runInApp } from './helpers/HookHost';
 import { OwnerUser, publishSession } from './helpers/IdentitySessions';
 const product: ProductSummary = {
   id: 'nimcha-v01',
@@ -20,9 +21,7 @@ const product: ProductSummary = {
   variantCode: 'v01',
   status: 'draft',
   sortOrder: 0,
-  nameUz: 'Nimcha',
-  nameRu: null,
-  nameEn: null,
+  names: { uz: 'Nimcha' },
   retailPrice: null,
   wholesalePrice: null,
   pricingStatus: null,
@@ -54,7 +53,9 @@ describe('Catalogue server-acknowledged commands', () => {
     const nextSettings = { ...oldSettings, brandName: 'Saved Ocharo' };
     const read = vi
       .spyOn(catalogueApi, 'getSettings')
-      .mockResolvedValueOnce(ResultExtensions.ok({ settings: oldSettings, revision: 2, sourceRoot: null }))
+      .mockResolvedValueOnce(
+        ResultExtensions.ok({ settings: oldSettings, revision: 2, sourceRoot: null, savedBy: null }),
+      )
       .mockResolvedValue(ResultExtensions.fail(ApiFailureFactory.create('transport')));
     let acknowledge!: (value: Awaited<ReturnType<typeof catalogueApi.saveSettings>>) => void;
     vi.spyOn(catalogueApi, 'saveSettings').mockReturnValue(
@@ -70,7 +71,7 @@ describe('Catalogue server-acknowledged commands', () => {
     expect(settings.settings.value?.brandName).toBe(oldSettings.brandName);
     expect(settings.settingsRevision.value).toBe(2);
     expect(read).toHaveBeenCalledOnce();
-    acknowledge(ResultExtensions.ok({ settings: nextSettings, revision: 3, sourceRoot: null }));
+    acknowledge(ResultExtensions.ok({ settings: nextSettings, revision: 3, sourceRoot: null, savedBy: null }));
     await command;
     await flushPromises();
     expect(read).toHaveBeenCalledTimes(2);
@@ -82,7 +83,9 @@ describe('Catalogue server-acknowledged commands', () => {
   it('clears the cached settings when the session ends or another person signs in', async () => {
     const read = vi
       .spyOn(catalogueApi, 'getSettings')
-      .mockResolvedValue(ResultExtensions.ok({ settings: sourceFixture().settings, revision: 4, sourceRoot: null }));
+      .mockResolvedValue(
+        ResultExtensions.ok({ settings: sourceFixture().settings, revision: 4, sourceRoot: null, savedBy: null }),
+      );
     const host = mount(SettingsProbe);
     await flushPromises();
     expect(settings.settingsRevision.value).toBe(4);
@@ -98,8 +101,7 @@ describe('Catalogue server-acknowledged commands', () => {
     host.unmount();
   });
   it('keeps the product grid and selection unchanged until bulk status succeeds', async () => {
-    const scope = effectScope();
-    const list = scope.run(() => useProductList())!;
+    const { result: list, stop } = runInApp(() => useProductList());
     vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ResultExtensions.ok([structuredClone(product)]));
     let finish!: (value: Awaited<ReturnType<typeof catalogueApi.bulkStatus>>) => void;
     vi.spyOn(catalogueApi, 'bulkStatus').mockReturnValue(
@@ -121,11 +123,10 @@ describe('Catalogue server-acknowledged commands', () => {
     expect(list.products.value[0]?.status).toBe('draft');
     expect([...list.selected.value]).toEqual([product.id]);
     expect(catalogueApi.listProducts).toHaveBeenCalledTimes(1);
-    scope.stop();
+    stop();
   });
   it('uses the grid query only after mutation acknowledgement', async () => {
-    const scope = effectScope();
-    const list = scope.run(() => useProductList())!;
+    const { result: list, stop } = runInApp(() => useProductList());
     const events: string[] = [];
     vi.spyOn(catalogueApi, 'listProducts').mockImplementation(async () => {
       events.push('query');
@@ -140,10 +141,10 @@ describe('Catalogue server-acknowledged commands', () => {
     events.length = 0;
     await list.setStatus('active');
     expect(events).toEqual(['acknowledgement', 'query']);
-    scope.stop();
+    stop();
   });
   it('returns failure without removing collections or refreshing their projection', async () => {
-    const form = useCollectionForm(useCollections());
+    const { result: form, stop } = runInApp(() => useCollectionForm(useCollections()));
     vi.spyOn(catalogueApi, 'deleteCollection').mockResolvedValue(
       ResultExtensions.fail(ApiFailureFactory.create('transport')),
     );
@@ -154,9 +155,10 @@ describe('Catalogue server-acknowledged commands', () => {
     expect(form.draft.value?.id).toBe('kuz');
     expect(form.busy.value).toBe(false);
     expect(catalogueApi.listCollections).not.toHaveBeenCalled();
+    stop();
   });
   it('fetches product detail after successful save without reporting refresh failure as a write rollback', async () => {
-    const editor = useProductEditor();
+    const { result: editor, stop } = runInApp(() => useProductEditor());
     const detail = productFixture();
     editor.startNew('nimcha');
     vi.spyOn(catalogueApi, 'createProduct').mockResolvedValue(ResultExtensions.ok(detail));
@@ -169,5 +171,6 @@ describe('Catalogue server-acknowledged commands', () => {
     expect(editor.detail.value?.revision).toBe(detail.revision);
     expect(editor.isNew.value).toBe(false);
     expect(editor.saving.value).toBe(false);
+    stop();
   });
 });

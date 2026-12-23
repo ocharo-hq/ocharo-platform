@@ -4,6 +4,7 @@ import type {
   CatalogueSettings,
   CollectionDetail,
   CollectionNames,
+  DeletedCollection,
   ImportReport,
   ProductDetail,
   ProductDocument,
@@ -19,15 +20,19 @@ import type {
 } from '../../domain/catalogue/CatalogueModels';
 import {
   collectionDetail,
+  deletedCollection,
   productCopyRow,
   productDetail,
   productDocument,
   productSummary,
+  revisionSummary,
   settingsEnvelope,
   stockRow,
 } from './CatalogueWire';
 import { isRecord, shape } from '../common/EnvelopeDecoder';
 import { catalogueHttp } from '../common/IdentitySession';
+import { ProblemReason, ProblemReasonExtensions } from '../common/ProblemReasons';
+import { RequestLimitExtensions } from '../common/RequestLimit';
 
 function list<T>(map: (value: never) => T) {
   return (values: unknown[]) => values.map((value) => map(value as never));
@@ -47,8 +52,9 @@ export function describeFailure(
     404: 'The requested item is unavailable. Refresh and try again.',
     409: 'This item changed elsewhere. Reload before saving.',
     422: 'Check the form fields and try again.',
-    429: 'Too many requests. Wait a moment and try again.',
   };
+  const limited = RequestLimitExtensions.describe(failure, translate);
+  if (limited) return limited;
   if (messages[failure.status]) return translate(messages[failure.status]!);
   if (failure.code === 'transport')
     return translate('Could not connect to the catalogue service. Check that it is running.');
@@ -60,12 +66,17 @@ export function describeFailure(
 /** @internal The refusals whose reason the API writes for the person: a broken rule, a lost write, an unusable file. */
 const ExplainedStatuses: readonly number[] = [400, 409, 413, 415, 422];
 
+/** @internal What a write says that met another one in the database: nothing is wrong with it. */
+const BusyMessage = 'Another save was just finishing, so nothing was changed. Try again.';
+
 /** Reads why a write was refused: the API's own sentence, which names the field or the rule, else `fallback`. */
 export function describeRefusal(
   failure: ApiFailure,
   translate?: Parameters<typeof describeFailure>[1],
   fallback = describeFailure(failure, translate),
 ): string {
+  if (ProblemReasonExtensions.is(failure, ProblemReason.Busy))
+    return (translate ?? ((source: string) => source))(BusyMessage);
   return ExplainedStatuses.includes(failure.status) ? ApiFailureExtensions.reason(failure, { fallback }) : fallback;
 }
 
@@ -136,7 +147,7 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
     revisions(productId: string, signal?: AbortSignal) {
       return client.get<RevisionSummary[]>(`${root}/products/${id(productId)}/revisions`, {
         signal,
-        decode: shape(Array.isArray),
+        decode: shape(Array.isArray, list(revisionSummary)),
       });
     },
     /** `GET /api/catalogue/products/{id}/revisions/{revision}`: one saved revision's document. */
@@ -222,6 +233,13 @@ export function createCatalogueApi(client: ApiClient = catalogueHttp) {
       return client.delete(`${root}/collections/${id(collectionId)}`, {
         query: { expectedRevision },
         response: 'empty',
+      });
+    },
+    /** `GET /api/catalogue/deleted-collections`: who deleted which collection, latest first. */
+    deletedCollections(signal?: AbortSignal) {
+      return client.get<DeletedCollection[]>(`${root}/deleted-collections`, {
+        signal,
+        decode: shape(Array.isArray, list(deletedCollection)),
       });
     },
     /** `GET /api/catalogue/settings`: the catalogue settings, their revision and the import source. */

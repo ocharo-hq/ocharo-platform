@@ -53,6 +53,7 @@ beforeEach(() => {
       },
       revision: 1,
       sourceRoot: null,
+      savedBy: null,
     }),
   );
   vi.spyOn(catalogueApi, 'stockRows').mockResolvedValue(ResultExtensions.ok([]));

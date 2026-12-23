@@ -1,12 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, onScopeDispose, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import { AppErrorType } from '@wod-sdk-beta/fe/foundation/results';
 
 import { refreshCatalogue, type DesignSource } from '../../domain/design/CatalogueDesign';
 import { DesignRefusal, type DesignDocument, type DesignSnapshot } from '../../domain/design/EditorModels';
 import { uiMessages } from '../../domain/shared/UiMessages';
 import { describeRefusal } from '../../integration/catalogue/CatalogueApi';
+import { ProblemReasonExtensions } from '../../integration/common/ProblemReasons';
 import { designApi } from '../../integration/design/DesignApi';
 import { notifyCatalogueSaved, notifyError, requestConfirmation } from '../common/UseFeedback';
 import { usePageOwner } from '../common/UseIdentitySession';
@@ -19,9 +19,9 @@ import { useDeferredFields } from './UseDeferredFields';
 import { useDesignJob } from './UseDesignJob';
 import { RecoveryCondition, useDraftRecovery } from './UseDraftRecovery';
 
-/** Represents a save refused because the catalogue was saved elsewhere first. */
+/** Represents edits that wait for a choice, because the catalogue was saved elsewhere after they began. */
 export interface DesignConflict {
-  /** The revision the refused edits started from. */
+  /** The revision the edits started from. */
   readonly revision: number;
 }
 
@@ -53,12 +53,19 @@ export function useCatalogueDocument() {
   const loading = shallowRef(true);
   const job = useDesignJob((cause) => describeDesignFailure(cause, t));
   const draft = useCatalogueDraft();
-  const recovery = useDraftRecovery(draft, () => document.value?.revision);
+  const recovery = useDraftRecovery(draft, {
+    saved: () => document.value?.revision,
+    base: () => conflict.value?.revision ?? document.value?.revision,
+  });
   const exporter = useCatalogueExport({ draft, source, job, refreshProducts });
   const release = useCatalogueRelease({ document, draft, source, job, exporter });
   const fields = useDeferredFields();
   /** Whether there is work to lose: an edit of the draft, or text a field still holds back. */
   const dirty = computed(() => draft.dirty.value || fields.isPending.value);
+  /** The conflict to settle; one a restored copy brought waits only while its edits are in the draft. */
+  const unsettled = computed(() =>
+    draft.dirty.value || conflict.value?.revision === document.value?.revision ? conflict.value : null,
+  );
   let openedId = '';
   let reading: AbortController | undefined;
   let isDisposed = false;
@@ -185,10 +192,12 @@ export function useCatalogueDocument() {
     if (!draft.current.value || !isOwner()) return;
     const { title, snapshot } = withProductFields(draft.current.value);
     const sent = { title: title.trim(), snapshot };
-    const saved = await designApi.save(base.id, sent.title, sent.snapshot, base.revision);
+    // Edits that wait for a choice never go over the newer revision without it.
+    const revision = conflict.value?.revision ?? base.revision;
+    const saved = await designApi.save(base.id, sent.title, sent.snapshot, revision);
     if (!saved.ok) {
-      if (saved.failure.type !== AppErrorType.Conflict || !(await isOutdated(base))) return job.fail(saved.failure);
-      conflict.value = { revision: base.revision };
+      if (!ProblemReasonExtensions.isStale(saved.failure)) return job.fail(saved.failure);
+      conflict.value = { revision };
       return notifyError(t('This catalogue was saved elsewhere. Keep your version or reload theirs.'));
     }
     if (!isDisposed) notifyCatalogueSaved(saved.value, route.path.endsWith('/pdf') ? 'pdf' : 'web');
@@ -201,12 +210,6 @@ export function useCatalogueDocument() {
     if (!detail.ok) return job.fail(detail.failure);
     adopt(detail.value);
     job.announce(t('Catalogue saved.'));
-  }
-
-  /** Whether the server holds a later revision than `base`; a taken address or an archive refuses a save as well. */
-  async function isOutdated(base: DesignDocument): Promise<boolean> {
-    const latest = await designApi.get(base.id);
-    return latest.ok && latest.value.revision > base.revision;
   }
 
   /** Takes the server's document, keeping the undo steps when it holds what the draft holds. */
@@ -278,21 +281,11 @@ export function useCatalogueDocument() {
     });
   }
 
-  /** Opens the offered copy as an unsaved draft, asking first when the catalogue was saved since it began. */
-  async function restoreRecovery(): Promise<void> {
+  /** Opens the offered copy as an unsaved draft over the revision it began from; a newer save asks for the choice. */
+  function restoreRecovery(): void {
     const offer = recovery.offer.value;
     if (!offer?.snapshot || job.busy.value) return;
-    if (
-      recovery.outdated.value &&
-      !(await requestConfirmation(
-        t(
-          'This copy started from revision {base}, and the catalogue is now at revision {revision}. Saving the copy replaces the newer work.',
-          { base: offer.baseRevision ?? 0, revision: document.value?.revision ?? 0 },
-        ),
-        { confirmLabel: t('Restore recovery copy') },
-      ))
-    )
-      return;
+    if (recovery.outdated.value && offer.baseRevision !== undefined) conflict.value = { revision: offer.baseRevision };
     draft.record({ title: offer.title, snapshot: offer.snapshot });
     recovery.dismiss();
     if (offer.condition === RecoveryCondition.Repairable)
@@ -357,13 +350,15 @@ export function useCatalogueDocument() {
     busy: job.busy,
     cancellable: job.cancellable,
     notice: job.notice,
-    conflict: computed(() => conflict.value),
+    conflict: unsettled,
     recovery: recovery.offer,
     recoveryOutdated: recovery.outdated,
     exportable: exporter.exportable,
     preflight: computed(() => exporter.preflight.value),
     prepared: release.prepared,
     excluded: release.excluded,
+    waiting: release.waiting,
+    review: release.review,
     revisions: computed(() => release.revisions.value),
     releases: release.releases,
     releasesLoaded: release.releasesLoaded,

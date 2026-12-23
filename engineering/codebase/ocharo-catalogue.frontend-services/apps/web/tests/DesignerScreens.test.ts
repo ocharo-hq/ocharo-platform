@@ -8,6 +8,7 @@ import { api, catalogueDocument, refused } from './helpers/DesignerHost';
 import { stubDesignCanvas } from './helpers/DesignCanvasStub';
 import { openScreen, typeText, type DesignerScreen } from './helpers/DesignerScreen';
 import { OwnerUser, publishSession } from './helpers/IdentitySessions';
+import { editionSummary } from './helpers/Releases';
 import { productFixture } from './NativeDesignFixture';
 
 vi.mock('../src/integration/design/DesignApi', async (original) => {
@@ -88,7 +89,7 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 210, 297));
   api.releases.mockResolvedValue(ResultExtensions.ok([]));
   api.revisions.mockResolvedValue(
-    ResultExtensions.ok([{ revision: 2, title: 'Woven days', savedAtUtc: '2026-12-01T00:00:00Z' }]),
+    ResultExtensions.ok([{ revision: 2, title: 'Woven days', savedAtUtc: '2026-12-01T00:00:00Z', savedBy: null }]),
   );
 });
 afterEach(() => {
@@ -143,19 +144,32 @@ describe('fields that refuse a value (CF-05)', () => {
     expect([name.element.value, screen.status()]).toEqual(['Woven days', 'Saved · Revision 2']);
   });
 
+  /** Types a label for the first mark and stays in its field, which sends its change event once it is left. */
+  async function typeLabel(value: string) {
+    await focus('mark-1');
+    const { element: input } = screen.field('Label');
+    input.focus();
+    input.value = value;
+    // A browser sends the event only from a field that is still in the page.
+    const leave = () => input.isConnected && input.dispatchEvent(new Event('change', { bubbles: true }));
+    input.addEventListener('blur', leave, { once: true });
+  }
+
   it('commits a typed label to its own element when another one is pressed', async () => {
     await open();
-    await focus('mark-1');
-    const label = screen.field('Label');
-    label.element.focus();
-    label.element.value = 'Red mark';
-    // Leaving the field makes the browser send its change event.
-    label.element.addEventListener('blur', () => label.element.dispatchEvent(new Event('change', { bubbles: true })), {
-      once: true,
-    });
+    await typeLabel('Red mark');
     await drag('caption', 0);
     expect(screen.field('Label').element.value).toBe('Caption');
     expect(element('mark-1').attributes('title')).toBe('Red mark');
+  });
+
+  it('commits a typed label when the empty page is pressed, which also ends the selection', async () => {
+    await open();
+    await typeLabel('Red mark');
+    await screen.page.get('.design-canvas-clip').trigger('pointerdown', { pointerType: 'mouse', button: 0 });
+    await flushPromises();
+    expect(element('mark-1').attributes('title')).toBe('Red mark');
+    expect(screen.page.find('.design-element.is-selected').exists()).toBe(false);
   });
 });
 
@@ -263,14 +277,14 @@ describe('actions that would be refused (CG-03, CG-07)', () => {
   it('settles a conflict in place, with Save waiting for the answer', async () => {
     await open();
     await screen.enter('Page title', 'Mine');
-    api.save.mockResolvedValueOnce(refused(409, 'The catalogue changed. Reload before saving.'));
-    api.get.mockResolvedValueOnce(ResultExtensions.ok({ ...design(), revision: 3 }));
+    api.save.mockResolvedValueOnce(refused(409, 'The catalogue changed. Reload before saving.', 'stale_revision'));
     await screen.command('s');
+    api.get.mockResolvedValueOnce(ResultExtensions.ok({ ...design(), revision: 3 }));
     expect(screen.page.get('[role="alert"]').text()).toContain('saved elsewhere after revision 2');
     expect(screen.button('Save catalogue').element.disabled).toBe(true);
     await screen.button('Keep mine on the latest').trigger('click');
     await flushPromises();
-    expect([savedPage().title, screen.status()]).toEqual(['Mine', 'Saved · Revision 3']);
+    expect([savedPage().title, screen.status()]).toEqual(['Mine', 'Saved · Revision 4']);
     expect(screen.page.find('[role="alert"]').exists()).toBe(false);
   });
 
@@ -288,14 +302,8 @@ describe('actions that would be refused (CG-03, CG-07)', () => {
 });
 
 describe('publication at a glance (CG-06)', () => {
-  const release = (id: string, designRevision: number, publishedAtUtc: string | null) => ({
-    id,
-    designRevision,
-    slug: `edition-${designRevision}`,
-    locale: 'ru',
-    createdAtUtc: '2026-12-01T00:00:00Z',
-    publishedAtUtc,
-  });
+  const release = (id: string, designRevision: number, publishedAtUtc: string | null) =>
+    editionSummary({ id, designRevision, slug: `edition-${designRevision}`, locale: 'ru', publishedAtUtc });
   async function openPublication() {
     await open('web');
     const details = screen.page.get<HTMLDetailsElement>('.publication details');
@@ -317,7 +325,7 @@ describe('publication at a glance (CG-06)', () => {
     api.releases.mockResolvedValue(
       ResultExtensions.ok([
         release('old', 1, '2026-12-01T00:00:00Z'),
-        release('new', 2, '2026-12-02T00:00:00Z'),
+        { ...release('new', 2, '2026-12-02T00:00:00Z'), isCurrent: true },
         { ...release('gone', 3, '2026-12-03T00:00:00Z'), withdrawnAtUtc: '2026-12-04T00:00:00Z' },
       ]),
     );
@@ -343,7 +351,6 @@ describe('page check findings (CG-04)', () => {
         designRevision: 2,
         fingerprint: 'f'.repeat(64),
         pdfPageIds: ['page-1', 'page-2'],
-        excludedProductIds: [],
       }),
     );
     await screen.button('Prepare release').trigger('click');

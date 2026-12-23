@@ -8,7 +8,7 @@ import type { CatalogueSettings, LocaleCode, PublicCatalogue } from '../src/doma
 import { catalogueApi } from '../src/integration/catalogue';
 import PrintPage from '../src/presentation/catalogue/PrintPage.vue';
 import SettingsPage from '../src/presentation/catalogue/SettingsPage.vue';
-import { button, deferred, openPage, refusal } from './helpers/SheetPages';
+import { button, deferred, openPage, refusal, stale } from './helpers/SheetPages';
 
 vi.mock('../src/integration/brand', () => ({ fetchBrandKit: vi.fn(async () => null) }));
 
@@ -24,7 +24,12 @@ const defaults: CatalogueSettings = {
   garmentTypes: [],
 };
 const envelope = (revision: number, change: Partial<CatalogueSettings> = {}) =>
-  ResultExtensions.ok({ settings: { ...structuredClone(defaults), ...change }, revision, sourceRoot: null });
+  ResultExtensions.ok({
+    settings: { ...structuredClone(defaults), ...change },
+    revision,
+    sourceRoot: null,
+    savedBy: null,
+  });
 type Envelope = Awaited<ReturnType<typeof catalogueApi.getSettings>>;
 
 /** Opens the settings page beside a reader of the same cached settings, which the test can re-read. */
@@ -92,7 +97,7 @@ describe('the settings form (CF-04, CF-12)', () => {
   });
 
   it('offers the stored values after a save refused as stale', async () => {
-    const save = vi.spyOn(catalogueApi, 'saveSettings').mockResolvedValue(refusal(409));
+    const save = vi.spyOn(catalogueApi, 'saveSettings').mockResolvedValue(stale());
     const { wrapper } = await openSettings();
     await wrapper.get('#brand').setValue('Mine');
     vi.mocked(catalogueApi.getSettings).mockResolvedValue(envelope(8, { brandName: 'Theirs' }));
@@ -111,6 +116,7 @@ function feed(locale: LocaleCode): PublicCatalogue {
     currency: 'UZS',
     locale,
     generatedAt: '2026-01-01T00:00:00Z',
+    release: { id: 'r1', publishedAtUtc: '2026-01-01T00:00:00Z', isWithdrawn: false },
     priceNote: null,
     garmentTypes: [],
     collections: [],

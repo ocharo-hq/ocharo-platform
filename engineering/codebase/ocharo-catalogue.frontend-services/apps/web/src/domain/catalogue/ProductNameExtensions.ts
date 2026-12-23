@@ -1,20 +1,27 @@
-import type { LocaleCode, ProductLocale, ProductLocales, ProductSummary } from './CatalogueModels';
-
-/** Defines the names a product list carries for one product. */
-type ListedNames = Pick<ProductSummary, 'nameUz' | 'nameRu' | 'nameEn'>;
+import { catalogueLanguages } from './CatalogueLanguages';
+import type { ListedNames, ProductLocale, ProductLocales } from './CatalogueModels';
 
 /** Extends the names a product carries in its content languages, any of which may be the only one. */
 export const ProductNameExtensions = {
-  /** Resolves the name in `code`, else in the first content language that has one; null when none has. */
-  resolve({ uz, ru, en, additional }: ProductLocales, code = 'uz'): string | null {
+  /** Lists the names of a product's copy, by language, as the API's lists carry them. */
+  listed({ uz, ru, en, additional }: ProductLocales): ListedNames {
     const copies: Record<string, ProductLocale | undefined> = { uz, ru, en, ...additional };
-    const names = [copies[code], ...Object.values(copies)].map((copy) => copy?.name?.trim());
-    return names.find(Boolean) ?? null;
+    return Object.fromEntries(
+      Object.entries(copies).flatMap(([code, copy]) => {
+        const name = copy?.name?.trim();
+        return name ? [[code, name]] : [];
+      }),
+    );
   },
 
-  /** Resolves a listed product's name in `code`, else in the first language the list names it in. */
-  resolveListed({ nameUz, nameRu, nameEn }: ListedNames, code: LocaleCode = 'uz'): string | null {
-    const names = { uz: nameUz, ru: nameRu, en: nameEn };
-    return [names[code], nameUz, nameRu, nameEn].map((name) => name?.trim()).find(Boolean) ?? null;
+  /** Resolves the name in `code`, else in the first content language that has one; null when none has. */
+  resolve(locales: ProductLocales, code = 'uz'): string | null {
+    return ProductNameExtensions.resolveListed({ names: ProductNameExtensions.listed(locales) }, code);
+  },
+
+  /** Resolves a listed item's name in `code`, else in the first content language the list names it in. */
+  resolveListed({ names }: { readonly names: ListedNames }, code = 'uz'): string | null {
+    const order = [code, ...catalogueLanguages.map((language) => language.code), ...Object.keys(names)];
+    return order.map((language) => names[language]?.trim()).find(Boolean) ?? null;
   },
 } as const;

@@ -19,6 +19,7 @@ import { ProductNameExtensions } from '../../domain/catalogue/ProductNameExtensi
 import CatalogueSelect from '../common/CatalogueSelect.vue';
 import ContentSkeleton from '../common/ContentSkeleton.vue';
 import ResultEmpty from '../common/ResultEmpty.vue';
+import UnpublishedSign from '../releases/components/UnpublishedSign.vue';
 import ProductBulkActions from './components/ProductBulkActions.vue';
 import StatusBadge from './components/StatusBadge.vue';
 
@@ -110,6 +111,7 @@ async function duplicate(id: string) {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <UnpublishedSign />
         <RefreshButton size="md" :is-refreshing="resultBusy" :is-disabled="!!list.pending.value" @click="refresh" />
         <Button v-if="sessionCanEdit" as-child>
           <RouterLink to="/products/new"><Icon :icon="CirclePlus" :size="16" />{{ t('New product') }}</RouterLink>

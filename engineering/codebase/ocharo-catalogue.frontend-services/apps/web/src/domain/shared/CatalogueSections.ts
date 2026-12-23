@@ -4,7 +4,7 @@ export const CatalogueSectionGroup = { Main: 'main', Admin: 'admin' } as const;
 export type CatalogueSectionGroup = (typeof CatalogueSectionGroup)[keyof typeof CatalogueSectionGroup];
 
 /** Names one section of Catalogue. */
-export type CatalogueSection = 'catalogues' | 'collections' | 'products' | 'stock' | 'settings';
+export type CatalogueSection = 'catalogues' | 'collections' | 'products' | 'stock' | 'releases' | 'settings';
 
 /** One sidebar destination. */
 export interface CatalogueSectionEntry {
@@ -29,6 +29,7 @@ export const CatalogueSections: readonly CatalogueSectionEntry[] = [
   },
   { id: 'products', label: 'Products', path: '/', group: CatalogueSectionGroup.Main, onPhoneBar: true },
   { id: 'stock', label: 'Stock', path: '/stock', group: CatalogueSectionGroup.Main, onPhoneBar: true },
+  { id: 'releases', label: 'Releases', path: '/releases', group: CatalogueSectionGroup.Main, onPhoneBar: false },
   { id: 'settings', label: 'Settings', path: '/settings', group: CatalogueSectionGroup.Admin, onPhoneBar: false },
 ];
 

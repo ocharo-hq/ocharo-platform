@@ -9,17 +9,20 @@ import { useCatalogueAdmin, useCatalogueSettings } from '../../application/catal
 import { useSettingsForm } from '../../application/catalogue/UseSettingsForm';
 import { useSettingsRecovery } from '../../application/catalogue/UseSettingsRecovery';
 import { useIdentitySession } from '../../application/common/UseIdentitySession';
+import { useRecordText } from '../../application/common/UseRecordText';
 import { useUnsavedGuard } from '../../application/common/UseUnsavedGuard';
 import { useUiLocale } from '../../application/shared/UseUiLocale';
 import { CatalogueLimits } from '../../domain/catalogue/CatalogueLimits';
 import type { SettingsDifference } from '../../domain/catalogue/SettingsExtensions';
 import RecoveryNotice from '../common/RecoveryNotice.vue';
+import UnpublishedSign from '../releases/components/UnpublishedSign.vue';
 import TagInput from './components/TagInput.vue';
 import RevisionConflict from './RevisionConflict.vue';
 
 /** Renders the catalogue defaults and the import and download of product records. */
 defineOptions({ name: 'SettingsPage' });
 const { t } = useUiLocale();
+const text = useRecordText();
 const { canEdit: sessionCanEdit } = useIdentitySession();
 const settings = useCatalogueSettings();
 const admin = useCatalogueAdmin();
@@ -66,9 +69,20 @@ onMounted(() => void settings.reload());
       radius="2xl"
       padding="xl"
     >
-      <h2 id="catalogue-defaults-heading" class="font-editorial text-2xl">{{ t('Catalogue defaults') }}</h2>
+      <div class="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="catalogue-defaults-heading" class="font-editorial text-2xl">{{ t('Catalogue defaults') }}</h2>
+        <UnpublishedSign />
+      </div>
       <p class="mt-2 text-sm text-muted-foreground">
         {{ t('These defaults apply to this catalogue app. They do not change Ocharo’s global brand identity.') }}
+      </p>
+      <p v-if="settings.settingsRevision.value" class="mt-1 text-sm text-muted-foreground">
+        {{
+          t('Revision {revision}, last saved by {person}', {
+            revision: settings.settingsRevision.value,
+            person: text.who(settings.savedBy.value),
+          })
+        }}
       </p>
       <!-- The form waits for the answer about kept edits, so typing cannot replace them. -->
       <fieldset :disabled="admin.saving.value || !!keptEdits" class="min-w-0 border-0 p-0">

@@ -6,12 +6,7 @@ import { watch } from 'vue';
 
 import { feedbackBus, resolveConfirmation } from '../src/application/common/UseFeedback';
 import type { DesignDocument } from '../src/domain/design/EditorModels';
-import {
-  createDesignApi,
-  DesignRequestTimeoutMs,
-  ReleaseUploadTimeoutMs,
-  type PreparedRelease,
-} from '../src/integration/design/DesignApi';
+import { createDesignApi, DesignRequestTimeoutMs, ReleaseUploadTimeoutMs } from '../src/integration/design/DesignApi';
 import {
   api,
   catalogueDocument,
@@ -21,6 +16,7 @@ import {
   type DesignerHost,
 } from './helpers/DesignerHost';
 import { stubDesignCanvas } from './helpers/DesignCanvasStub';
+import { editionSummary, preparedEdition } from './helpers/Releases';
 import { httpOver } from './helpers/TestHttp';
 
 vi.mock('../src/integration/design/DesignApi', async (original) => {
@@ -59,24 +55,8 @@ function onNotice(text: string, action: () => void): void {
     { flush: 'sync' },
   );
 }
-const release = (id: string): PreparedRelease => ({
-  id,
-  designId: catalogueDocument().id,
-  designRevision: 2,
-  slug: 'woven-days',
-  locale: 'en',
-  title: 'Woven days',
-  createdAtUtc: '2026-12-01T00:00:00Z',
-  pages: [],
-});
-const summary = (id: string, publishedAtUtc: string | null) => ({
-  id,
-  designRevision: 2,
-  slug: 'woven-days',
-  locale: 'en',
-  createdAtUtc: '2026-12-01T00:00:00Z',
-  publishedAtUtc,
-});
+const summary = (id: string, publishedAtUtc: string | null) =>
+  editionSummary({ id, publishedAtUtc, isCurrent: publishedAtUtc !== null });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,10 +77,11 @@ beforeEach(() => {
       designRevision: 2,
       fingerprint: 'f'.repeat(64),
       pdfPageIds: ['page-1', 'page-2', 'page-3'],
-      excludedProductIds: [],
     }),
   );
-  api.prepare.mockResolvedValue(ResultExtensions.ok(release('release-1')));
+  api.prepare.mockResolvedValue(
+    ResultExtensions.ok(preparedEdition({ id: 'release-1', designId: catalogueDocument().id })),
+  );
   api.releases.mockResolvedValue(ResultExtensions.ok([]));
   api.publish.mockResolvedValue(ResultExtensions.ok(summary('release-1', '2026-12-02T00:00:00Z')));
 });
@@ -193,7 +174,9 @@ describe('releases', () => {
     await editor.prepare();
     expect(editor.prepared.value?.id).toBe('release-1');
     expect(api.prepare.mock.calls[0]![2]!.pages.map((page) => page.id)).toEqual(['page-1', 'page-2', 'page-3']);
-    api.releases.mockResolvedValue(ResultExtensions.ok([summary('release-1', '2026-12-02T00:00:00Z')]));
+    api.releases
+      .mockResolvedValueOnce(ResultExtensions.ok([summary('release-1', null)]))
+      .mockResolvedValue(ResultExtensions.ok([summary('release-1', '2026-12-02T00:00:00Z')]));
     const publishing = editor.publish();
     await flushPromises();
     resolveConfirmation(true);

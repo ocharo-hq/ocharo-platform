@@ -9,6 +9,7 @@ import {
   Megaphone,
   Palette,
   PenLine,
+  Send,
   Settings,
   Shirt,
 } from 'lucide-vue-next';
@@ -22,6 +23,7 @@ export const SectionIcons: Readonly<Record<CatalogueSection, Component>> = {
   collections: Layers,
   products: Shirt,
   stock: Boxes,
+  releases: Send,
   settings: Settings,
 };
 

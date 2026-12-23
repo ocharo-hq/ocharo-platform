@@ -9,7 +9,7 @@ import CopyPage from '../src/presentation/catalogue/CopyPage.vue';
 import PricingPage from '../src/presentation/catalogue/PricingPage.vue';
 import StockPage from '../src/presentation/catalogue/StockPage.vue';
 import { storedCollection } from './helpers/Collections';
-import { button, closeProducts, ok, openProducts, refused, savedProduct, summary } from './helpers/ProductsHost';
+import { button, closeProducts, ok, openProducts, savedProduct, stale, summary } from './helpers/ProductsHost';
 import { openPage } from './helpers/SheetPages';
 
 let sheet: VueWrapper | undefined;
@@ -25,8 +25,8 @@ function namedOnly(document: ProductDocument, language: 'en' | 'fr') {
     document.locales.en.status = 'draft';
   }
 }
-const englishOnly = (id: string): ProductSummary => ({ ...summary(id), nameUz: null, nameRu: null, nameEn: 'Vest' });
-const uzbekOnly = (id: string): ProductSummary => ({ ...summary(id), nameUz: 'Kamzul', nameRu: null, nameEn: null });
+const englishOnly = (id: string): ProductSummary => ({ ...summary(id), names: { en: 'Vest' } });
+const uzbekOnly = (id: string): ProductSummary => ({ ...summary(id), names: { uz: 'Kamzul' } });
 
 beforeEach(() => {
   vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ok([englishOnly('nimcha-v01'), uzbekOnly('nimcha-v02')]));
@@ -98,7 +98,7 @@ describe('the name a product goes by where its usual language has none', () => {
   it('stands on the stock sheet, before and after a save', async () => {
     const row = {
       ...{ id: 'nimcha-v01', garmentType: 'nimcha', status: 'active' as const, revision: 3, previewUrl: null },
-      ...{ nameUz: null, nameRu: null, nameEn: 'Vest' },
+      names: { en: 'Vest' },
       ...{ sizes: ['S'], stock: { S: 1 }, madeToOrder: false, availability: 'in-stock' as const },
     };
     vi.spyOn(catalogueApi, 'stockRows').mockResolvedValue(ok([row]));
@@ -106,7 +106,7 @@ describe('the name a product goes by where its usual language has none', () => {
     expect(sheet.get('a[href="/products/nimcha-v01"]').text()).toContain('Vest');
 
     // The row of a product read on its own carries the same names.
-    vi.spyOn(catalogueApi, 'saveStock').mockResolvedValue(refused(409));
+    vi.spyOn(catalogueApi, 'saveStock').mockResolvedValue(stale());
     vi.spyOn(catalogueApi, 'getProduct').mockResolvedValue(
       ok(
         savedProduct(4, (stored) => {

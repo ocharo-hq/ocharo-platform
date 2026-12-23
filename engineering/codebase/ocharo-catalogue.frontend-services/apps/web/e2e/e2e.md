@@ -2,8 +2,8 @@
 
 *Last updated: 2026-12-23*
 
-Playwright tests that drive the product editor, the gallery, the Web designer, the PDF designer and the public reader in
-Chromium against the real Catalogue host and a PostgreSQL database. Findings of the first runs: the
+Playwright tests that drive the product editor, the releases, the gallery, the Web designer, the PDF designer and the
+public reader in Chromium against the real Catalogue host and a PostgreSQL database. Findings of the first runs: the
 [designer audit](../../../../../research/catalogue/2026-10-27-designer-audit/designer-audit.md).
 
 ## Run
@@ -57,24 +57,29 @@ The host's test sign-in reads the person from the `X-Test-Person` header, and no
 
 Each test seeds its own synthetic products and catalogues through the API, with a run token in every name and slug, so
 tests share one database and run in parallel. Nothing is retried and nothing sleeps: a test waits for what a person
-would see. Every test fails on an uncaught page error or an unexpected console error; a test that expects one, such as a
-refused stale save, allows it explicitly. A known defect is a test marked `test.fail`, which turns red once it is fixed.
+would see. The public feed and a product's images answer a visitor only after a product release: `support/releases.ts`
+makes one. All tests share the live release, so a test names its own products and never counts them. Every test fails
+on an uncaught page error or an unexpected console error; a test that expects one, such as a refused stale save, allows
+it explicitly. A known defect is a test marked `test.fail`, which turns red once it is fixed.
 
 | File | Covers |
 |---|---|
 | `product-editor.spec.ts` | A new product with text, image and activation; one name is enough; a save conflict |
 | `edition.spec.ts` | An uploaded image placed and printed; an edition from review to withdrawal |
+| `product-release.spec.ts` | A price saved, signed as unpublished, published, brought back, withdrawn; widths |
+| `prepared-edition.spec.ts` | An edition an editor prepared, reviewed and published by an owner; an outdated one |
 | `gallery.spec.ts` | Create, rename, duplicate, activate, archive, restore; web-only, PDF-only and combined ones |
 | `web-designer.spec.ts` | Ordered pages, theme, copy, image group, price flags; preview against the released reader |
 | `pdf-designer.spec.ts` | Exact page sizes and order; PDF and PNG exports; randomize and undo; field refresh |
-| `designer-safety.spec.ts` | Page duplicate, remove, undo; revision restore; recovery copy; stale saves |
+| `kept-work.spec.ts` | A price and a design kept past a visit, over a colleague's later save: the choice; pictures |
+| `designer-safety.spec.ts` | Page duplicate, remove, undo; revision restore; recovery copy; typed text; stale saves |
 | `release.spec.ts` | Missing translation omitted from web and PDF; reader, downloads; pinned releases |
 | `languages.spec.ts` | The English-only interface; the catalogue content language switching on its own |
 | `rtl.spec.ts` | Arabic, Persian and Urdu content: right-to-left layout, PDF glyphs, Persian price digits |
 | `layout.spec.ts` | Gallery and both designers at phone, tablet and desktop widths |
 | `original-design.spec.ts` | "Use original design": 16 template pages connected to products, exported and released |
 | `export-timing.spec.ts` | Export and preparation time with photo-sized images |
-| `support/` | The host script, sign-in, API seeding, synthetic images, PDF inspection, pixel checks and fixtures |
+| `support/` | Host script, sign-in, API seeding, product releases, synthetic images, PDF and pixel checks, fixtures |
 
 ## Output
 

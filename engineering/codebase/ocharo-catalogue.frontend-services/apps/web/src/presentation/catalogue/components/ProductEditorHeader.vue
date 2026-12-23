@@ -5,6 +5,7 @@ import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { useUiLocale } from '../../../application/shared/UseUiLocale';
 import type { ProductStatus } from '../../../domain/catalogue/CatalogueModels';
+import UnpublishedSign from '../../releases/components/UnpublishedSign.vue';
 import StatusBadge from './StatusBadge.vue';
 
 interface ProductEditorHeaderProps {
@@ -37,9 +38,12 @@ function back(event: MouseEvent) {
 </script>
 
 <template>
-  <Button as-child variant="ghost" tone="neutral" class="-ml-3 mb-3">
-    <a :href="props.listHref" @click="back"><Icon :icon="ArrowLeft" :size="15" />{{ t('Products') }}</a>
-  </Button>
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+    <Button as-child variant="ghost" tone="neutral" class="-ml-3">
+      <a :href="props.listHref" @click="back"><Icon :icon="ArrowLeft" :size="15" />{{ t('Products') }}</a>
+    </Button>
+    <UnpublishedSign />
+  </div>
   <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
       <p class="text-xs uppercase tracking-[0.2em] text-muted-foreground">{{ props.garment }}</p>

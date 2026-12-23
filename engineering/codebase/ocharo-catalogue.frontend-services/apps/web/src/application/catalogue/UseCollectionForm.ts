@@ -3,7 +3,8 @@ import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type { CollectionDetail } from '../../domain/catalogue/CatalogueModels';
 import { CollectionExtensions, type CollectionDraft } from '../../domain/catalogue/CollectionExtensions';
 import { MergeExtensions } from '../../domain/catalogue/MergeExtensions';
-import { catalogueApi, describeRefusal } from '../../integration/catalogue';
+import { catalogueApi, describeRefusal, ProblemReasonExtensions } from '../../integration/catalogue';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 import { useCatalogueStore } from './CatalogueStore';
 import type { CollectionsControls } from './UseCollections';
@@ -38,6 +39,7 @@ export interface CollectionEdits {
 export function useCollectionForm(list: Pick<CollectionsControls, 'collections' | 'adopt' | 'load'>) {
   const store = useCatalogueStore();
   const { t } = useUiLocale();
+  const refreshChanges = useChangesRefresh();
   const draft = ref<CollectionDraft | null>(null);
   /** @internal The collection the edits started from. */
   const base = shallowRef<CollectionDraft | null>(null);
@@ -68,11 +70,11 @@ export function useCollectionForm(list: Pick<CollectionsControls, 'collections' 
     conflict.value = null;
   }
 
-  /** Reads the stored collection a refused write met; null when it holds the revision that was sent. */
-  async function readNewer(failure: ApiFailure, { id, expectedRevision }: CollectionDraft) {
-    if (failure.status !== 409 || !id || expectedRevision === null) return null;
+  /** Reads the newer collection a stale write met; null for any other refusal, or when it could not be read. */
+  async function readNewer(failure: ApiFailure, { id }: CollectionDraft) {
+    if (!id || !ProblemReasonExtensions.isStale(failure)) return null;
     const stored = await catalogueApi.getCollection(id);
-    return stored.ok && stored.value.revision !== expectedRevision ? stored.value : null;
+    return stored.ok ? stored.value : null;
   }
 
   /** Puts edits on top of a newer revision and leaves the choice; false when it already holds everything to save. */
@@ -99,6 +101,7 @@ export function useCollectionForm(list: Pick<CollectionsControls, 'collections' 
   async function finish(stored: CollectionDetail): Promise<void> {
     store.succeed(t('Collection “{name}” saved.', { name: stored.document.names.uz }));
     close();
+    void refreshChanges();
     await list.adopt(stored);
   }
 
@@ -137,6 +140,7 @@ export function useCollectionForm(list: Pick<CollectionsControls, 'collections' 
       if (!removed.ok && removed.failure.status !== 404) return refuse(removed.failure, CollectionWrite.Delete);
       store.succeed(t('Collection deleted. Its products remain.'));
       close();
+      void refreshChanges();
       await list.load();
     });
   }

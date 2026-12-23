@@ -6,3 +6,4 @@ export {
   describeRefusal,
   type CatalogueApi,
 } from './CatalogueApi';
+export { ProblemReason, ProblemReasonExtensions } from '../common/ProblemReasons';

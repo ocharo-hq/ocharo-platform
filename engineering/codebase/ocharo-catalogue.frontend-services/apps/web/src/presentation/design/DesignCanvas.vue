@@ -219,7 +219,10 @@ function abort(event: PointerEvent): void {
 /** Clears the selection on the empty page; a finger clears it with the tap's click, since a press may be a scroll. */
 function clear(event: Event): void {
   const isTouchPress = event.type === 'pointerdown' && (event as PointerEvent).pointerType === 'touch';
-  if (!gesture && !isTouchPress) select(null);
+  if (gesture || isTouchPress) return;
+  // The focus moves first, so a field being edited commits before the selection takes it away.
+  surface.value?.focus({ preventScroll: true });
+  select(null);
 }
 
 // ── Keyboard ──

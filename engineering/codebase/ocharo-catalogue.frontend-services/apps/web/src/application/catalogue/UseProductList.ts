@@ -4,6 +4,7 @@ import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import type { BulkResult, ProductFilter, ProductSummary } from '../../domain/catalogue/CatalogueModels';
 import { catalogueApi, describeFailure, describeRefusal } from '../../integration/catalogue';
 import { useCatalogueStore } from './CatalogueStore';
+import { useChangesRefresh } from '../releases/UseReleaseChanges';
 import { useUiLocale } from '../shared/UseUiLocale';
 
 /** Defines the price band a bulk change applies to. */
@@ -37,6 +38,7 @@ function withoutBlanks(filter: ProductFilter): ProductFilter {
 export function useProductList(initial: ProductFilter = {}, seed: readonly ProductSummary[] | null = null) {
   const store = useCatalogueStore();
   const { t } = useUiLocale();
+  const refreshChanges = useChangesRefresh();
   const filter = reactive<ProductFilter>({ ...initial });
   const products = shallowRef<ProductSummary[]>(seed ? [...seed] : []);
   const shownFilter = shallowRef<ProductFilter>(withoutBlanks(initial));
@@ -89,15 +91,6 @@ export function useProductList(initial: ProductFilter = {}, seed: readonly Produ
     selected.value = next;
   }
 
-  /** Why a bulk command did not run, in the server's words when it refused the request itself. */
-  function bulkFailure(failure: ApiFailure) {
-    const conflict =
-      failure.status === 409
-        ? t('A product changed elsewhere while this ran. The list was read again; check it before applying again.')
-        : undefined;
-    return describeRefusal(failure, t, conflict);
-  }
-
   async function bulk(key: string, what: string, send: () => Promise<Result<BulkResult, ApiFailure>>) {
     if (pending.value) return;
     pending.value = key;
@@ -110,8 +103,8 @@ export function useProductList(initial: ProductFilter = {}, seed: readonly Produ
           messages.map((message) => `${subject}: ${message}`),
         );
         if (items.length) refusals.value = { changed: 0, items };
-        else store.fail(bulkFailure(result.failure));
-        if (items.length || result.failure.status === 409) await load();
+        else store.fail(describeRefusal(result.failure, t));
+        if (items.length) await load();
         return;
       }
       const { changed, skipped = [] } = result.value;
@@ -119,6 +112,7 @@ export function useProductList(initial: ProductFilter = {}, seed: readonly Produ
       if (changed || !skipped.length)
         store.succeed(t('{action}: updated {count} products.', { action: t(what), count: changed }));
       else store.notice.value = null;
+      if (changed) void refreshChanges();
       await load();
     } finally {
       pending.value = null;

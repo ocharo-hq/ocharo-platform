@@ -225,14 +225,15 @@ describe('saving', () => {
 
 describe('a save refused because someone saved first (CF-09)', () => {
   const conflict = () =>
-    ResultExtensions.fail(ApiFailureFactory.create('http', new Response(null, { status: 409 }), {}));
+    ResultExtensions.fail(
+      ApiFailureFactory.create('http', new Response(null, { status: 409 }), { reason: 'stale_revision' }),
+    );
   async function refused() {
     const editor = await open();
     editor.setTitle('Mine');
     rotate(editor, 15);
     const theirs = { ...catalogueDocument(['Cover', 'Looks', 'Added'], 6), title: 'Theirs' };
     api.save.mockResolvedValueOnce(conflict());
-    api.get.mockResolvedValueOnce(ResultExtensions.ok(theirs));
     await editor.save();
     expect(editor.conflict.value).toEqual({ revision: 2 });
     expect([editor.title.value, rotation(editor), editor.dirty.value]).toEqual(['Mine', 15, true]);

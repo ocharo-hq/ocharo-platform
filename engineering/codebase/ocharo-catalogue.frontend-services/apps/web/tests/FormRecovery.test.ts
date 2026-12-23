@@ -14,7 +14,7 @@ import { mountCatalogue, SelectStub } from './helpers/CatalogueApp';
 import { storedCollection } from './helpers/Collections';
 import { OtherUser, OwnerUser, publishSession } from './helpers/IdentitySessions';
 import { summary } from './helpers/ProductsHost';
-import { refusal } from './helpers/SheetPages';
+import { refusal, stale } from './helpers/SheetPages';
 import { documentFixture, productFixture } from './NativeDesignFixture';
 
 let wrapper: VueWrapper;
@@ -28,7 +28,7 @@ const defaults: CatalogueSettings = {
   garmentTypes: [],
 };
 const envelope = (revision: number, change: Partial<CatalogueSettings> = {}) =>
-  ok({ settings: { ...defaults, ...change }, revision, sourceRoot: null });
+  ok({ settings: { ...defaults, ...change }, revision, sourceRoot: null, savedBy: null });
 
 async function open(path: string) {
   wrapper = (await mountCatalogue(path, { stubs: { CatalogueSelect: SelectStub } })).wrapper;
@@ -66,7 +66,7 @@ beforeEach(() => {
   useCatalogueStore().notice.value = null;
   vi.mocked(catalogueApi.getSettings).mockResolvedValue(envelope(7));
   vi.spyOn(catalogueApi, 'getProduct').mockImplementation(async (id) => ok(productFixture(id)));
-  vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ok([summary('nimcha-v01')]));
+  vi.spyOn(catalogueApi, 'listProducts').mockResolvedValue(ok([summary('nimcha-v01', 150000)]));
   vi.spyOn(catalogueApi, 'listCollections').mockResolvedValue(ok([storedCollection(4)]));
 });
 afterEach(() => {
@@ -178,7 +178,7 @@ describe('the collection form after another person’s visit (review 3)', () => 
 
   it('keeps the choice a refused save had already left', async () => {
     const theirs = storedCollection(5, { names: { uz: 'Kuz 2026', ru: null, en: 'Autumn' } });
-    vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValue(refusal(409));
+    vi.spyOn(catalogueApi, 'saveCollection').mockResolvedValue(stale());
     vi.spyOn(catalogueApi, 'getCollection').mockResolvedValue(ok(theirs));
     await openStored();
     await type('#c-uz', 'Kuzgi');
