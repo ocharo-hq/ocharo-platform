@@ -21,6 +21,7 @@ import { useSaveOver } from '@/application/common/hooks/UseSaveOver';
 import { useTypedCopy } from '@/application/common/hooks/UseTypedCopy';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { isDraftInput, type Draft, type DraftInput, type ManualExport } from '@/domain/common/models/Workspace';
+import { isSameJson } from '@/domain/common/JsonValues';
 import { draftDifferences } from '@/domain/common/TextDifferences';
 import { isRecord } from '@/domain/common/WireGuards';
 
@@ -79,7 +80,8 @@ const form = useAppForm<DraftInput>(() => ({
       revision: revision.value,
       send: (named) => props.workspace.saveDraft(values, id ? { id, revision: named ?? 0 } : null, signal),
       readNewest: () => props.workspace.reloadDraft(id!, signal),
-      differences: (newest) => draftDifferences(values, inputOf(newest)),
+      differences: (newest) => draftDifferences(values, inputOf(newest), newest.status),
+      isUntouched: isSameJson(values, inputOf(saved.value)),
     });
     if (!result) {
       // A no keeps the text on screen, over the revision it was typed over.

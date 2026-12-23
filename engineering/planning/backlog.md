@@ -1,6 +1,6 @@
 # Ocharo Platform — Backlog
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*
 
 ## Features
 
@@ -113,6 +113,7 @@ The reader serves only explicitly published releases; see [catalogue outputs](..
 | Catalogue reads that lag | fix | The sign of unpublished changes reads again when its tab is shown, not when two windows stand side by side; the kept prices of an ended session are described by the list read before it ended. |
 | Price saved while leaving Prices | fix | A price saved while leaving the Prices page whose save gets no answer is not kept; only the notice says so. |
 | Withdrawal across a restart | verification | Add a named test for a withdrawal that a restart must not undo. `Boot_ShouldLeaveTheFeedEmpty_WhenTheReleaseWasWithdrawnOnPurpose` and `..._WhenTheReleaseWasWithdrawnBeforeTheRollback` exist, so name the uncovered case first. |
+| A hidden product back after a rollback | fix | After a rollback, a product that a person's unpublished save had hidden and the old build then showed and archived is public again after the upgrade (it is listed under "removed" on the Releases page). |
 
 ## Desk sourcing and event integrations
 

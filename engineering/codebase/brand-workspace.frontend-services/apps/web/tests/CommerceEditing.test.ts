@@ -7,7 +7,15 @@ import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { confirmation, feedbackBus, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 import type { CatalogueEdition, CommerceSnapshot } from '@/domain/common/models/Commerce';
 
-import { libraryImage, listedRelease, openCommerce, productNamed, releasePage, savedDraft } from './helpers/Commerce';
+import {
+  libraryImage,
+  listedRelease,
+  openCommerce,
+  productNamed,
+  releasePage,
+  savedDraft,
+  saysUnsaved,
+} from './helpers/Commerce';
 import { chooseDeskValue, deskSelect } from './helpers/DeskSelect';
 import { fieldControl, fieldValue } from './helpers/Fields';
 
@@ -107,7 +115,7 @@ describe('a new product ID', () => {
     async (id) => {
       await add(id);
       expect(wrapper.text()).toContain('Use lowercase letters, digits and single hyphens');
-      expect(wrapper.text()).not.toContain('Unsaved changes');
+      expect(saysUnsaved(wrapper)).toBe(false);
       expect(fieldValue(wrapper, 'New product ID')).toBe(id);
     },
   );
@@ -244,12 +252,12 @@ describe('removing a part of the brand record', () => {
     await open();
     await page.press('Brand identity');
     await page.press('Add destination');
-    expect(wrapper.text()).toContain('Unsaved changes');
+    expect(saysUnsaved(wrapper)).toBe(true);
 
     load(savedDraft(4, everything));
     await page.press('Discard changes');
     await confirm();
-    expect(wrapper.text()).not.toContain('Unsaved changes');
+    expect(saysUnsaved(wrapper)).toBe(false);
     expect(wrapper.text()).toContain('Draft 4');
     expect(page.access.setDirty).toHaveBeenLastCalledWith(false);
   });
@@ -416,7 +424,7 @@ describe('requests a change costs', () => {
     await fieldControl(wrapper, 'Product name').setValue('Coat');
     const longest = Math.max(0, ...stringify.mock.results.map((result) => String(result.value ?? '').length));
     expect(longest).toBeLessThan(5_000);
-    expect(wrapper.text()).toContain('Unsaved changes');
+    expect(saysUnsaved(wrapper)).toBe(true);
   });
 });
 
@@ -456,6 +464,6 @@ describe('a save the server refuses', () => {
     await page.press('Save draft');
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ description: 'Sizes must be distinct labels.' }));
     expect(fieldValue(wrapper, 'Product name')).toBe('Long coat');
-    expect(wrapper.text()).toContain('Unsaved changes');
+    expect(saysUnsaved(wrapper)).toBe(true);
   });
 });

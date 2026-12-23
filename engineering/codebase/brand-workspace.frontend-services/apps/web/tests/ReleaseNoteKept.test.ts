@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { confirmation, resolveConfirmation } from '@/application/common/hooks/UseFeedback';
 
-import { listedRelease, releaseOf } from './helpers/Commerce';
+import { listedRelease, releaseOf, saysUnsaved } from './helpers/Commerce';
 import { Operator, Org, type DeskAnswer } from './helpers/DeskShell';
 import { fieldValue, typeInto } from './helpers/Fields';
 import { productSurface, SavedRecords, storedVersions } from './helpers/KeptWork';
@@ -68,7 +68,7 @@ describe('the note of a release', () => {
 
     await press('Restore the text');
     expect(fieldValue(desk!.wrapper, Note)).toBe('Autumn release');
-    expect(desk!.wrapper.text()).not.toContain('· Unsaved changes');
+    expect(saysUnsaved(desk!.wrapper)).toBe(false);
     void desk!.access.navigate(`/organizations/${Org}/brands`);
     await flushPromises();
     expect(confirmation.value?.message).toContain('Discard unsaved changes');

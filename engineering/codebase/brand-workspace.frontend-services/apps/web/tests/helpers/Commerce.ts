@@ -1,5 +1,5 @@
 import { computed, nextTick, ref } from 'vue';
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils';
 import { vi } from 'vitest';
 
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
@@ -22,6 +22,10 @@ import {
 import CommercePage from '@/presentation/commerce/pages/CommercePage.vue';
 
 import { stubLayout } from './Layout';
+
+/** Whether Products says its edits are unsaved; the words keep their place while it does not. */
+export const saysUnsaved = (wrapper: VueWrapper | DOMWrapper<Element>): boolean =>
+  !wrapper.get('[data-unsaved]').classes().includes('invisible');
 
 /** A product with English wording and nothing else decided. */
 export function productNamed(id: string, name: string): Product {

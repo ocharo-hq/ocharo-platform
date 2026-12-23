@@ -1,6 +1,6 @@
 # Catalogue deployment
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*
 
 `Dockerfile` builds the single host (SPA in `wwwroot`) from the `engineering/codebase/` context. Wheelhouse deploys it as the `catalogue` service and site of `../deploy.yml`, signed in through Ocharo's Identity (client `catalogue`); the image needs `Identity:Client:*`, `Catalogue:OrganizationId` and `ConnectionStrings:Database` to boot, so it has no stand-alone local compose file. Details: `../deployment.md` § Brand and Catalogue pilots.
 
@@ -16,6 +16,7 @@ The deploy needs no operator step: `migrate` adds the tables while the old host 
 
 - `migrate` runs `002` to `006`, and the old host keeps serving on that schema. No new setting is required: the `ProductReleases` ones have defaults.
 - Check before and after the deploy: `GET /api/public/catalogue?locale=uz` answers 200 with the same products.
+- Before the deploy, renumber collections that share a sort order: they may swap places once, at the first upgrade.
 - After a rollback and a second deploy, what the site shows depends on whether anybody saved on this build since the last release ([the rule](../../codebase/ocharo-catalogue.backend-services/OcharoCatalogue.Infrastructure/Catalogue/ProductReleases/ProductReleases.md)):
   - Nobody did: the site shows what the rolled-back build showed. The history on the Releases page has one more release, made by the system. Nothing to do.
   - Somebody did, even a private note, or an owner had put an older release back: the site returns to the release from before the rollback, without the products and collections the rolled-back build took off. Everything else that either build saved waits: new products, prices, texts, languages, stock, collections and settings, also those visitors saw during the rollback. The log says how many (`saved changes are not public`, event 8297).

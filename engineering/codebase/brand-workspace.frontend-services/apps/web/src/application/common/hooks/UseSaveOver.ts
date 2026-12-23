@@ -18,6 +18,10 @@ export interface TextSave<T> {
   readonly readNewest: () => Promise<Result<T, ApiFailure>>;
   /** What saving the text changes in the newest revision. */
   readonly differences: (newest: T) => readonly TextDifference[];
+  /** Nothing was changed in the text since its revision was read. */
+  readonly isUntouched?: boolean;
+  /** The text was discarded while the save waited, so it is neither asked about nor saved. */
+  readonly isDiscarded?: () => boolean;
 }
 
 /** Saves texts over newer revisions, once the person who typed them agrees to each. */
@@ -34,41 +38,82 @@ export function useSaveOver(access: AccessControls) {
   }
   function describeDifference(difference: TextDifference, revision: number): string {
     const name = difference.isProduct ? difference.name : t(difference.name);
-    if (difference.onlyIn === 'text') return t('{name}, not in revision {revision}', { name, revision });
-    if (difference.onlyIn === 'revision') return t('{name}, only in revision {revision}', { name, revision });
-    return name;
+    return difference.onlyIn === 'text' ? t('{name}, not in revision {revision}', { name, revision }) : name;
   }
-  function ask({ currentRevision, savedSince }: NewerRevision, differences: readonly TextDifference[]) {
-    const revision = currentRevision;
-    return requestConfirmation(
-      t('Save your text over revision {revision}? Where the two differ, your text stays.', { revision }),
-      {
-        title: t('Revision {revision} is newer than your text', { revision }),
-        confirmLabel: t('Save over revision {revision}', { revision }),
-        cancelLabel: t('Keep my text unsaved'),
-        lists: [
-          { label: t('Saved since your text was typed'), items: savedSince.map(describeAuthor) },
-          {
-            label: t('Where it differs from your text'),
-            items: differences.map((difference) => describeDifference(difference, revision)),
-          },
-        ].filter(({ items }) => items.length > 0),
-      },
-    );
+  function describeRemoval({ name, isProduct, isCollection, images }: TextDifference): string {
+    if (images)
+      return isProduct
+        ? t('{name}, images: {count}', { name, count: images })
+        : t('Images: {count}', { count: images });
+    if (isCollection) return t('{name}, a collection', { name });
+    return isProduct ? name : t(name);
   }
-  /** Saves a text; every newer revision it was not typed over is asked about first, and `null` means a no. */
+  /** The wording of the question: of a text somebody typed, or of one still as it was read. */
+  function wordingOf(revision: number, isUntouched: boolean) {
+    return isUntouched
+      ? {
+          message: t(
+            'You have not changed this draft. Save the older text on screen over revision {revision}? It replaces what was saved since.',
+            { revision },
+          ),
+          title: t('Revision {revision} is newer than the draft on screen', { revision }),
+          cancelLabel: t('Keep revision {revision}', { revision }),
+          savedLabel: t('Saved since the text on screen'),
+          differsLabel: t('Where revision {revision} differs from the text on screen', { revision }),
+        }
+      : {
+          message: t('Save your text over revision {revision}? Where the two differ, your text stays.', { revision }),
+          title: t('Revision {revision} is newer than your text', { revision }),
+          cancelLabel: t('Keep my text unsaved'),
+          savedLabel: t('Saved since your text was typed'),
+          differsLabel: t('Where it differs from your text'),
+        };
+  }
+  /** Asks about one newer revision; what the save removes is listed first and whole. */
+  function ask(
+    { currentRevision: revision, savedSince }: NewerRevision,
+    differences: readonly TextDifference[],
+    { isUntouched, isAskedAgain }: { isUntouched: boolean; isAskedAgain: boolean },
+  ) {
+    const { message, title, cancelLabel, savedLabel, differsLabel } = wordingOf(revision, isUntouched);
+    const isRemoval = ({ onlyIn }: TextDifference) => onlyIn === 'revision';
+    return requestConfirmation(message, {
+      title,
+      cancelLabel,
+      isAskedAgain,
+      confirmLabel: t('Save over revision {revision}', { revision }),
+      lists: [
+        {
+          label: t('Removed by saving over revision {revision}', { revision }),
+          items: differences.filter(isRemoval).map(describeRemoval),
+          isWhole: true,
+        },
+        { label: savedLabel, items: savedSince.map(describeAuthor) },
+        {
+          label: differsLabel,
+          items: differences
+            .filter((difference) => !isRemoval(difference))
+            .map((difference) => describeDifference(difference, revision)),
+        },
+      ].filter(({ items }) => items.length > 0),
+    });
+  }
+  /** Saves a text, asking about every newer revision first; `null` means a no, or a text discarded meanwhile. */
   async function saveOver<T>(save: TextSave<T>): Promise<Result<T, ApiFailure> | null> {
     let { revision } = save;
+    let isAskedAgain = false;
     for (;;) {
       const answer = await save.send(revision);
       const newer = answer.ok ? null : readNewerRevision(answer.failure.problem);
       if (!newer) return answer;
       const newest = await save.readNewest();
+      if (save.isDiscarded?.()) return null;
       if (!newest.ok) return newest;
       const differences = save.differences(newest.value);
       // A save whose answer was lost: the newest revision holds this very text.
       if (!differences.length) return newest;
-      if (!(await ask(newer, differences))) return null;
+      if (!(await ask(newer, differences, { isUntouched: save.isUntouched ?? false, isAskedAgain }))) return null;
+      isAskedAgain = true;
       revision = newer.currentRevision;
     }
   }

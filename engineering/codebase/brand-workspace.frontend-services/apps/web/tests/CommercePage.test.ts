@@ -1,4 +1,4 @@
-import { releasePage } from './helpers/Commerce';
+import { releasePage, saysUnsaved } from './helpers/Commerce';
 import { deskSelect } from './helpers/DeskSelect';
 import { fieldControl, fieldValue } from './helpers/Fields';
 import { stubLayout } from './helpers/Layout';
@@ -87,7 +87,7 @@ describe('commerce draft safety', () => {
     await button('Save draft').trigger('click');
     await flushPromises();
     expect(fieldValue(wrapper, 'Brand name')).toBe('Edited brand');
-    expect(wrapper.text()).toContain('Unsaved changes');
+    expect(saysUnsaved(wrapper)).toBe(true);
     expect(notification).toHaveBeenCalledWith(
       expect.objectContaining({ tone: 'danger', description: expect.stringContaining('This record changed') }),
     );

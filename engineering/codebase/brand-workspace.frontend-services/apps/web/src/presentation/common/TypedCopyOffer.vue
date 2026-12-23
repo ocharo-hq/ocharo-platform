@@ -26,9 +26,10 @@ const id = useId();
   <section role="status" class="mb-6 space-y-3 rounded-xl border border-border bg-muted p-4 text-sm">
     <p>
       {{ t('This tab kept text you had not saved.') }}
-      <template v-if="typing">{{
+      <!-- Keeps its place while clean, so the first edit moves no button under the press that hands it over. -->
+      <span :class="{ invisible: !typing }">{{
         t('Restore a text to swap it with the one on screen, which waits here then.')
-      }}</template>
+      }}</span>
     </p>
     <ul class="space-y-3">
       <li v-for="copy in copies" :key="copy.token" class="flex flex-wrap items-center justify-between gap-3">

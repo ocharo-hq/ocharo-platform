@@ -6,6 +6,8 @@ import { useUiLocale } from './UseUiLocale';
 export interface ConfirmationList {
   readonly label: string;
   readonly items: readonly string[];
+  /** Every entry shows, however many there are. */
+  readonly isWhole?: boolean;
 }
 /** How a question ended: with a yes, a no, or the other way on it offered. */
 export type ConfirmationAnswer = boolean | 'alternative';
@@ -15,6 +17,8 @@ interface ConfirmationOptions {
   /** Says what a no keeps. */
   readonly cancelLabel?: string;
   readonly lists?: readonly ConfirmationList[];
+  /** It follows a yes just given, so a press still under way must not answer it. */
+  readonly isAskedAgain?: boolean;
 }
 interface Confirmation {
   readonly message: string;
@@ -23,6 +27,7 @@ interface Confirmation {
   readonly cancelLabel: string;
   readonly alternativeLabel: string | null;
   readonly lists: readonly ConfirmationList[];
+  readonly isAskedAgain: boolean;
 }
 const pending = shallowRef<Confirmation | null>(null);
 let settle: ((answer: ConfirmationAnswer) => void) | null = null;
@@ -45,6 +50,7 @@ export function requestDecision(
     cancelLabel: options.cancelLabel ?? 'Cancel',
     alternativeLabel: options.alternativeLabel ?? null,
     lists: options.lists ?? [],
+    isAskedAgain: options.isAskedAgain ?? false,
   };
   return new Promise((resolve) => {
     settle = resolve;

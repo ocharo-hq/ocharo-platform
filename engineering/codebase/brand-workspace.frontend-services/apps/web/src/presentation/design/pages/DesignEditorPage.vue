@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { Button, LoadMoreButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { failureMessage, type AccessControls } from '@/application/common/hooks/UseAccess';
 import { notifyError, requestConfirmation } from '@/application/common/hooks/UseFeedback';
+import { handOverTyping, hasTypedWords } from '@/application/common/hooks/UseTypingHandover';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { useDesignDocument } from '@/application/design/DocumentStore';
@@ -111,6 +112,11 @@ const editable = computed(() => props.workspace.canEdit.value && !editingHeld.va
 const navigationLocked = computed(() => editingHeld.value || store.busy.value);
 const disabled = computed(() => !props.workspace.canEdit.value || navigationLocked.value);
 useDesignShortcuts(store, () => disabled.value || !store.snapshot.value);
+/** Saves the design with the words a field still holds; nothing is written while nothing differs. */
+function saveDesign(): void {
+  handOverTyping();
+  if (store.dirty.value) void store.save();
+}
 /** The address of a saved design in this editor. */
 const editorPath = (documentId?: string | null, page?: string | null) =>
   designEditorUrl(organizationId, props.kind, documentId, page, props.kind === 'catalogue' ? 'pdf' : null);
@@ -645,7 +651,7 @@ function exportFile(format: 'pdf' | 'png'): void {
           ><button type="button" class="quiet-button" :disabled="disabled || !store.canRedo.value" @click="store.redo">
             {{ t('Redo') }}</button
           ><Button variant="outline" :is-disabled="disabled" @click="store.save(true)">{{ t('Save copy') }}</Button
-          ><Button :is-disabled="disabled || !store.dirty.value" @click="store.save()">{{
+          ><Button :is-disabled="disabled || !(store.dirty.value || hasTypedWords)" @click="saveDesign">{{
             store.busy.value ? t('Saving…') : t('Save design')
           }}</Button>
         </div>

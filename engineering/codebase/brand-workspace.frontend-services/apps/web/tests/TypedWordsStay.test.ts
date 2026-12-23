@@ -86,7 +86,7 @@ describe.each(Pointers)('words typed for one element, then a press with a %s', (
 
   it('on Save: one press saves them', async () => {
     await typeName();
-    expect(isOn('Save design')).toBe(false);
+    expect(isOn('Save design')).toBe(true);
     await pressWith(pointer, button('Save design'));
     const { snapshot } = desk.saves()[0]!.body as { snapshot: DesignSnapshot };
     expect(snapshot.pages[1]!.elements.find(({ id }) => id === 'designer-name')!.text).toBe(Typed);

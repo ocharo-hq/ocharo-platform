@@ -236,6 +236,8 @@ export function useCommerceDraft(access: AccessControls, workspace: WorkspaceCon
         access.write((signal) => api.save(organizationId, brandId.value, named ?? 0, next, signal), controller.signal),
       readNewest,
       differences: (newest) => commerceDifferences(copyOf(next), newest.snapshot),
+      // A discard, or a kept version restored, puts another text on screen.
+      isDiscarded: () => snapshot.value !== next,
     });
     // A no keeps the text on screen, over the revision it was typed over.
     if (!result) return false;

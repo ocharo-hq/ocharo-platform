@@ -6,6 +6,7 @@ import { Field, TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 
 import type { AccessControls } from '@/application/common/hooks/UseAccess';
 import { useCommerceDraft } from '@/application/common/hooks/UseCommerceDraft';
+import { handOverTyping, hasTypedWords } from '@/application/common/hooks/UseTypingHandover';
 import { useUiLocale } from '@/application/common/hooks/UseUiLocale';
 import type { WorkspaceControls } from '@/application/common/hooks/UseWorkspace';
 import { slugProblem, type CommerceProblem, type CommerceSection } from '@/domain/common/CommerceChecks';
@@ -54,6 +55,11 @@ watch(
 function beginWith(begin: (slug: string) => unknown): void {
   slugError.value = slugProblem(slug.value) ?? '';
   if (!slugError.value) begin(slug.value);
+}
+/** Saves the record with the words a field still holds; nothing is written while nothing differs. */
+function saveDraft(): void {
+  handOverTyping();
+  if (dirty.value) void commerce.save();
 }
 /** Brings a kept version back; one that holds a note alone opens where the note is typed. */
 function restore(token: string): void {
@@ -146,17 +152,18 @@ function open(problem: CommerceProblem): void {
       </p>
     </section>
     <div v-if="snapshot" class="space-y-6" :aria-busy="loading">
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted p-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted p-4" data-save-bar>
         <div>
           <b>{{ snapshot.products.length }}</b> {{ t('products ·') }} <b>{{ snapshot.collections.length }}</b>
           {{ t('collections · Draft') }} {{ commerce.revision.value ?? t('unsaved') }}
-          <span v-if="dirty">{{ t('· Unsaved changes') }}</span>
+          <!-- Both keep their place while clean, so the first edit moves nothing under the press that saves it. -->
+          <span :class="{ invisible: !dirty }" data-unsaved>{{ t('· Unsaved changes') }}</span>
         </div>
         <div v-if="workspace.canEdit.value" class="flex flex-wrap gap-3">
-          <Button v-if="dirty" variant="ghost" :is-disabled="blocked" @click="commerce.discard">{{
+          <Button variant="ghost" :class="{ invisible: !dirty }" :is-disabled="blocked" @click="commerce.discard">{{
             t('Discard changes')
           }}</Button
-          ><Button :is-disabled="blocked || !dirty" @click="commerce.save">{{ t('Save draft') }}</Button>
+          ><Button :is-disabled="blocked || !(dirty || hasTypedWords)" @click="saveDraft">{{ t('Save draft') }}</Button>
         </div>
       </div>
       <section v-if="problems.length" role="alert" class="space-y-2 rounded-xl border border-border p-4" data-problems>
